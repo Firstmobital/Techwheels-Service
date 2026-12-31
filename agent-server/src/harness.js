@@ -26,7 +26,7 @@ import { deferMs, isEstimateInfraError } from "./estimateInfra.js";
 import { shapeInput } from "./toolInput.js";
 import { browserConfig } from "./browser/client.js";
 import { endInvoiceRun, invoiceTask, runInvoiceScript } from "./tools/bodyshopInvoice.js";
-import { answered, HELD_TEXT, heldBrowserCalls, inferenceReporter, isSelfHosted, modelView, noteBatch, recoverAnswer, textLimit, waitForServer } from "./selfHostedPolicy.js";
+import { answered, checkResult, HELD_TEXT, heldBrowserCalls, inferenceReporter, isSelfHosted, modelView, noteBatch, recoverAnswer, textLimit, waitForServer } from "./selfHostedPolicy.js";
 
 const TERMINAL = new Set(["completed", "failed", "cancelled"]);
 const MAX_GUARDRAIL_RETRIES = 2;
@@ -972,6 +972,9 @@ async function runTaskNow(task, deps, agent) {
           }
           return await finish(task, agent, deps, { status: "failed", error: "The estimate ended without save_estimate_draft or estimate_needs_staff after several reminders." });
         }
+        const wrong = local && !schema ? checkResult(state, text, { log: policyLog }) : null;
+        if (wrong?.error) return await finish(task, agent, deps, { status: "failed", error: wrong.error });
+        if (wrong) { state.transcript.push(userEntry(wrong.note)); state.elapsed_ms = elapsed(); await persist(); continue; }
         const output = text || "(no reply)";
         if (!autoReply) return await finish(task, agent, deps, { status: "completed", output, result: doneResult(), txnId: `task:${task.id}:${seq.n + 1}` });
         // Reply to an external channel: guardrail, then approval if required.
@@ -1009,11 +1012,11 @@ async function runTaskNow(task, deps, agent) {
       // Stop before running tools if the task is no longer ours.
       state.elapsed_ms = elapsed();
       await persist();
-      const held = local ? heldBrowserCalls(toolCalls) : new Set();
+      const held = local ? heldBrowserCalls(toolCalls, state.transcript) : new Map();
       const batch = await processCalls(toolCalls.filter((c) => !held.has(c.id)), ctx);
       if (held.size) {
         batch.calls = toolCalls;
-        for (const id of held) batch.results[id] = { content: HELD_TEXT, is_error: true };
+        for (const [id, content] of held) batch.results[id] = { content, is_error: true };
       }
       if (Object.keys(batch.approvals).length || Object.keys(batch.waits).length) {
         state.batch = batch;
@@ -1022,7 +1025,7 @@ async function runTaskNow(task, deps, agent) {
         return await pause(task, agent, deps, state, Object.keys(batch.approvals).length ? "awaiting_approval" : "waiting");
       }
       // Going round in circles is what ends a task on our own servers, not a number of turns.
-      const { hint, stuck } = local ? noteBatch(state, toolCalls.filter((c) => !held.has(c.id)), batch.results, { log: policyLog }) : {};
+      const { hint, stuck } = local ? noteBatch(state, toolCalls.filter((c) => held.get(c.id) !== HELD_TEXT), batch.results, { log: policyLog }) : {};
       state.transcript.push(batchToEntry(batch, hint));
       if (stuck && !state.final) return await finish(task, agent, deps, { status: "failed", error: stuck });
       state.elapsed_ms = elapsed();

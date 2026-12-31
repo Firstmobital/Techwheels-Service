@@ -1750,16 +1750,31 @@ async function sendChannelMessage(connector, { to, text: text2, task }, { env = 
 var isSelfHosted = (agent) => String(agent?.provider || "").startsWith("Self-Hosted");
 var textLimit = (agent) => (text2, max) => isSelfHosted(agent) ? typeof text2 === "string" ? text2 : JSON.stringify(text2) : clip2(text2, max);
 var LOOKS = /* @__PURE__ */ new Set(["browser_snapshot", "browser_wait"]);
-function heldBrowserCalls(calls) {
-  const held = /* @__PURE__ */ new Set();
+function heldBrowserCalls(calls, transcript = []) {
+  const held = /* @__PURE__ */ new Map();
+  const page = newestPage(transcript);
   let acted = false;
   for (const c of calls) {
     if (!String(c.name).startsWith("browser_") || LOOKS.has(c.name)) continue;
-    if (acted) held.add(c.id);
+    const blind = [c.input?.ref, ...Array.isArray(c.input?.fields) ? c.input.fields.map((f) => f?.ref) : []].find((r) => typeof r === "string" && !page.has(r));
+    if (acted) held.set(c.id, HELD_TEXT);
+    else if (blind !== void 0) held.set(c.id, blindText(blind, page.read));
     acted = true;
   }
   return held;
 }
+var OPENS = /* @__PURE__ */ new Set(["browser_open", "browser_login", "browser_click", "browser_back", "browser_recover", "browser_switch_page"]);
+function newestPage(transcript) {
+  let text2 = null;
+  for (const e of transcript) if (e.role === "tool") for (const r of e.results || []) {
+    if (r.is_error) continue;
+    if (r.name === "browser_snapshot") text2 = String(r.content);
+    else if (OPENS.has(r.name)) text2 = null;
+  }
+  const refs = new Set(text2 === null ? [] : [...text2.matchAll(/^\[(\d+-\d+)\]/gm)].map((m) => m[1]));
+  return { read: text2 !== null, has: (r) => refs.has(r) };
+}
+var blindText = (ref, read) => `Not run: ${read ? `there is no element ${clip2(ref, 40)} on the page you read last` : "the page may have changed and you have not read it yet"}. Call browser_snapshot now, find the element by its name in the list it returns, and use the number in front of it.`;
 var HELD_TEXT = "Not run: the page may have changed after your first action in this answer. Look at the newest browser_snapshot, then make this call again if it is still right.";
 var STUCK_WARN = 6;
 var STUCK_STOP = 24;
@@ -1791,6 +1806,28 @@ ${text2}`);
   return { repeats: p.repeats, moved: false, warn: p.repeats % STUCK_WARN === 0 && p.repeats < STUCK_STOP, stop: p.repeats >= STUCK_STOP };
 }
 var stuckNote = (n, call) => `[AI OS runner] The last ${n} steps brought nothing new: the same calls gave the same results (last: ${call.name} ${clip2(JSON.stringify(call.input || {}), 200)}). Do not repeat them. Read the newest page again from top to bottom, compare it with the step of your instructions you are at, and do the next step in another way. If the task cannot go on, finish with the result your instructions ask for in that case.`;
+var NUMBER = /\b[A-Z]{2,}[-/][\w/-]*\d{3,}[\w/-]*/g;
+function madeUpNumbers(transcript, answer) {
+  if (!/^RESULT:/m.test(answer || "")) return [];
+  const seen = /* @__PURE__ */ new Set();
+  const add = (t) => {
+    for (const m of String(t ?? "").match(NUMBER) || []) seen.add(m);
+  };
+  for (const e of transcript) {
+    if (e.role === "tool") for (const r of e.results || []) add(r.content);
+    else if (e.role === "user" && !String(e.text).startsWith("[AI OS runner]")) add(e.text);
+  }
+  return [...new Set(answer.match(NUMBER) || [])].filter((n) => !seen.has(n));
+}
+function checkResult(state, answer, { log }) {
+  const bad = madeUpNumbers(state.transcript, answer);
+  if (!bad.length) return null;
+  const list4 = clip2(bad.join(", "), 200);
+  if ((state.made_up_numbers || 0) >= 2) return { error: `The employee reported ${list4}, but that number was never on any page or in any answer it read, also after it was told twice. Nothing it reported counts as done: check in the application what really happened before you start the task again.` };
+  state.made_up_numbers = (state.made_up_numbers || 0) + 1;
+  log("answer.refused", `The answer was refused: ${list4} was never on any page the employee read.`);
+  return { note: `[AI OS runner] Your answer was refused: ${list4} was never on any page you read, so it is not real. The work is not finished. Never write a number you have not read. Call browser_snapshot, see which step of your instructions you are really at, and go on from there. Give the RESULT only after the last step; if the task cannot go on, report that result as your instructions say, and leave a number you do not have empty.` };
+}
 var PAGE = "browser_snapshot";
 var FRESH = 2;
 var valueLine = /^\[\d+-\d+\] \S+ ".*?"\s*value="(?!")|^\[\d+-\d+\] (gridcell|td|treeitem) "[^"]/;
@@ -1884,7 +1921,7 @@ function recoverAnswer(err, state, { isRead, log }) {
   if (err.code === "model_loop") state.transcript.push(userEntry("[AI OS runner] Your last answer repeated itself without end and was stopped; none of it was used. Answer again, shortly: make the next tool call, or give the final answer."));
   return true;
 }
-var REMINDERS = ["empty_reply_nudges", "schema_retries", "job_card_footer_nudges", "estimate_finish_nudges"];
+var REMINDERS = ["empty_reply_nudges", "schema_retries", "job_card_footer_nudges", "estimate_finish_nudges", "made_up_numbers"];
 function noteBatch(state, calls, results, { log }) {
   let hint;
   let stuck;
@@ -2308,7 +2345,7 @@ Take a new browser_snapshot before using element refs again.`;
     },
     {
       name: "browser_snapshot",
-      description: "Read the current page: URL, title, any dialogs, the clickable/editable elements with refs like [0-12], and the visible text. Refs change when the page changes.",
+      description: `Read the current page: URL, title, any dialogs, the clickable/editable elements with ${isSelfHosted(agent) ? "their ref in brackets in front" : "refs like [0-12]"}, and the visible text. Refs change when the page changes.`,
       input_schema: { type: "object", additionalProperties: false, properties: {} },
       operation: op,
       execute: () => run2(async () => {
@@ -6925,6 +6962,14 @@ async function runTaskNow(task, deps, agent) {
           }
           return await finish(task, agent, deps, { status: "failed", error: "The estimate ended without save_estimate_draft or estimate_needs_staff after several reminders." });
         }
+        const wrong = local && !schema ? checkResult(state, text2, { log: policyLog }) : null;
+        if (wrong?.error) return await finish(task, agent, deps, { status: "failed", error: wrong.error });
+        if (wrong) {
+          state.transcript.push(userEntry(wrong.note));
+          state.elapsed_ms = elapsed();
+          await persist();
+          continue;
+        }
         const output = text2 || "(no reply)";
         if (!autoReply) return await finish(task, agent, deps, { status: "completed", output, result: doneResult(), txnId: `task:${task.id}:${seq.n + 1}` });
         const verdict = await guardReply(output);
@@ -6962,11 +7007,11 @@ async function runTaskNow(task, deps, agent) {
       }
       state.elapsed_ms = elapsed();
       await persist();
-      const held = local ? heldBrowserCalls(toolCalls) : /* @__PURE__ */ new Set();
+      const held = local ? heldBrowserCalls(toolCalls, state.transcript) : /* @__PURE__ */ new Map();
       const batch = await processCalls(toolCalls.filter((c) => !held.has(c.id)), ctx);
       if (held.size) {
         batch.calls = toolCalls;
-        for (const id of held) batch.results[id] = { content: HELD_TEXT, is_error: true };
+        for (const [id, content] of held) batch.results[id] = { content, is_error: true };
       }
       if (Object.keys(batch.approvals).length || Object.keys(batch.waits).length) {
         state.batch = batch;
@@ -6974,7 +7019,7 @@ async function runTaskNow(task, deps, agent) {
         state.msg_seq = seq.n;
         return await pause(task, agent, deps, state, Object.keys(batch.approvals).length ? "awaiting_approval" : "waiting");
       }
-      const { hint, stuck } = local ? noteBatch(state, toolCalls.filter((c) => !held.has(c.id)), batch.results, { log: policyLog }) : {};
+      const { hint, stuck } = local ? noteBatch(state, toolCalls.filter((c) => held.get(c.id) !== HELD_TEXT), batch.results, { log: policyLog }) : {};
       state.transcript.push(batchToEntry(batch, hint));
       if (stuck && !state.final) return await finish(task, agent, deps, { status: "failed", error: stuck });
       state.elapsed_ms = elapsed();

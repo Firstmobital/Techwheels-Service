@@ -34,6 +34,8 @@ let adapters; let deps = {};
 if (model === "perfect") {
   const { perfect } = await import("./perfect.mjs"); adapters = { self_hosted: perfect(kind, scenario, i, now, lists) };
 } else { const h = createInferenceHost({ cfg: { env: {} }, store, edge: {}, client }); await h.checkAll(); adapters = { self_hosted: h.adapter }; }
+// The harness clears a finished task: keep the last transcript, to see what the model said.
+let talk = null; const upd = store.updateTask.bind(store); store.updateTask = (id, c, ...o) => { if (c.state?.transcript) talk = structuredClone(c.state.transcript); return upd(id, c, ...o); };
 const T0 = Date.now(); let n = 0; const orig = store.recordUsage?.bind(store); let peak = 0; let mx = 0;
 store.recordUsage = async (u) => { n++; peak = Math.max(peak, u.input_tokens); mx = Math.max(mx, u.duration_ms || 0); const a = dms.S.acts; fs.appendFileSync(`${OUT}/log-${kind}-${scenario}-${model.replace(/\W/g, "_")}${E.THINK ? "-think" : ""}.txt`, `${n} ${Math.round((Date.now() - T0) / 1000)}s in=${u.input_tokens} out=${u.output_tokens} ms=${u.duration_ms} load=${u.load_ms ?? ""} tps=${u.tokens_per_second ?? ""} | ${a.slice(-2).join(" ; ")}\n`); return orig?.(u); };
 const [t] = await store.claimTasks("r", ["self_hosted"], 1);
@@ -41,5 +43,5 @@ setInterval(() => { if (fs.existsSync(`${OUT}/stop`)) store.updateTask(t.id, { s
 await runTask(t, { store, cfg: { env: { AI_OS_BROWSER_URL: burl, BROWSER_HOST_TOKEN: "x".repeat(32) }, runnerId: "r", cancelPollMs: 3000 }, adapters, wait: async () => {}, dmsLingerMs: 10 });
 const r = await store.getTask(t.id); const g = dms.srs.find((x) => x.id === `R${gateNo}`) || dms.srs.find((x) => x.id?.startsWith("N"));
 const out = { kind, scenario, model, status: r.status, error: r.error, minutes: +((Date.now() - T0) / 60000).toFixed(1), turns: n, peak_input_tokens: peak, longest_answer_s: Math.round(mx / 1000), browser_actions: dms.S.acts.length, new_sr_clicks: dms.S.newSr, new_jc_clicks: dms.S.newJc, job_cards: dms.srs.filter((x) => x.jc).length, sr: g && { no: g.no, type: g.type, km: g.km, sa: g.sa, saSaved: g.saSaved, gate: g.gate, labour: g.labour, parts: g.parts, complaints: g.complaints.map((c) => c.code), jc: g.jc }, alerts: dms.S.errors, activity: Object.entries(store._s.activity.reduce((m, a) => { m[a.action] = (m[a.action] || 0) + 1; return m; }, {})), output: r.output };
-fs.writeFileSync(`${OUT}/out-${kind}-${scenario}-${model.replace(/\W/g, "_")}${E.THINK ? "-think" : ""}.json`, JSON.stringify({ ...out, acts: dms.S.acts, log: store._s.activity.map((a) => [a.action, a.summary]), state: r.state }, null, 1));
+fs.writeFileSync(`${OUT}/out-${kind}-${scenario}-${model.replace(/\W/g, "_")}${E.THINK ? "-think" : ""}.json`, JSON.stringify({ ...out, acts: dms.S.acts, log: store._s.activity.map((a) => [a.action, a.summary]), transcript: talk }, null, 1));
 console.log(JSON.stringify(out, null, 1)); process.exit(0);

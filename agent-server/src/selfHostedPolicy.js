@@ -19,16 +19,33 @@ export const textLimit = (agent) => (text, max) => (isSelfHosted(agent) ? (typeo
 // Nothing is dropped. But a page changes with every action, so a second action chosen before the model saw the new page
 // is answered instead of run; waiting and looking are always fine.
 const LOOKS = new Set(["browser_snapshot", "browser_wait"]);
-export function heldBrowserCalls(calls) {
-  const held = new Set();
+/** The calls of this answer that must not run: call id → what the model is told. */
+export function heldBrowserCalls(calls, transcript = []) {
+  const held = new Map();
+  const page = newestPage(transcript);
   let acted = false;
   for (const c of calls) {
     if (!String(c.name).startsWith("browser_") || LOOKS.has(c.name)) continue;
-    if (acted) held.add(c.id);
+    const blind = [c.input?.ref, ...(Array.isArray(c.input?.fields) ? c.input.fields.map((f) => f?.ref) : [])].find((r) => typeof r === "string" && !page.has(r));
+    if (acted) held.set(c.id, HELD_TEXT);
+    else if (blind !== undefined) held.set(c.id, blindText(blind, page.read));
     acted = true;
   }
   return held;
 }
+// A ref counts only when the model has read it: it is on the newest page view, and no step since then opened another page.
+// So a guessed ref never clicks on whatever happens to have that number.
+const OPENS = new Set(["browser_open", "browser_login", "browser_click", "browser_back", "browser_recover", "browser_switch_page"]);
+function newestPage(transcript) {
+  let text = null;
+  for (const e of transcript) if (e.role === "tool") for (const r of e.results || []) {
+    if (r.is_error) continue;
+    if (r.name === "browser_snapshot") text = String(r.content); else if (OPENS.has(r.name)) text = null;
+  }
+  const refs = new Set(text === null ? [] : [...text.matchAll(/^\[(\d+-\d+)\]/gm)].map((m) => m[1]));
+  return { read: text !== null, has: (r) => refs.has(r) };
+}
+const blindText = (ref, read) => `Not run: ${read ? `there is no element ${clip(ref, 40)} on the page you read last` : "the page may have changed and you have not read it yet"}. Call browser_snapshot now, find the element by its name in the list it returns, and use the number in front of it.`;
 export const HELD_TEXT = "Not run: the page may have changed after your first action in this answer. Look at the newest browser_snapshot, then make this call again if it is still right.";
 
 // ── Going round in circles ───────────────────────────────────────────────────
@@ -53,6 +70,31 @@ export function noteStep(state, call, result) {
   return { repeats: p.repeats, moved: false, warn: p.repeats % STUCK_WARN === 0 && p.repeats < STUCK_STOP, stop: p.repeats >= STUCK_STOP };
 }
 export const stuckNote = (n, call) => `[AI OS runner] The last ${n} steps brought nothing new: the same calls gave the same results (last: ${call.name} ${clip(JSON.stringify(call.input || {}), 200)}). Do not repeat them. Read the newest page again from top to bottom, compare it with the step of your instructions you are at, and do the next step in another way. If the task cannot go on, finish with the result your instructions ask for in that case.`;
+
+// ── A result must be true ────────────────────────────────────────────────────
+// Record numbers (SR-…, JC-…, INV/…) in a RESULT answer must come from a tool or from the task. A model that made one up
+// is told so and goes on working; when it insists without doing anything new, the task fails instead of "succeeding".
+const NUMBER = /\b[A-Z]{2,}[-/][\w/-]*\d{3,}[\w/-]*/g;
+export function madeUpNumbers(transcript, answer) {
+  if (!/^RESULT:/m.test(answer || "")) return [];
+  const seen = new Set();
+  const add = (t) => { for (const m of String(t ?? "").match(NUMBER) || []) seen.add(m); };
+  for (const e of transcript) {
+    if (e.role === "tool") for (const r of e.results || []) add(r.content);
+    else if (e.role === "user" && !String(e.text).startsWith("[AI OS runner]")) add(e.text);
+  }
+  return [...new Set(answer.match(NUMBER) || [])].filter((n) => !seen.has(n));
+}
+/** Checks a final answer. null: fine. { note }: the employee goes on. { error }: the task ends as failed. */
+export function checkResult(state, answer, { log }) {
+  const bad = madeUpNumbers(state.transcript, answer);
+  if (!bad.length) return null;
+  const list = clip(bad.join(", "), 200);
+  if ((state.made_up_numbers || 0) >= 2) return { error: `The employee reported ${list}, but that number was never on any page or in any answer it read, also after it was told twice. Nothing it reported counts as done: check in the application what really happened before you start the task again.` };
+  state.made_up_numbers = (state.made_up_numbers || 0) + 1;
+  log("answer.refused", `The answer was refused: ${list} was never on any page the employee read.`);
+  return { note: `[AI OS runner] Your answer was refused: ${list} was never on any page you read, so it is not real. The work is not finished. Never write a number you have not read. Call browser_snapshot, see which step of your instructions you are really at, and go on from there. Give the RESULT only after the last step; if the task cannot go on, report that result as your instructions say, and leave a number you do not have empty.` };
+}
 
 // ── When the model itself is full ────────────────────────────────────────────
 // The saved transcript always stays complete. Only what is sent to the model gets shorter, and only page views that a
@@ -149,7 +191,7 @@ export function recoverAnswer(err, state, { isRead, log }) {
 }
 
 // Reminders that count only while nothing moves. (Each CRM has its own; the others are simply never set.)
-const REMINDERS = ["empty_reply_nudges", "schema_retries", "job_card_footer_nudges", "estimate_finish_nudges"];
+const REMINDERS = ["empty_reply_nudges", "schema_retries", "job_card_footer_nudges", "estimate_finish_nudges", "made_up_numbers"];
 /** After the tools ran. { hint }: tell the employee; { stuck }: end the task with this reason. */
 export function noteBatch(state, calls, results, { log }) {
   let hint; let stuck;

@@ -5,7 +5,7 @@ import http from "node:http";
 import { createMemoryStore, makeAgent } from "./memoryStore.js";
 import { buildSystemPrompt, runTask } from "../src/harness.js";
 import { contextFor, createGatewayClient, endless, foldStream, forgetMemory, InferenceError, plainRefs, runTurn } from "../src/adapters/selfHosted.js";
-import { heldBrowserCalls, modelView, nextCompaction, noteStep, outlinePage } from "../src/selfHostedPolicy.js";
+import { heldBrowserCalls, madeUpNumbers, modelView, nextCompaction, noteStep, outlinePage } from "../src/selfHostedPolicy.js";
 import { formatSnapshot } from "../src/tools/browser.js";
 import { textLimit } from "../src/selfHostedPolicy.js";
 
@@ -84,14 +84,14 @@ test("going round in circles: told, then stopped with the reason; one new result
 test("several calls in one answer: none is lost, a second browser action waits for the new page", async () => {
   const ran = [];
   const tool = (name) => async () => { ran.push(name); return { content: name }; };
-  const { t, seen } = await run(local(), (n) => (n === 1 ? ans(call("look", {}, "a"), call("browser_click", { ref: "1" }, "b"), call("browser_click", { ref: "2" }, "c"), call("browser_snapshot", {}, "d")) : done("ok")),
-    { tools: { look: tool("look"), browser_click: tool("click"), browser_snapshot: tool("snap") } });
+  const { t, seen } = await run(local(), (n) => (n === 1 ? ans(call("browser_snapshot")) : n === 2 ? ans(call("look", {}, "a"), call("browser_click", { ref: "0-1" }, "b"), call("browser_click", { ref: "0-2" }, "c"), call("browser_snapshot", {}, "d")) : done("ok")),
+    { tools: { look: tool("look"), browser_click: tool("click"), browser_snapshot: async () => { ran.push("snap"); return { content: page(1) }; } } });
   assert.equal(t.status, "completed");
-  assert.deepEqual(ran, ["look", "click", "snap"]);
+  assert.deepEqual(ran, ["snap", "look", "click", "snap"]);
   const results = seen.at(-1).transcript.at(-1).results;
   assert.deepEqual(results.map((r) => r.id), ["a", "b", "c", "d"]);
   assert.match(results[2].content, /^Not run/);
-  assert.deepEqual([...heldBrowserCalls([call("browser_wait"), call("browser_fill", {}, "x"), call("browser_press_key", {}, "y")])], ["y"]);
+  assert.deepEqual([...heldBrowserCalls([call("browser_wait"), call("browser_fill", {}, "x"), call("browser_press_key", {}, "y")]).keys()], ["y"]);
 });
 
 const page = (n) => `URL: https://dms/${n}\nTitle: Page ${n}\nBEGIN UNTRUSTED CONTENT ab\n[0-1] textbox "Chassis" value="MAT${n}"\n[0-2] button "New"\n${"filler ".repeat(500)}\nEND UNTRUSTED CONTENT ab`;
@@ -267,4 +267,35 @@ test("a browser ref copied with its label is understood; anything else stays as 
   assert.deepEqual(plainRefs({ name: "browser_fill_fields", input: { fields: [{ ref: "[1-2] text KM", text: "[1-2] a" }] } }).input.fields, [{ ref: "1-2", text: "[1-2] a" }]);
   const o = await ollama((_b, res) => { res.writeHead(200); end(res, { message: { content: "", tool_calls: [{ function: { name: "browser_click", arguments: { ref: "[0-30] tab Service Request" } } }] } }); });
   assert.equal((await o.turn()).toolCalls[0].input.ref, "0-30"); o.close();
+});
+
+test("a browser element is used only when it is on the newest page the model read", async () => {
+  const clicked = [];
+  const { t, seen } = await run(local(), (n) => [
+    ans(call("browser_open")), ans(call("browser_click", { ref: "0-12" })), // nothing read yet
+    ans(call("browser_snapshot")), ans(call("browser_click", { ref: "0-12" })), ans(call("browser_click", { ref: "0-2" })), // not there; there
+    ans(call("browser_click", { ref: "0-2" })), // the click may have opened another page
+    ans(call("browser_snapshot")), ans(call("browser_type", { ref: "0-1", text: "a" })), ans(call("browser_type", { ref: "0-2", text: "b" })), // typing keeps the page
+    ans(call("browser_fill_fields", { fields: [{ ref: "0-1", text: "a" }, { ref: "0-77", text: "b" }] })), done("RESULT: HOLD"),
+  ][n - 1], { tools: { browser_open: async () => ({ content: "Now at" }), browser_snapshot: async () => ({ content: page(1) }), browser_click: async (i) => { clicked.push(i.ref); return { content: "Now at" }; },
+    browser_type: async (i) => { clicked.push(i.ref); return { content: "ok" }; }, browser_fill_fields: async () => { clicked.push("fields"); return { content: "ok" }; } } });
+  assert.equal(t.status, "completed", t.error);
+  assert.deepEqual(clicked, ["0-2", "0-1", "0-2"]);
+  const said = seen.at(-1).transcript.flatMap((e) => (e.role === "tool" ? e.results : [])).filter((r) => r.is_error).map((r) => r.content);
+  assert.equal(said.length, 4); assert.match(said[0], /not read it yet/); assert.match(said[1], /no element 0-12/); assert.match(said[3], /no element 0-77/);
+});
+
+test("a RESULT with a made-up record number is refused; the employee goes on, or the task fails", async () => {
+  const tools = { browser_snapshot: async () => ({ content: 'SR-MbtPlt/JP2-2627-011623 | Open\n[0-1] link "JC-MbtPlt-JP2-2627-010961"' }) };
+  const ok = "RESULT: OPENED\nREG: RJ45CR5863\nSR: SR-MbtPlt/JP2-2627-011623\nJC: JC-MbtPlt-JP2-2627-010961\nREASON:";
+  const lie = ok.replace("010961", "011623");
+  let r = await run(local(), (n) => [ans(call("browser_snapshot")), done(lie), ans(call("browser_snapshot", { again: 1 })), done(ok)][n - 1], { tools });
+  assert.equal(r.t.status, "completed", r.t.error); assert.equal(r.t.output, ok); assert.equal(r.acts("answer.refused").length, 1);
+  assert.match(r.seen.at(-1).transcript.findLast((e) => e.role === "user").text, /refused: JC-MbtPlt-JP2-2627-011623/);
+  r = await run(local(), (n) => (n === 1 ? ans(call("browser_snapshot")) : done(lie)), { tools });
+  assert.equal(r.t.status, "failed"); assert.match(r.t.error, /JC-MbtPlt-JP2-2627-011623/); assert.equal(r.seen.length, 4);
+  // A part of a real number is not a real number; the task's own numbers and plain answers are fine.
+  const tr = [{ role: "user", text: "Find SR-MbtPlt/JP2-2627-011623" }, { role: "user", text: "[AI OS runner] JC-X-9999" }];
+  assert.deepEqual(madeUpNumbers(tr, "RESULT: HOLD\nSR: SR-MbtPlt/JP2-2627-011623\nJC: JC-X-9999 SR-MbtPlt/JP2-2627-0116"), ["JC-X-9999", "SR-MbtPlt/JP2-2627-0116"]);
+  assert.deepEqual(madeUpNumbers(tr, "I read about JC-Z-12345."), []);
 });
