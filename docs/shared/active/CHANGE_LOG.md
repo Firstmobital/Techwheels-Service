@@ -6,7 +6,8 @@
 - Why: owner request. The page did not have everything that the TMI portal needs.
 - Limits: a draft can be saved incomplete. The page still does not file on the TMI portal. The mobile apps are not changed.
 - Impacted files: `src/pages/ClaimIntimationPage.tsx`, `src/lib/claimIntimationTmi.ts`, `src/lib/api/claimIntimationForm.ts`, `supabase/functions/_shared/claimIntimationSchema.ts`, `scripts/claim-intimation-rc.harness.ts`.
-- Data/schema change: No. Deploy the edge function `claim-intimation-form` before the web page, else the PDF leaves out the city, state, pincode and damaged side.
+- Data/schema change: No. Deploy the edge function `claim-intimation-form` before the web page, else the PDF leaves out the city, state, pincode, damaged side and police details.
+
 ## 2026-12-31 (Bodyshop: missing invoices of old repairs filled from DMS, DBL-0387)
 
 - What changed: 389 old repair files got invoice no., date and amount from the DMS accident invoice export. Cancelled invoices and credit notes were left out. The insurance outstanding of these files now has an age in Bodyshop Recovery.
