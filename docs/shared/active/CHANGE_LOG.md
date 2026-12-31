@@ -1,5 +1,51 @@
 # Project Handbook Change Log
 
+## 2026-12-31 (Bodyshop: missing invoices of old repairs filled from DMS, DBL-0387)
+
+- What changed: 389 old repair files got invoice no., date and amount from the DMS accident invoice export. Cancelled invoices and credit notes were left out. The insurance outstanding of these files now has an age in Bodyshop Recovery.
+- What changed: for these old files bill minus DO is not shown as customer due, on the server and in the Accounts and Recovery screens.
+- Why: owner request.
+- Limits: what the customers of the old files paid is not in the app. The screen part needs a deploy.
+- Data/schema change: Yes (DBL-0387).
+
+## 2026-12-31 (Payment Inbox: a car with several losses shows all its claims, DBL-0386)
+
+- What changed: when a mail's car has a file but the claim no. is another one, the DO and payment lists show the claim no. on the file and the other files of the car. The DO and payment windows list every claim no. of the car with date, DO, money paid and file.
+- What changed: the claim no. of the mail can be saved there as a second claim, or replace a wrong claim no. A second claim can be taken off again. The DO window offers the sum of both DOs. The file lists show claim numbers, and the search finds second claims. The car page shows second claims and other claims of the car.
+- Why: owner request.
+- Limits: a claim no. belongs to one file only. The screens need a deploy; the database part is live. The TMI portal list counts only after it is uploaded on its import page (the table is empty now).
+- Data/schema change: Yes (DBL-0386).
+
+## 2026-12-31 (Payment Inbox: every old repair has a file, DBL-0385)
+
+- What changed: the 55 "old repair" delivery orders got a repair file made from their DMS job, with the policy no. and customer name of the insurance portal list where it has them. 12 more delivery orders without a file were found the same way. 64 payments were posted.
+- What changed: one repair with two insurance claims is one file; its DO is the sum of both.
+- Why: owner request.
+- Limits: 25 delivery orders still have no file, because no DMS job was found for them. 30 of the new files have a DO but no payment mail in the inbox.
+- Data/schema change: Yes (DBL-0385).
+
+## 2026-12-31 (Payment Inbox: forwarded mails show their real date and all their claims, DBL-0384)
+
+- What changed: a mail that was forwarded later shows the date of the insurer's own mail. A mail with several delivery orders is read claim by claim; before, it was one row without claim no., car no. and amount. A DO mail without a car no. takes it from another mail of the same claim.
+- What changed: 75 old files without a DO amount got the amount paid as DO, and 85 payments were posted on 63 of them.
+- Why: owner request.
+- Limits: the mail window still says when the mail was received. When no mail names the car, the car no. stays blank. 26 old files keep no DO, because a part of their payment is not in the inbox.
+- Data/schema change: Yes (DBL-0384).
+
+## 2026-12-31 (Payment Inbox: files for cars repaired before the app, DBL-0383)
+
+- What changed: 323 repair files were made for old accident jobs from DMS whose insurer payment mails are in the inbox. Payments that show "No file" went from 762 to 158. 341 payments that fit their DO exactly were posted. A repair can now have a second claim no. (Tata AIG and IFFCO pay under another number), which the Payment Inbox reads.
+- Why: owner request, fewer open entries in Payment Inbox.
+- Limits: a file is made only when claim, car, dates and amount point to one job that has no file; a car with several claims gets one file per job. The files are delivered, no customer message was sent, and the invoice amount is left blank so that no old customer due appears (the DMS bill is in `bodyshop_old_job_files`). 101 of the files have no DO mail, so their payments are not posted. Claims whose mails do not name the car still have no file.
+- Data/schema change: Yes (DBL-0383).
+
+## 2026-12-31 (Payment Inbox: more insurer payments find their repair card, DBL-0382)
+
+- What changed: claim no., policy no. or insurer corrected on 132 repair cards, from the TMI portal Claim Status export and the insurers' own payment mails. Universal Sompo payments now match although their mails leave out the `/00001` of the claim no.
+- Why: owner request. Blank or mistyped claim numbers kept insurer payments off their files.
+- Limits: no car numbers were changed. One wrong DO was removed (card 1253). Two payments were moved at the owner's request: card 1219 to 1610 and card 1253 to 1219. The old values are in `bodyshop_card_claim_corrections`, so the change can be undone. Payment Inbox's 6 am posting can now post payments that match a corrected card.
+- Data/schema change: Yes (DBL-0382).
+
 ## 2026-12-30 (Payment Inbox: the rest of a payment is filled in on its own file)
 
 - What changed: with "Post the other ₹…", when the insurer still owes money on the payment's own file, the box fills in the rest of the payment and the TDS that is not booked yet. Before, the fields were empty and the box said that the file would get more than its DO.
