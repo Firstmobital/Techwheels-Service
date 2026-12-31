@@ -49,6 +49,7 @@ function world({ job = {}, dms = {}, refusals = [], rules = RULES, ledger = {} }
     invoice: (b) => { assert.equal(b.total, total()); assert.equal(b.account, d.account); d.made = (d.made || 0) + 1; d.invoices = [{ Invoice_Number: "EMBTAI2627099931", Invoice_Date: "30/12/2026", Status: "New" }]; return { existing: false, invoices: d.invoices }; },
     irn: (b) => { assert.equal(b.total, total()); const existing = !!d.irn; d.irn = d.irn || "a".repeat(64); return { existing, irn: d.irn, status: "Active", comments: "IRN Generated" }; },
     open_invoice: (b) => { assert.equal(b.total, total()); return { irn: "" }; },
+    qr_code: () => { d.qr = true; return { made: true }; },
     pdf: () => ({ pdf: Buffer.from("%PDF-1.4 test").toString("base64") }),
     look: () => ({ fields: ["Key No = (empty)"], buttons: ["Performed Jobs:Refresh"], tabs: ["Performed Jobs"] }),
   };

@@ -383,7 +383,10 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
         if (r.status && !/active/i.test(r.status)) staff(`The IRN of invoice ${number} is ${r.status}. Please check.`);
         irn = r.irn;
         await note("irn", `IRN ${r.existing ? "was already there" : "made"}`);
-      } else await look();
+      } else {
+        await look();
+        await dms("qr_code", { number }); // without it a cash bill prints as an empty page
+      }
       let pdf = null;
       for (let i = 0; i < 2 && !pdf; i++) {
         try { pdf = (await dms("pdf", { number })).pdf; } catch (err) {
