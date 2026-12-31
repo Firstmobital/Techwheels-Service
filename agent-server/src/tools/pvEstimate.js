@@ -130,7 +130,7 @@ export function pvEstimateTools({ agent, cfg, store, task, clientFactory = creat
       signedIn = true;
       const r = await act({ action: "login", username: cred.username, password: cred.secret, label: name, secretHosts: cred.allowed_hosts });
       await step({ step: "read" });
-      const at = await client.status(agent.id);
+      const at = await client.status(sessionId);
       const said = [...(r.dialogs || []), ...(at.dialogs || [])].filter((d) => !d.at || d.at >= since).map((d) => d.message).join(" ");
       if (IN_USE.test(said)) throw new Stop("A person is signed in to the PV DMS with this login right now. Do the rest and try this look-up once more later.");
       if (!/SWECmd=GotoView/i.test(at.url || "")) throw new Stop(`The PV DMS sign-in did not work.${said ? ` It said: ${said.slice(0, 200)}` : ""}`);
