@@ -5,6 +5,15 @@
 - Same as the first 5 insurers: only Tata AIG's own form is printed, filled. Its map is in `claimFormMaps.ts`. The payee name and email are printed; PAN and bank details stay blank.
 - Edge function `claim-intimation-form` must be deployed for this. No database change.
 
+## 2026-12-31 (Bodyshop: wrong invoice amounts corrected from DMS, DBL-0391)
+
+- What changed: every repair file was compared with the DMS accident invoice export. Five files had a wrong invoice amount (typed wrong, zero, or the invoice of another car) and now have their DMS invoice.
+- Why: owner request.
+- What changed: four files with the right amount but a wrong invoice date got the DMS date.
+- What changed: the DO of one of them was corrected to what the insurer paid (owner decision).
+- Limits: payments were not changed. Invoices of 30 and 31 December are not in the export.
+- Data/schema change: Yes (DBL-0391).
+
 ## 2026-12-31 (Claim Intimation: the insurer's own claim form is filled, first 5 insurers)
 
 - For ACKO, Bajaj General, Magma, New India and Universal Sompo the PDF is only the insurer's own form with the details printed in their places; our own schedule page is no longer added. Other insurers are unchanged until their form has positions.
