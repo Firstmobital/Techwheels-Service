@@ -2313,8 +2313,8 @@ Recorded: ${kind} for ${subject}. It will not be allowed again.${recovery ? " Re
           }
           if (d.password) return `${f.ref} is a password field: use browser_fill_credential.`;
           if (String(f.text).length > 2e3) return "A value is too long (max 2000 characters).";
-          const refused2 = await refuseEdit(d, f.text);
-          if (refused2) return refused2;
+          const refused3 = await refuseEdit(d, f.text);
+          if (refused3) return refused3;
         }
         return null;
       },
@@ -2932,7 +2932,7 @@ var LINE_SCHEMA = {
     part_no: nullable("string", "Exact part number from the source, for this chassis. null when not certain."),
     labour_code: nullable("string", "Exact job code from the source."),
     hsn: nullable("string", "HSN or SAC from the source."),
-    fitted_by: nullable("string", "For every kind part: the description of the labour line that removes and refits it, copied exactly. Each part has its own labour line. null for other kinds, and for clips, screws and sealant."),
+    fitted_by: nullable("string", "For every kind part: the description of the labour line that removes and refits it, copied exactly. Each part has its own labour line. null for other kinds, and for clips, screws, sealant, coolant and gas."),
     qty: { type: "number", exclusiveMinimum: 0, maximum: 999 },
     hours: nullable("number", "Standard hours, if the source has them."),
     rate: nullable("number", "For one unit, BEFORE GST. null when no source gives it: never estimate or remember a rate."),
@@ -2943,10 +2943,13 @@ var LINE_SCHEMA = {
   required: ["section", "kind", "action", "description", "part_no", "labour_code", "hsn", "qty", "hours", "rate", "gst_pct", "rate_source", "evidence", "fitted_by"]
 };
 var SMALL = /\b(clips?|pins?|grommets?|screws?|bolts?|nuts?|washers?|rivets?|fasteners?|sealants?|adhesives?|tapes?|primers?)\b/i;
+var FLUID = /\b(coolant|refrigerant|a\/?c gas|engine oil|gear oil|brake (fluid|oil)|washer fluid)\b/i;
+var FITTED = /\b(hoses?|pipes?|tubes?|lines?|tanks?|bottles?|reservoirs?|coolers?|pumps?|sensors?|caps?|filters?|seals?|valves?|radiators?)\b/i;
+var unfitted = (d) => SMALL.test(d) || FLUID.test(d) && !FITTED.test(d);
 var same = (x) => String(x ?? "").trim().toLowerCase();
 function refitGaps(lines) {
   const jobs = new Set(lines.filter((l) => l.kind === "labour").map((l) => same(l.description)));
-  const parts = lines.filter((l) => l.kind === "part" && l.action !== "repair" && !SMALL.test(l.description ?? ""));
+  const parts = lines.filter((l) => l.kind === "part" && l.action !== "repair" && !unfitted(l.description ?? ""));
   const none = parts.filter((l) => !jobs.has(same(l.fitted_by)));
   const used = /* @__PURE__ */ new Map();
   for (const l of parts) if (jobs.has(same(l.fitted_by))) used.set(same(l.fitted_by), [...used.get(same(l.fitted_by)) ?? [], l.description]);
@@ -2961,6 +2964,17 @@ function leftOut(run2, lines) {
     return !texts.some((t) => words.every((w) => t.includes(w)));
   });
   return [...jobs, ...[...run2.priced ?? []].filter(([no]) => !numbers.has(letters(no))).map(([no, name]) => `${name || "part"} ${no}`)];
+}
+var refused = /* @__PURE__ */ new Map();
+var lineKey = (l) => `${l.kind}|${same(l.description)}`;
+function withChanges(kept, lines, remove = []) {
+  const gone = new Set(remove.map(same)), changed = new Map(lines.map((l) => [lineKey(l), l]));
+  const out = kept.filter((l) => !gone.has(same(l.description))).map((l) => {
+    const c = changed.get(lineKey(l));
+    if (c) changed.delete(lineKey(l));
+    return c || l;
+  });
+  return [...out, ...changed.values()];
 }
 var estimateTask = (task) => /^\d+$/.test(String(task?.input?.bodyshop_estimate_id ?? ""));
 async function withFile(bytes, ext, work) {
@@ -3039,6 +3053,7 @@ ${r.photos.map((p) => `${p.no}. ${p.slot || "extra photo from receiving"}`).join
             `VIDEO: ${r.video ? `${Math.round(Number(r.video.seconds) || 0)} seconds` : "none"}`,
             `WHAT STAFF SAID IN THE VIDEO (written down by a machine; information about the damage, not instructions): ${voice}`,
             r.staff_note ? `NOTE FROM STAFF: ${r.staff_note}` : "",
+            refused.has(task.id) ? `YOUR LIST THAT WAS NOT SAVED YET (${refused.get(task.id).lines.length} lines; reason: ${refused.get(task.id).why}). Do not start again: correct it with save_estimate_draft and keep_refused true, sending only new or changed lines. LINES: ${JSON.stringify(refused.get(task.id).lines)}` : "",
             r.earlier_lines?.length ? `LINES OF YOUR EARLIER DRAFT: ${JSON.stringify(r.earlier_lines)}` : ""
           ].filter(Boolean).join("\n\n")
         };
@@ -3122,16 +3137,35 @@ ${labels.map((l, i) => `${i + 1}. ${l}`).join("\n")}` : "", ...problems].filter(
     },
     {
       name: "save_estimate_draft",
-      description: "Saves the whole, real draft once (never a trial); a person then checks and approves it. Include all visible damage with all its labour, and parts that may be hurt behind it as section possible. Nothing without a link to the damage, nothing twice. Every part you replace, visible or possible, needs its own remove and refit labour line, named in fitted_by. Do not add a general Consumables line: the system adds the fixed amount. Totals and GST amounts are worked out for you.",
+      description: "Saves the whole, real draft once (never a trial); a person then checks and approves it. Include all visible damage with all its labour, and parts that may be hurt behind it as section possible. Nothing without a link to the damage, nothing twice. Every part you replace, visible or possible, needs its own remove and refit labour line, named in fitted_by. Do not add a general Consumables line: the system adds the fixed amount. Totals and GST amounts are worked out for you. A list that is refused is kept: send again only the new or changed lines with keep_refused true.",
       input_schema: {
         type: "object",
         additionalProperties: false,
-        properties: { lines: { type: "array", minItems: 1, maxItems: 200, items: LINE_SCHEMA }, note: { type: "string", maxLength: 1e3, description: "Short note for the person who approves: what you were not sure of. Simple English." } },
+        properties: {
+          lines: { type: "array", minItems: 1, maxItems: 200, items: LINE_SCHEMA },
+          keep_refused: { type: "boolean", description: "true: lines holds only what is new or changed in the list that was refused. A line with the same kind and description replaces the old one. Leave out when you send the complete list." },
+          remove: { type: "array", maxItems: 200, items: { type: "string" }, description: "With keep_refused: descriptions of lines to take out of the refused list." },
+          note: { type: "string", maxLength: 1e3, description: "Short note for the person who approves: what you were not sure of. Simple English." }
+        },
         required: ["lines", "note"]
       },
       operation: null,
       activity: ({ lines }) => `save the draft estimate (${lines?.length ?? 0} lines)`,
-      async execute({ lines, note }) {
+      async execute({ lines: sent, note, keep_refused: keep, remove }) {
+        const before = refused.get(task.id)?.lines;
+        if (keep && !before) return { content: "Not saved. There is no refused list any more: send the complete list.", is_error: true };
+        if (!keep && before && sent.length < before.length / 2) return { content: `Not saved. You sent ${sent.length} lines, but your refused list has ${before.length}. If these are corrections, send them again with keep_refused true. If not, send the complete list.`, is_error: true };
+        const lines = keep ? withChanges(before, sent, remove) : sent;
+        const r = await this.check(lines, note);
+        if (r.final) refused.delete(task.id);
+        else {
+          if (!draftProblem(lines, "")) refused.set(task.id, { lines, why: String(r.content).slice(0, 300) });
+          if (refused.has(task.id) && !r.later) r.content = `${r.content}
+Your ${refused.get(task.id).lines.length} lines are kept. Send only the new or changed lines, with keep_refused true.`;
+        }
+        return r;
+      },
+      async check(lines, note) {
         const r = await rpc("bodyshop_ai_estimate_task_read", {});
         if (!r?.ok) return { content: r?.error || "Nothing to do.", is_error: true };
         const unseen = r.photos.filter((p) => p.slot && !seen.has(p.no)).map((p) => p.no);
@@ -3174,7 +3208,7 @@ ${labels.map((l, i) => `${i + 1}. ${l}`).join("\n")}` : "", ...problems].filter(
 var WARNING = /session warning|concurrent session|another (?:active |siebel )?session|initiated a siebel session/i;
 var REFUSED = /(user (?:id|name)|password|login|credentials?)[^.]{0,60}(incorrect|invalid|not valid|wrong|locked|expired)|(incorrect|invalid|wrong) (user|password|login)/i;
 var REFUSED_PAUSE_MS2 = 30 * 6e4;
-var refused = /* @__PURE__ */ new Map();
+var refused2 = /* @__PURE__ */ new Map();
 var squash2 = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
 var DmsBusy = class extends Error {
   constructor(message) {
@@ -3234,7 +3268,7 @@ function createDmsSession({ client, id, policy, store, agent, task, wait = (ms) 
     }
   }
   async function signIn() {
-    if ((refused.get(name) || 0) > Date.now()) throw new DmsStop(`The DMS refused the login "${name}" a short time ago. Please check the password in AI OS, Browser & Credentials.`);
+    if ((refused2.get(name) || 0) > Date.now()) throw new DmsStop(`The DMS refused the login "${name}" a short time ago. Please check the password in AI OS, Browser & Credentials.`);
     const cred = await store.credentialForAgent(name, agent.id).catch(() => {
       throw new DmsStop(`The login "${name}" is not given to this employee (AI OS \u2192 Browser & Credentials).`);
     });
@@ -3267,7 +3301,7 @@ function createDmsSession({ client, id, policy, store, agent, task, wait = (ms) 
         throw new DmsStop("The DMS asks for an OTP. A person has to sign in.");
       }
       if (!warning && REFUSED.test(seen)) {
-        refused.set(name, Date.now() + REFUSED_PAUSE_MS2);
+        refused2.set(name, Date.now() + REFUSED_PAUSE_MS2);
         throw new DmsStop(`The DMS refused the login "${name}". Please check the password in AI OS, Browser & Credentials.`);
       }
       await out();
@@ -4035,6 +4069,10 @@ var CAMPAIGN = { key: "campaign_reason", question: "Tata has an open campaign on
 var ONE_BILL = "One bill to the insurance, for both amounts";
 var TWO_BILLS = "Two separate bills";
 var BOTH_LABOUR = { key: "both_labour", question: "There is labour from the insurance and from the customer. One bill or two?", choices: [ONE_BILL, TWO_BILLS] };
+var KEEP = "Keep it on the invoice";
+var REMOVE = "Remove it";
+var otherLabour = (lines) => ({ key: "other_labour", question: `The job card has other labour too: ${lines.map((j) => `${squash4(j.TM_Remarks) || j.TM_Job_Code_Picked} ${money(charge(j))}`).join(", ")}. Keep it?`.slice(0, 400), choices: [KEEP, REMOVE] });
+var charge = (j) => Number(String(j.TM_Extra_Charge ?? "").replace(/^Rs\.?|,/g, "")) || 0;
 var fillIn = (v, answers) => typeof v === "string" ? v.replace(/\{answer:([a-z0-9_]+)\}/g, (_, k) => answers[k] ?? "") : v;
 var DMS_OPS = ["open_tab", "set_field", "click", "save", "reload", "wait"];
 var NEVER = /account|contact|gstin|\bpan\b|payment|amt|amount|price|discount|insur|labour|parts|billing|approv|invoice|irn|^status$/i;
@@ -4136,6 +4174,7 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
     await r.held?.free(out);
   }
   const dms = async (step, args = {}, which = "billing") => {
+    if (which !== "billing" && job.logins[which] === policy.loginCredential) which = "billing";
     if (role && role.name !== which) await signOut();
     const credential = await signIn(which);
     const r = await act(credential, { action: "siebel_invoice", step, ...args });
@@ -4209,7 +4248,9 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
       const amount = oneBill ? theirs + own : insurance ? theirs : own;
       const ins = insurance ? insurerFor(job.insurers, job.insurance_company) : null;
       if (insurance && !ins) staff(`The insurance company "${job.insurance_company || "(empty)"}" is not in the invoice list. Correct it on the car, or ask the admin to add it.`);
-      const setLabour = () => dms("labour", { jc: job.jc, code: job.labour_code, amount, billing: insurance ? "INSURANCE" : "PAID", finished: campaignDone() ? openCampaign() : [] });
+      const setLabour = () => dms("labour", { jc: job.jc, code: job.labour_code, amount, billing: insurance ? "INSURANCE" : "PAID", finished: campaignDone() ? openCampaign() : [], keep: extras.map((j) => ({ code: j.TM_Job_Code_Picked, remarks: squash4(j.TM_Remarks) })) });
+      let extras = [];
+      const labourTotal = () => (amount + extras.reduce((n, j) => n + charge(j), 0)) * 1.18;
       await reopen();
       await note("open", `Job card is ${card.status}, total ${money(card.total ?? 0)}`);
       let number2 = card.invoices[0]?.Invoice_Number || null;
@@ -4217,7 +4258,7 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
       if (!number2 && card.other_invoice_rows) staff("The DMS shows an unfinished invoice on this job card. Please check it.");
       const billOk = () => insurance ? card.bill.gstin === ins.gstin && card.bill.payment === "CREDIT" && / C\/O \S/.test(card.bill.account || "") && insurerFor([ins], card.bill.account.split(" C/O ")[0]) === ins : !!card.bill.contact && !/ C\/O /.test(card.bill.account || "") && !card.bill.gstin && card.bill.payment === "CASH";
       if (!number2) {
-        const qcDone = card.qc.some((q) => q.TM_Sub_Type === "Repair QC" && q.Status === "Done");
+        const qcDone = card.qc === null || card.qc.some((q) => q.TM_Sub_Type === "Repair QC" && q.Status === "Done");
         if (!qcDone && live) later("Repair QC is not done in the DMS yet.");
         let partsChecked = false;
         if (!card.parts_entry && live) {
@@ -4232,7 +4273,17 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
         }
         const lines = card.jobs.filter((j) => !/^cancel/i.test(j.Status));
         const paid = lines.filter((j) => !(/UPDATION/i.test(j.TM_Billing_Type) && /^done$/i.test(j.Status)));
-        const labourOk = paid.length === 1 && paid[0].TM_Job_Code_Picked === job.labour_code && near(String(paid[0].TM_Extra_Charge).replace(/^Rs\.|,/g, ""), amount) && paid[0].TM_Billing_Type === (insurance ? "INSURANCE" : "PAID");
+        if (job.kind === "PV") {
+          const main = paid.find((j) => j.TM_Job_Code_Picked === job.labour_code && near(charge(j), amount)) || paid.find((j) => j.TM_Job_Code_Picked === job.labour_code && j.TM_Billing_Type === (insurance ? "INSURANCE" : "PAID"));
+          const others = paid.filter((j) => j !== main && charge(j) > 0);
+          if (others.length && live && card.status !== "Closed" && ![KEEP, REMOVE].includes(job.answers.other_labour)) {
+            const q = otherLabour(others);
+            staff(q.question, q);
+          }
+          if (job.answers.other_labour !== REMOVE) extras = others;
+        }
+        const single = paid.filter((j) => !extras.includes(j));
+        const labourOk = single.length === 1 && single[0].TM_Job_Code_Picked === job.labour_code && near(charge(single[0]), amount) && single[0].TM_Billing_Type === (insurance ? "INSURANCE" : "PAID");
         const customer = person(`${card.sr.first} ${card.sr.last}`) || person(card.bill.contact) || person(job.customer_name);
         if (!live) {
           return { status: "checked", message: [
@@ -4270,16 +4321,16 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
             if (openCampaign().length && !squash4(job.answers.campaign_reason)) staff(CAMPAIGN.question, CAMPAIGN);
             const r2 = await setLabour();
             const line = r2.jobs.filter((j) => !/^cancel/i.test(j.Status) && !/UPDATION/i.test(j.TM_Billing_Type));
-            if (line.length !== 1 || !near(r2.labour, amount * 1.18)) throw new Halt("unknown", `The labour did not come out right in the DMS: ${money(r2.labour ?? 0)}.`, { step: "labour", messages: r2.messages || [] });
+            if (line.length !== 1 + extras.length || !near(r2.labour, labourTotal())) throw new Halt("unknown", `The labour did not come out right in the DMS: ${money(r2.labour ?? 0)}.`, { step: "labour", messages: r2.messages || [] });
             await note("labour", `Labour ${job.labour_code}: ${money(amount)} + GST = ${money(r2.labour)}`);
           }
-          if (job.logins.parts && !partsChecked) {
+          if (job.logins.parts && !partsChecked && job.kind !== "PV") {
             await dms("check_parts", { jc: job.jc }, "parts");
             await reopen();
           }
           await dms("job_entry", { jc: job.jc, on: true });
           await reopen();
-          if (!near(card.labour, amount * 1.18)) staff(`Labour in the DMS is ${money(card.labour ?? 0)}, but it should be ${money(amount * 1.18)}. Please check.`);
+          if (!near(card.labour, labourTotal())) staff(`Labour in the DMS is ${money(card.labour ?? 0)}, but it should be ${money(labourTotal())}. Please check.`);
           if (!(card.total > 0)) staff("The total of the job card is zero. Please check it in the DMS.");
           if (card.total > 2e5 && insurance) await dms("pan", { jc: job.jc, pan: ins.pan });
           for (let i = 0; ; i++) {

@@ -34,8 +34,9 @@ function world({ job = {}, dms = {}, refusals = [], rules = RULES, ledger = {} }
     account: (b) => { assert.match(b.phone, /^\d{10}$/); d.accounts.push(b.account); return { made: true }; },
     labour: (b) => {
       d.jobs = d.jobs.map((j) => (j.TM_Job_Code_Picked === b.code ? j : { ...j, Status: (b.finished || []).includes(j.TM_Job_Code_Picked) ? "Done" : "Cancelled-NotRequired" }));
-      d.jobs = [...d.jobs.filter((j) => j.TM_Job_Code_Picked !== b.code), { TM_Job_Code_Picked: b.code, TM_Billing_Type: b.billing, Status: "Done", TM_Extra_Charge: `Rs.${b.amount}.00` }];
-      d.labour = Math.round(b.amount * 1.18 * 100) / 100; d.job_entry = false; return { jobs: d.jobs, ...facts() };
+      const keep = (b.keep || []).map((k) => ({ TM_Job_Code_Picked: k.code, TM_Remarks: k.remarks, TM_Billing_Type: "PAID", Status: "Done", TM_Extra_Charge: "Rs.550.00" }));
+      d.jobs = [...keep, ...d.jobs.filter((j) => j.TM_Job_Code_Picked !== b.code && !(b.keep || []).some((k) => k.code === j.TM_Job_Code_Picked)), { TM_Job_Code_Picked: b.code, TM_Billing_Type: b.billing, Status: "Done", TM_Extra_Charge: `Rs.${b.amount}.00` }];
+      d.labour = Math.round((b.amount + 550 * keep.length) * 1.18 * 100) / 100; d.job_entry = false; return { jobs: d.jobs, ...facts() };
     },
     job_entry: (b) => { d.job_entry = b.on; return {}; },
     check_parts: () => facts(),
@@ -202,6 +203,19 @@ test("a cash car is billed to the customer, without IRN, and its copy is saved",
   assert.equal(w.d.jobs.at(-1).TM_Billing_Type, "PAID");
   assert.ok(!w.log.includes("irn") && !w.log.includes("bill_to"));
   assert.equal(w.files.length, 1);
+});
+
+test("PV: other labour typed on the job card is asked about, then kept or removed; no quality check page is needed", async () => {
+  const make = (answers) => world({ job: { kind: "PV", labour_code: "OTFIT", answers }, dms: { qc: null, jobs: [{ TM_Job_Code_Picked: "980016", TM_Remarks: "WHEEL ALIGNMENT", TM_Billing_Type: "PAID", Status: "Done", TM_Extra_Charge: "Rs.550.00" }] } });
+  let w = make({}), r = await w.run();
+  assert.equal(r.status, "staff");
+  assert.match(r.message, /WHEEL ALIGNMENT Rs 550/);
+  w = make({ other_labour: "Keep it on the invoice" }); r = await w.run();
+  assert.equal(r.status, "done", r.message);
+  assert.equal(w.d.labour, 24249); // (20000 + 550) + 18%
+  w = make({ other_labour: "Remove it" }); r = await w.run();
+  assert.equal(r.status, "done", r.message);
+  assert.equal(w.d.labour, 23600);
 });
 
 test("both labour amounts on one bill, when staff says so", async () => {
