@@ -24,7 +24,7 @@ import { clip } from "../adapters/transcript.js";
 import { frameUntrusted } from "../untrusted.js";
 import { createBrowserClient, browserConfig } from "../browser/client.js";
 import { browserSessionId, dmsLoginCredential } from "../dmsBrowser.js";
-import { managedDms, noteClick, noteEdit } from "../dmsLogin.js";
+import { managedDms, noteClick, noteEdit, noteTyped } from "../dmsLogin.js";
 import { liveAuthorization, checkAuthorisedEdit, workflowPolicy } from "./liveAuth.js";
 
 // A page is not screenshotted while it shows a password field or an editable
@@ -388,6 +388,8 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
           const live = await store.txnActive(subject, kind).catch(() => ({ status: "unavailable" }));
           if (live) return recovery
             ? `A ${kind} step for ${subject} is already recorded (${live.status}). Never create a second one. If the screen shows the earlier click created nothing (auto-cancelled +, an alert, SBL-EXL-00151, not in the list), record that with booking_progress "not_created" and then try once more; otherwise continue with the existing one.`
+            : kind === "service_request" && /^(pv|ev)-jc:\d+$/.test(subject)
+              ? `"${d.name}" was already used for this car. Call job_card_draft_check: it searches the DMS and either names the SR to go on with, or allows New once more.`
             : `A ${kind} step for ${subject} is already recorded (${live.status}). It must never be repeated: check it in the application, and ask a person to clear the ledger entry only if it truly has to be redone.`;
           const unsure = await uncertainTxn(kind);
           if (unsure) return unsure;
@@ -441,7 +443,7 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
         const dialogTexts = dialogTextsFor(d?.name, policy.acceptDialogs);
         let r;
         try {
-          noteClick(task?.id, d?.name);
+          noteClick(task?.id, d);
           if (kind || /(:New\b|:Submit\b|:Update\b|New Job Card)/i.test(d?.name || "")) noteEdit(task?.id);
           r = await client.act(id, { action: "click", ref: String(ref), double: !!double, acceptDialog: !!accept_dialog, ...(dialogTexts.length ? { dialogTexts } : {}), allowedHosts: policy.allowedHosts });
         } catch (err) {
@@ -477,7 +479,7 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
         const d = described.get(String(ref));
         // Allowed only because the form is in search mode: the host checks again.
         const requireQueryMode = !approval && !authorization && editNeedsApproval(d, policy) && isQueryField(d, policy);
-        if (d?.query?.ok !== true) noteEdit(task?.id);
+        if (d?.query?.ok !== true) noteTyped(task?.id);
         return { content: after(await client.act(id, { action: "fill", ref: String(ref), text: String(text).slice(0, 2000), ...(requireQueryMode ? { requireQueryMode: true } : {}) })) };
       }),
     },
@@ -524,6 +526,7 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
         if (approval) {
           for (const [i, f] of fields.entries()) if (!(await sameElement(f.ref, approvedField(approval, i)))) return { content: `The page changed while waiting for approval (${f.ref} is no longer the same field), so nothing was filled. Take a snapshot and ask again.`, is_error: true };
         }
+        noteTyped(task?.id);
         let r;
         for (const f of fields) {
           const d = described.get(String(f.ref)) || await describeForPolicy(f.ref);
@@ -561,6 +564,7 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
       approvalPayload: ({ ref, value }) => ({ preview: { kind: "field_edit", fields: [{ field: described.get(String(ref))?.name || ref, value: String(value) }] } }),
       execute: ({ ref, value }, { approval } = {}) => run(async () => {
         if (approval && !(await sameElement(ref, approvedField(approval)))) return { content: "The page changed while waiting for approval, so nothing was chosen. Take a new snapshot and ask again.", is_error: true };
+        noteTyped(task?.id);
         return { content: after(await client.act(id, { action: "lov_pick", ref: String(ref), value: String(value).slice(0, 120) })) };
       }),
     },

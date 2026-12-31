@@ -8,6 +8,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { snapshotFrame, describeRef, describePoint, queryModeRef, hasOption, chooseOption, setToggle } from "./snapshot.js";
 import { idle, siebelStep } from "./siebel.js";
+import { LovError, lovPick } from "./lov.js";
 import { invoiceStep } from "./invoice.js";
 import { isLogoff, isStart, looksSignedIn, pageState, siebelApp, signOut } from "./session.js";
 
@@ -432,82 +433,13 @@ export class BrowserPool {
         const d = await this.describe(id, body.ref);
         const value = String(body.value ?? "").trim().slice(0, 120);
         if (!value) throw new BrowserError("Say which LOV value to choose.");
-        const { loc, frame } = await this.locate(page, body.ref);
-        const esc = value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        const pickMenu = () => page.locator(
-          "li.ui-menu-item:visible, [role='option']:visible, .siebui-list-option:visible, .ui-autocomplete li:visible",
-        ).filter({ hasText: new RegExp(esc, "i") }).first();
-        const chosen = async () => frame.evaluate(([ref, wanted]) => {
-          const el = document.querySelector(`[data-twref="${CSS.escape(ref)}"]`);
-          const n = (t) => String(t || "").replace(/\s+/g, " ").trim();
-          if (!el) return null;
-          const v = n(el.value || el.innerText);
-          return n(v).toLowerCase() === n(wanted).toLowerCase() || n(v).toLowerCase().includes(n(wanted).toLowerCase()) ? v : null;
-        }, [String(body.ref), value]).catch(() => null);
-
-        const tryGridCombo = async () => {
-          await loc.dblclick({ timeout: 15_000 });
-          await idle(page, 25_000);
-          let tag = await frame.evaluate((ref) => document.querySelector(`[data-twref="${CSS.escape(ref)}"]`)?.tagName?.toLowerCase() || "", String(body.ref)).catch(() => "");
-          if (tag === "select") {
-            const r = await frame.evaluate(chooseOption, [String(body.ref), value]);
-            if (!r.ok) throw new BrowserError(`Dropdown "${d.name}": ${r.reason}`);
-            return;
-          }
-          await loc.click({ timeout: 10_000 });
-          await page.keyboard.press("ArrowDown");
-          await page.waitForTimeout(400);
-          const item = pickMenu();
-          if (await item.count()) {
-            await item.click({ timeout: 10_000 });
-            await page.keyboard.press("Tab");
-            await idle(page, 20_000);
-            return;
-          }
-          await loc.fill(value.slice(0, 80), { timeout: 10_000 });
-          await page.keyboard.press("Tab");
-          await idle(page, 20_000);
-        };
-
-        await loc.click({ timeout: 15_000 });
-        await idle(page, 20_000).catch(() => {});
-        if (await chosen()) {
-          rec({ step: `LOV already "${value}" in "${d.name}"` });
-          note = `"${d.name}" already shows "${value}".`;
-          break;
-        }
-        try { await tryGridCombo(); } catch {
-          const pick = loc.locator("xpath=ancestor::td[1]//button[contains(@aria-label,':Select') or contains(@aria-label,'Pick') or contains(@class,'siebui-icon-dropdown')]").first();
-          if (await pick.count()) await pick.click({ timeout: 10_000 });
-          else await page.keyboard.press("Control+Alt+KeyL").catch(() => page.keyboard.press("F2"));
-          await idle(page, 45_000);
-          const row = page.locator(".ui-dialog:visible tr.jqgrow, .ui-dialog:visible tr[role=row], .siebui-popup:visible tr").filter({ hasText: new RegExp(esc, "i") }).first();
-          if (await row.count()) await row.click({ timeout: 10_000 });
-          else {
-            const cell = page.locator(".ui-dialog:visible td, .siebui-popup:visible td").filter({ hasText: new RegExp(esc, "i") }).first();
-            if (!(await cell.count())) throw new BrowserError(`LOV value "${value}" was not found for "${d.name}". Snapshot the open list.`);
-            await cell.click({ timeout: 10_000 });
-          }
-          await idle(page, 30_000);
-        }
-        await loc.press("Tab").catch(() => page.keyboard.press("Tab"));
-        await idle(page, 25_000);
-        const after = await chosen();
-        if (!after) {
-          const cell = await frame.evaluate(([ref, wanted]) => {
-            const el = document.querySelector(`[data-twref="${CSS.escape(ref)}"]`);
-            const td = el?.closest?.("td");
-            return td ? String(td.innerText || td.textContent || "").replace(/\s+/g, " ").trim() : "";
-          }, [String(body.ref), value]).catch(() => "");
-          if (cell && new RegExp(esc, "i").test(cell)) {
-            rec({ step: `LOV commit "${value}" for "${d.name}" (grid cell)` });
-            note = `Chose LOV value "${value}" in "${d.name}" (cell shows "${cell}").`;
-            break;
-          }
-          throw new BrowserError(`"${d.name}" still does not show "${value}" after LOV pick. Snapshot the row and try again.`);
+        const { frame } = await this.locate(page, body.ref);
+        let r;
+        try { r = await lovPick(page, frame, body.ref, value); } catch (err) {
+          throw new BrowserError(`"${d.name}": ${err instanceof LovError ? err.message : String(err.message || err).split("\n")[0]}`);
         }
         rec({ step: `LOV pick "${value}" for "${d.name}"` });
-        note = `Chose LOV value "${value}" in "${d.name}" (now "${after}").`;
+        note = r.already ? `"${d.name}" already shows "${r.value}".` : `Chose "${r.value}" in "${d.name}"; the field shows it.`;
         break;
       }
       case "scroll": {

@@ -198,18 +198,18 @@ export async function reserveLogin({ store, cfg, cred, agent, task }) {
 
 // Did this run change something on the page that may not be saved? Then the next task gets a fresh sign-in.
 const touched = new Set();
-const searching = new Set(); // tasks that opened a search form while nothing was changed
+const typed = new Set(); // typed something, not known yet whether it was a search
 export const noteEdit = (taskId) => { if (taskId) touched.add(taskId); };
-// What is typed between a list's Query and Go buttons is a search, also when the page does not say so. It is no change.
-export function noteClick(taskId, name) {
-  if (!taskId) return;
-  if (/:Query$/i.test(name || "")) { if (!touched.has(taskId)) searching.add(taskId); return; }
-  if (/:Go$/i.test(name || "") && searching.has(taskId)) touched.delete(taskId);
-  if (/:(Go|Cancel|New|Submit|Update)$|New Job Card/i.test(name || "")) searching.delete(taskId);
+export const noteTyped = (taskId) => { if (taskId) typed.add(taskId); };
+// Text that ends with a click on Go was a search. Any other button, tab or link after typing makes it a change
+// (cells and boxes do not: a search form has several).
+export function noteClick(taskId, d) {
+  if (!typed.has(taskId) || /^(td|input|textarea)$/i.test(d?.tag || "")) return;
+  typed.delete(taskId);
+  if (!/:Go$/i.test(d?.name || "")) touched.add(taskId);
 }
 export function endedCleanly(task) {
-  const edited = touched.delete(task?.id);
-  searching.delete(task?.id);
+  const edited = [touched.delete(task?.id), typed.delete(task?.id)].some(Boolean);
   return task?.status === "completed" && (!edited || /^RESULT:[ \t]*(OPENED|EXISTS)\b/m.test(task.output || ""));
 }
 

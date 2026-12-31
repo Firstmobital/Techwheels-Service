@@ -296,22 +296,20 @@ async function reserveLogin({ store, cfg, cred, agent, task }) {
   } };
 }
 var touched = /* @__PURE__ */ new Set();
-var searching = /* @__PURE__ */ new Set();
+var typed = /* @__PURE__ */ new Set();
 var noteEdit = (taskId) => {
   if (taskId) touched.add(taskId);
 };
-function noteClick(taskId, name) {
-  if (!taskId) return;
-  if (/:Query$/i.test(name || "")) {
-    if (!touched.has(taskId)) searching.add(taskId);
-    return;
-  }
-  if (/:Go$/i.test(name || "") && searching.has(taskId)) touched.delete(taskId);
-  if (/:(Go|Cancel|New|Submit|Update)$|New Job Card/i.test(name || "")) searching.delete(taskId);
+var noteTyped = (taskId) => {
+  if (taskId) typed.add(taskId);
+};
+function noteClick(taskId, d) {
+  if (!typed.has(taskId) || /^(td|input|textarea)$/i.test(d?.tag || "")) return;
+  typed.delete(taskId);
+  if (!/:Go$/i.test(d?.name || "")) touched.add(taskId);
 }
 function endedCleanly(task) {
-  const edited = touched.delete(task?.id);
-  searching.delete(task?.id);
+  const edited = [touched.delete(task?.id), typed.delete(task?.id)].some(Boolean);
   return task?.status === "completed" && (!edited || /^RESULT:[ \t]*(OPENED|EXISTS)\b/m.test(task.output || ""));
 }
 async function endDmsSessions() {
@@ -664,6 +662,12 @@ function createSupabaseStore(cfg) {
       if (error) throw new Error(`ledger: ${error.message}`);
       return data || { ok: false, reason: "no answer" };
     },
+    // Allows "Service Requests:New" once more; only after the program searched the DMS (tools/jobCardDraft.js).
+    async jobCardDraftClear(agentId, subject, taskId, evidence) {
+      const { data, error } = await db.rpc("ai_os_job_card_draft_clear", { p_agent: agentId, p_subject: subject, p_task: taskId, p_evidence: evidence });
+      if (error) throw new Error(`ledger: ${error.message}`);
+      return data || { ok: false, reason: "no answer" };
+    },
     async bookingRow(table2, key2, columns) {
       const cols = columns.filter((c) => /^[a-z_][a-z0-9_]*$/i.test(c));
       if (!/^[a-z_][a-z0-9_]*$/i.test(table2) || !cols.length) throw new Error("bad table or columns");
@@ -773,10 +777,10 @@ function createSupabaseStore(cfg) {
     // Earliest future moment something becomes due (a schedule, a task waiting
     // for its not_before time) as ms, or null. Used before the server sleeps.
     async nextDueAt(now = /* @__PURE__ */ new Date()) {
-      const iso = now.toISOString();
+      const iso2 = now.toISOString();
       const [s, t] = await Promise.all([
-        db.from("ai_os_schedules").select("next_run_at").eq("enabled", true).gt("next_run_at", iso).order("next_run_at", { ascending: true }).limit(1),
-        db.from("ai_os_tasks").select("not_before").eq("status", "queued").gt("not_before", iso).order("not_before", { ascending: true }).limit(1)
+        db.from("ai_os_schedules").select("next_run_at").eq("enabled", true).gt("next_run_at", iso2).order("next_run_at", { ascending: true }).limit(1),
+        db.from("ai_os_tasks").select("not_before").eq("status", "queued").gt("not_before", iso2).order("not_before", { ascending: true }).limit(1)
       ]);
       const times = [check(s, "next schedule")?.[0]?.next_run_at, check(t, "next task")?.[0]?.not_before].filter(Boolean).map((x) => Date.parse(x));
       return times.length ? Math.min(...times) : null;
@@ -2178,7 +2182,7 @@ Take a new browser_snapshot before using element refs again.`;
           if (!subject) return `"${d.name}" is a transactional step (${kind}) but this task names no subject (booking). Stop and report.`;
           if (!store.txnActive) return `"${d.name}" cannot be checked against the transaction ledger, so it was not done.`;
           const live2 = await store.txnActive(subject, kind).catch(() => ({ status: "unavailable" }));
-          if (live2) return recovery ? `A ${kind} step for ${subject} is already recorded (${live2.status}). Never create a second one. If the screen shows the earlier click created nothing (auto-cancelled +, an alert, SBL-EXL-00151, not in the list), record that with booking_progress "not_created" and then try once more; otherwise continue with the existing one.` : `A ${kind} step for ${subject} is already recorded (${live2.status}). It must never be repeated: check it in the application, and ask a person to clear the ledger entry only if it truly has to be redone.`;
+          if (live2) return recovery ? `A ${kind} step for ${subject} is already recorded (${live2.status}). Never create a second one. If the screen shows the earlier click created nothing (auto-cancelled +, an alert, SBL-EXL-00151, not in the list), record that with booking_progress "not_created" and then try once more; otherwise continue with the existing one.` : kind === "service_request" && /^(pv|ev)-jc:\d+$/.test(subject) ? `"${d.name}" was already used for this car. Call job_card_draft_check: it searches the DMS and either names the SR to go on with, or allows New once more.` : `A ${kind} step for ${subject} is already recorded (${live2.status}). It must never be repeated: check it in the application, and ask a person to clear the ledger entry only if it truly has to be redone.`;
           const unsure = await uncertainTxn(kind);
           if (unsure) return unsure;
         }
@@ -2230,7 +2234,7 @@ Take a new browser_snapshot before using element refs again.`;
         const dialogTexts = dialogTextsFor(d?.name, policy.acceptDialogs);
         let r;
         try {
-          noteClick(task?.id, d?.name);
+          noteClick(task?.id, d);
           if (kind || /(:New\b|:Submit\b|:Update\b|New Job Card)/i.test(d?.name || "")) noteEdit(task?.id);
           r = await client.act(id, { action: "click", ref: String(ref), double: !!double, acceptDialog: !!accept_dialog, ...dialogTexts.length ? { dialogTexts } : {}, allowedHosts: policy.allowedHosts });
         } catch (err) {
@@ -2282,7 +2286,7 @@ Recorded: ${kind} for ${subject}. It will not be allowed again.${recovery ? " Re
         if (approval && !await sameElement(ref, approvedField(approval))) return { content: "The page changed while waiting for approval, so nothing was typed. Take a snapshot and ask again.", is_error: true };
         const d = described.get(String(ref));
         const requireQueryMode = !approval && !authorization && editNeedsApproval(d, policy) && isQueryField(d, policy);
-        if (d?.query?.ok !== true) noteEdit(task?.id);
+        if (d?.query?.ok !== true) noteTyped(task?.id);
         return { content: after(await client.act(id, { action: "fill", ref: String(ref), text: String(text2).slice(0, 2e3), ...requireQueryMode ? { requireQueryMode: true } : {} })) };
       })
     },
@@ -2338,6 +2342,7 @@ The application may save these changes as soon as the page moves on.`,
         if (approval) {
           for (const [i, f] of fields.entries()) if (!await sameElement(f.ref, approvedField(approval, i))) return { content: `The page changed while waiting for approval (${f.ref} is no longer the same field), so nothing was filled. Take a snapshot and ask again.`, is_error: true };
         }
+        noteTyped(task?.id);
         let r;
         for (const f of fields) {
           const d = described.get(String(f.ref)) || await describeForPolicy(f.ref);
@@ -2391,6 +2396,7 @@ The application may save these changes as soon as the page moves on.`,
       approvalPayload: ({ ref, value }) => ({ preview: { kind: "field_edit", fields: [{ field: described.get(String(ref))?.name || ref, value: String(value) }] } }),
       execute: ({ ref, value }, { approval } = {}) => run2(async () => {
         if (approval && !await sameElement(ref, approvedField(approval))) return { content: "The page changed while waiting for approval, so nothing was chosen. Take a new snapshot and ask again.", is_error: true };
+        noteTyped(task?.id);
         return { content: after(await client.act(id, { action: "lov_pick", ref: String(ref), value: String(value).slice(0, 120) })) };
       })
     },
@@ -3542,8 +3548,72 @@ ${rows.map((x) => JSON.stringify(isAmount(x) ? { job_code: x.code, name: x.desc,
   return tools;
 }
 
-// agent-server/src/tools/pvEstimate.js
+// agent-server/src/tools/jobCardDraft.js
 var SR = { list: "Service Requests List Applet", columns: ["SR_Number", "Serial_Number", "Created"] };
+var iso = (v) => {
+  const m = /^(\d\d)\/(\d\d)\/(\d{4})/.exec(String(v || ""));
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : null;
+};
+var istDay = (v) => new Date(v).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+var PAGES = 15;
+var jobCardAgent = (agent, task) => /^(pv|ev)-jc:\d+$/.test(String(task?.input?.subject || "")) && Object.values(agent?.access?.browser?.txn_actions || {}).includes("service_request");
+function jobCardDraftTools({ agent, cfg, store, task, clientFactory = createBrowserClient }) {
+  const conf = browserConfig(cfg), policy = browserPolicy(agent);
+  if (!conf || !store?.jobCardDraftClear || !jobCardAgent(agent, task)) return [];
+  const { subject, reg, chassis } = task.input;
+  const client = clientFactory(conf), id = browserSessionId(agent);
+  const step = async (body) => (await client.act(id, { action: "siebel", ...body, allowedHosts: policy.allowedHosts })).data.lists[0];
+  const no = (m) => ({ content: `${m} "Service Requests:New" stays blocked.`, is_error: true });
+  async function rowsOf(fields) {
+    await step({ step: "screen", name: "Service Request", read: [SR] });
+    const rows = [];
+    let page = await step({ step: "search", fields, read: [SR] });
+    for (let n = 1; ; n++) {
+      if (!page?.found) throw new Error("the list of service requests is not on the screen");
+      if (page.missing?.length) throw new Error(`the list does not show ${page.missing.join(", ")}`);
+      rows.push(...page.rows);
+      if (!page.more) return rows;
+      if (n >= PAGES) throw new Error("the list is too long");
+      page = await step({ step: "next", list: SR.list, read: [SR] });
+    }
+  }
+  return [{
+    name: "job_card_draft_check",
+    description: 'After "Service Requests:New" was used but the SR was not saved: searches the DMS for this car and says whether an SR exists. If none was saved, New is allowed again. First leave the unsaved row with Escape. Changes nothing in the DMS.',
+    input_schema: { type: "object", additionalProperties: false, properties: {} },
+    operation: "browser_act",
+    activity: () => "check whether the New SR click saved anything",
+    async execute() {
+      try {
+        const used = (await store.bookingLedger(subject)).filter((r2) => r2.status !== "cleared");
+        if (used.some((r2) => r2.kind !== "service_request")) return no('"New Job Card" was clicked too, so an SR was saved. Search the car and go on with that SR.');
+        const click = used.find((r2) => r2.kind === "service_request");
+        if (!click) return { content: 'No New click is recorded for this car, so "Service Requests:New" is allowed.' };
+        const since = istDay(click.created_at);
+        const searches = [{ "Registration No.": reg }, ...chassis ? [{ "Chassis No": chassis }] : []];
+        const newer = /* @__PURE__ */ new Map();
+        let seen = 0;
+        for (const fields of searches) {
+          for (const r2 of await rowsOf(fields)) {
+            const day2 = iso(r2.Created);
+            if (!r2.SR_Number || !day2) return no("A row in the list has no SR number or no date, so this cannot be decided.");
+            seen++;
+            if (day2 >= since) newer.set(r2.SR_Number, r2.Created);
+          }
+        }
+        if (newer.size) return no(`The DMS has ${[...newer].map(([sr, at]) => `${sr} (${at})`).join(", ")} for this car, made on or after the day of the click. Open it and go on from there; make no other SR.`);
+        const r = await store.jobCardDraftClear(agent.id, subject, task.id, { searches: searches.length, rows: seen, newer: 0, since, at: (/* @__PURE__ */ new Date()).toISOString() });
+        if (!r?.ok) return no(`The DMS shows no SR since ${since}, but the record was not cleared: ${r?.reason || "no answer"}.`);
+        return { content: `Proven: the DMS has no SR for ${reg} on or after ${since} (${seen} older rows read). The click saved nothing. "Service Requests:New" is allowed once more: go on with step 3.` };
+      } catch (err) {
+        return no(`The check could not be finished: ${String(err.message || err).split("\n")[0].slice(0, 200)}. If an unsaved row is open, press Escape once and call this again.`);
+      }
+    }
+  }];
+}
+
+// agent-server/src/tools/pvEstimate.js
+var SR2 = { list: "Service Requests List Applet", columns: ["SR_Number", "Serial_Number", "Created"] };
 var JOBS = { list: "Performed Jobs List Applet", columns: ["TM_Job_Code_Picked", "TM_Job_Code_Desc", "TM_Remarks", "TM_Actual_Duration", "No_of_jobs", "TM_Total_Job_Price", "TM_SAC_Code"] };
 var PRICES = { list: "List Applet", columns: ["Part__", "Part_Description", "Unit_of_Measure", "Promotional_Price", "Purchase_Price", "TM_HSN_Code", "TM_Tax_Slab"] };
 var TATA = { list: "Job Codes List Applet", columns: ["TM_Job_Code", "TM_Job_Code_Desc", "TM_Labour_Billing_Hrs", "TM_Product_Line_Level_1_1", "TM_Status", "TM_SAC_Code"] };
@@ -3671,7 +3741,7 @@ function pvEstimateTools({ agent, cfg, store, task, clientFactory = createBrowse
   };
   const search = async (fields) => {
     await step({ step: "screen", name: "Service Request" });
-    return (await step({ step: "search", fields, read: [SR] }))[0];
+    return (await step({ step: "search", fields, read: [SR2] }))[0];
   };
   async function findChassis() {
     if (chassis) return;
@@ -3691,7 +3761,7 @@ function pvEstimateTools({ agent, cfg, store, task, clientFactory = createBrowse
         for (let i = 0; i < page.rows.length && cars.length < want && Date.now() < end; i++) {
           const sr = page.rows[i], ch = String(sr.Serial_Number);
           if (cars.includes(sr.SR_Number) || chassisOf(ch) === chassis) continue;
-          let r = (await step({ step: "row", list: SR.list, index: i, column: "Service_Type", read: [JOBS] }))[0];
+          let r = (await step({ step: "row", list: SR2.list, index: i, column: "Service_Type", read: [JOBS] }))[0];
           cars.push(sr.SR_Number);
           for (let p = 0; ; p++) {
             for (const j of r.rows) jobs.push({ ...j, sr: sr.SR_Number, date: dmsDate(sr.Created), family: ch.startsWith(chassis.slice(0, 6)), near: ch.startsWith(chassis.slice(0, 9)) });
@@ -3700,7 +3770,7 @@ function pvEstimateTools({ agent, cfg, store, task, clientFactory = createBrowse
           }
         }
         if (!page.more || cars.length >= want || Date.now() >= end) break;
-        page = (await step({ step: "next", list: SR.list, read: [SR] }))[0];
+        page = (await step({ step: "next", list: SR2.list, read: [SR2] }))[0];
       }
     }
     return { jobs, cars: cars.length };
@@ -5059,6 +5129,7 @@ ${r.content}`).join("\n\n"), 3e4) };
       tools.push(...pvEstimateTools({ agent, cfg, store, task, run: run2 }));
     } else if (c.kind === "browser") {
       tools.push(...browserTools({ agent, cfg, store, task }));
+      tools.push(...jobCardDraftTools({ agent, cfg, store, task }));
       tools.push({
         name: "fetch_url",
         description: "Read a public web page (text only, size-limited). Cannot reach internal or private addresses.",

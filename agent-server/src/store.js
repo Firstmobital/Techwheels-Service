@@ -304,6 +304,12 @@ export function createSupabaseStore(cfg) {
       if (error) throw new Error(`ledger: ${error.message}`);
       return data || { ok: false, reason: "no answer" };
     },
+    // Allows "Service Requests:New" once more; only after the program searched the DMS (tools/jobCardDraft.js).
+    async jobCardDraftClear(agentId, subject, taskId, evidence) {
+      const { data, error } = await db.rpc("ai_os_job_card_draft_clear", { p_agent: agentId, p_subject: subject, p_task: taskId, p_evidence: evidence });
+      if (error) throw new Error(`ledger: ${error.message}`);
+      return data || { ok: false, reason: "no answer" };
+    },
     async bookingRow(table, key, columns) {
       const cols = columns.filter((c) => /^[a-z_][a-z0-9_]*$/i.test(c));
       if (!/^[a-z_][a-z0-9_]*$/i.test(table) || !cols.length) throw new Error("bad table or columns");
