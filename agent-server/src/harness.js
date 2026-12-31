@@ -26,7 +26,7 @@ import { deferMs, isEstimateInfraError } from "./estimateInfra.js";
 import { shapeInput } from "./toolInput.js";
 import { browserConfig } from "./browser/client.js";
 import { endInvoiceRun, invoiceTask, runInvoiceScript } from "./tools/bodyshopInvoice.js";
-import { HELD_TEXT, heldBrowserCalls, isSelfHosted, modelView, nextCompaction, noteStep, stuckNote, textLimit } from "./selfHostedPolicy.js";
+import { answered, HELD_TEXT, heldBrowserCalls, inferenceReporter, isSelfHosted, modelView, noteBatch, recoverAnswer, textLimit, waitForServer } from "./selfHostedPolicy.js";
 
 const TERMINAL = new Set(["completed", "failed", "cancelled"]);
 const MAX_GUARDRAIL_RETRIES = 2;
@@ -85,29 +85,6 @@ function watchTask(store, task, everyMs) {
   }, everyMs);
   timer.unref?.();
   return { signal: ctl.signal, stop: () => clearInterval(timer) };
-}
-
-// Tells people what the server is doing with this answer, and the stall check that the task is alive. Silence alone
-// never ends anything: the adapter asks the server, and only a server that is gone ends the wait.
-const PHASE = { queued: "In the queue of the AI server", reading: "The model is working on its answer", writing: "The model is writing its answer", disconnected: "No connection to the AI server, trying again" };
-export function inferenceReporter(task, agent, deps, { everyMs = 5 * 60_000 } = {}) {
-  let shown = null; let shownAt = 0; let lost = false; let told = 0;
-  const log = (action, summary, detail) => Promise.resolve(deps.store.log({ actor_type: "runner", actor_agent: agent.id, action, entity_type: "task", entity_id: task.id, summary, detail })).catch(() => {});
-  return {
-    state(s) {
-      if (s.phase !== "disconnected") deps.onProgress?.(task.id);
-      if (s.phase === "disconnected" && !lost) { lost = true; log("inference.disconnected", "The AI server does not answer; the task waits and keeps its place", { ms: s.ms }); }
-      if (s.phase !== "disconnected") lost = false;
-      // A long silence is worth a look by a person (status page, AI Providers); it is not a reason to stop.
-      const half = Math.floor(s.ms / 1_800_000);
-      if (s.phase === "reading" && half > told) { told = half; log("inference.long", `The model has been working on one answer for ${half * 30} minutes; the server is online`, { ms: s.ms }); }
-      if (s.ms < 1000 && s.phase !== "queued") return; // short answers need no status line
-      if (s.phase === shown && Date.now() - shownAt < everyMs) return;
-      shown = s.phase; shownAt = Date.now();
-      Promise.resolve(deps.store.setAgentStatus(agent.id, "working", clip(`${PHASE[s.phase]}${s.ms > 60_000 ? ` (${Math.round(s.ms / 60_000)} min)` : ""}: ${task.title || ""}`, 200))).catch(() => {});
-    },
-    async end() { if (shown) await Promise.resolve(deps.store.setAgentStatus(agent.id, "working", clip(task.title, 200))).catch(() => {}); },
-  };
 }
 
 export function resolveModel(agent, settings) {
@@ -828,6 +805,7 @@ async function runTaskNow(task, deps, agent) {
     const local = isSelfHosted(agent);
     const deadline = local ? Infinity : started + agent.timeout_seconds * 1000 - priorMs;
     const maxTurns = local ? Infinity : agent.max_turns;
+    const policyLog = (action, summary, detail) => Promise.resolve(store.log({ actor_type: "runner", actor_agent: agent.id, action, entity_type: "task", entity_id: task.id, summary: clip(summary, 480), ...(detail ? { detail } : {}) })).catch(() => {});
     const isRead = (name) => toolMap.get(name)?.operation == null || toolMap.get(name)?.operation === "read";
     const elapsed = () => priorMs + (Date.now() - started);
     let spent = agentSpend;
@@ -890,37 +868,15 @@ async function runTaskNow(task, deps, agent) {
         // Cut off by the host budget rather than the task timeout: resume later.
         if (hostLeft < remaining && deps.yieldAt && Date.now() >= deps.yieldAt - 1000) return await yieldTask(task, agent, deps, { ...state, msg_seq: seq.n, elapsed_ms: elapsed() });
         if (local && err?.code) {
-          await store.log({ actor_type: "runner", actor_agent: agent.id, action: "inference.interrupted", entity_type: "task", entity_id: task.id, summary: clip(err.message, 480), detail: { code: err.code, kind: err.kind, turn: state.turns + 1 } });
-          const again = async () => { state.elapsed_ms = elapsed(); await persist(); };
-          // The model itself is full: everything stays saved, it is sent less of the old pages.
-          if (err.code === "too_long" || err.code === "thought_too_long") {
-            const next = nextCompaction(state.transcript, state.compact, isRead);
-            if (next) {
-              state.compact = next;
-              await store.log({ actor_type: "runner", actor_agent: agent.id, action: "context.compacted", entity_type: "task", entity_id: task.id, summary: "The model was full: older page views are now sent in short form, and marked as such. The task goes on from where it was.", detail: next });
-              await again();
-              continue;
-            }
-          }
-          // The gateway ended the answer (its own limit), or the model repeated itself: the same step is tried again.
-          // The third time in a row at the same step is a real fault, and the task says which.
-          if ((err.code === "server_timeout" || err.code === "model_loop") && (state.broken_answers || 0) < 2) {
-            state.broken_answers = (state.broken_answers || 0) + 1;
-            if (err.code === "model_loop") state.transcript.push(userEntry("[AI OS runner] Your last answer repeated itself without end and was stopped; none of it was used. Answer again, shortly: make the next tool call, or give the final answer."));
-            await again();
-            continue;
-          }
+          await policyLog("inference.interrupted", err.message, { code: err.code, kind: err.kind, turn: state.turns + 1 });
+          if (recoverAnswer(err, state, { isRead, log: policyLog })) { state.elapsed_ms = elapsed(); await persist(); continue; }
         }
         throw err;
       } finally {
         watch.stop();
         await report?.end();
       }
-      if (local) {
-        if (res.context) state.context = Math.max(state.context || 0, res.context);
-        if (res.tokenRatio) state.token_ratio = res.tokenRatio;
-        delete state.broken_answers; delete state.waiting_since;
-      }
+      if (local) answered(state, res);
       state.turns += 1;
       if (res.route) state.route = res.route; // stays where it started: no change of model mid-task
       deps.onProgress?.(task.id);
@@ -1066,22 +1022,9 @@ async function runTaskNow(task, deps, agent) {
         return await pause(task, agent, deps, state, Object.keys(batch.approvals).length ? "awaiting_approval" : "waiting");
       }
       // Going round in circles is what ends a task on our own servers, not a number of turns.
-      let stuck = null;
-      let hint;
-      if (local) {
-        for (const c of toolCalls) {
-          if (held.has(c.id)) continue;
-          const step = noteStep(state, c, batch.results[c.id]);
-          if (step.moved) for (const k of ["empty_reply_nudges", "schema_retries", "job_card_footer_nudges", "estimate_finish_nudges"]) delete state[k];
-          if (step.warn) hint = stuckNote(step.repeats, c);
-          if (step.stop) stuck = { call: c, repeats: step.repeats };
-        }
-        if (hint) await store.log({ actor_type: "runner", actor_agent: agent.id, action: "task.no_progress", entity_type: "task", entity_id: task.id, summary: clip(hint.replace("[AI OS runner] ", ""), 480) });
-      }
+      const { hint, stuck } = local ? noteBatch(state, toolCalls.filter((c) => !held.has(c.id)), batch.results, { log: policyLog }) : {};
       state.transcript.push(batchToEntry(batch, hint));
-      if (stuck && !state.final) {
-        return await finish(task, agent, deps, { status: "failed", error: clip(`Stopped: the employee went round in circles. Its last ${stuck.repeats} steps gave nothing new, also after it was told ${Math.floor(stuck.repeats / 6) - 1} times (last step: ${stuck.call.name} ${JSON.stringify(stuck.call.input || {})}). Everything before that is recorded; check the DMS before you start the task again.`, 1000) });
-      }
+      if (stuck && !state.final) return await finish(task, agent, deps, { status: "failed", error: stuck });
       state.elapsed_ms = elapsed();
       // Persist progress so a crash resumes from here instead of re-running tools.
       await persist();
@@ -1103,14 +1046,11 @@ async function runTaskNow(task, deps, agent) {
       return finish(task, agent, deps, { status: "failed", error: clip(`${err.message}. The booking run stopped at its tool-step limit before it finished. Do not start it again blindly: its recorded progress shows which steps already happened.`, 1000) });
     }
     // Its self-hosted server is off or busy: keep the progress and look again in
-    // a minute, for as long as the employee allows (24 hours unless set).
+    // a minute, for as long as the employee allows (selfHostedPolicy.js).
     if (err?.waitForServer) {
-      // Counted from when the server went away, not from the start of the task. No limit unless the employee has its own.
-      const hours = Number(agent.engine_config?.max_wait_hours) || Infinity;
-      const saved = (await store.getTask?.(task.id).catch(() => null))?.state || task.state;
-      const since = saved?.waiting_since || Date.now();
-      if (Date.now() - since < hours * 3600_000) {
-        const ok = await store.updateTask(task.id, { state: { ...(saved || {}), waiting_since: since }, status: "queued", runner_id: null, error: clip(err.message, 500), attempts: Math.max(0, (task.attempts || 1) - 1), not_before: new Date(Date.now() + 60_000).toISOString() }, guard(task));
+      const wait = waitForServer(err, task, agent, (await store.getTask?.(task.id).catch(() => null))?.state || task.state);
+      if (wait) {
+        const ok = await store.updateTask(task.id, wait, guard(task));
         if (ok) await store.setAgentStatus(agent.id, "waiting", clip(`Waiting for the server: ${err.message}`, 300));
         return;
       }

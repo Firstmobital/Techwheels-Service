@@ -16,7 +16,7 @@ export const UNAVAILABLE = new Set(["server_offline", "server_lost", "queue_full
 const TEXT = {
   server_offline: "is offline", server_lost: "stopped answering", server_timeout: "did not finish in time",
   queue_full: "has too many requests waiting", queue_timeout: "stayed busy for too long", gateway_offline: "cannot be reached: the private AI gateway is down",
-  model_loop: "is repeating itself without end", no_memory: "does not have enough free memory for this model",
+  model_loop: "is repeating itself without end", too_large: "was not asked: the request is larger than the memory of the AI gateway", no_memory: "does not have enough free memory for this model",
   endpoint_refused: "is not in the authorised inference network", unauthorized: "refused: the AI gateway does not know this runner",
 };
 
@@ -33,26 +33,27 @@ export class InferenceError extends ProviderError {
 const KIND = {
   queue_full: "queue", queue_timeout: "queue",
   server_offline: "network", server_lost: "network", gateway_offline: "network",
-  server_timeout: "gateway_limit", endpoint_refused: "setup", unauthorized: "setup",
+  server_timeout: "gateway_limit", too_large: "gateway_limit", endpoint_refused: "setup", unauthorized: "setup",
   too_long: "context_full", thought_too_long: "context_full", no_memory: "memory", model_loop: "model", bad_reply: "model",
 };
-// An answer may take as long as it takes. The gateway wants a number, so it gets the longest one a timer can hold.
-export const NO_LIMIT_MS = 2 ** 31 - 1;
+// An answer, and its wait in the queue, may take as long as they take: the gateway then makes no timer at all.
+export const NO_LIMIT = "none";
 
 /** One request to a server through the gateway. Returns { status, json, headers }. */
 export function createGatewayClient({ url, token }) {
   const base = new URL(url);
   if (base.protocol !== "http:") throw new Error("AI_OS_INFERENCE_GATEWAY_URL must be http:// on the private Docker network");
   return {
-    request(server, method, path, { body, signal, apiKey, noLimit = false, onData } = {}) {
+    request(server, method, path, { body, signal, apiKey, noLimit = false, onData, id } = {}) {
       const data = body === undefined ? null : Buffer.from(typeof body === "string" ? body : JSON.stringify(body));
       // The server's time limit is for short questions (is it there, which models). An answer has none.
-      const timeoutMs = noLimit ? NO_LIMIT_MS : (server.request_timeout_seconds || 300) * 1000;
+      const timeout = noLimit ? NO_LIMIT : String((server.request_timeout_seconds || 300) * 1000);
       return new Promise((resolve, reject) => {
         // node:http, not fetch: fetch gives up after 5 minutes without headers.
         const req = http.request({ host: base.hostname, port: base.port || 80, method, path, agent: false, headers: {
           authorization: `Bearer ${token}`, "x-tw-endpoint": server.endpoint_url, "x-tw-limit": String(server.max_concurrency || 1),
-          "x-tw-timeout-ms": String(timeoutMs),
+          "x-tw-timeout-ms": timeout, ...(noLimit ? { "x-tw-queue-timeout-ms": NO_LIMIT } : {}),
+          ...(id ? { "x-tw-request-id": id } : {}),
           ...(apiKey ? { "x-tw-upstream-authorization": `Bearer ${apiKey}` } : {}),
           ...(data ? { "content-type": "application/json", "content-length": data.length } : {}),
         } }, (res) => {
@@ -222,6 +223,7 @@ async function watched(client, server, { signal, apiKey, onState, probeMs = PROB
   const waiting = running.get(server.id) || 0;
   running.set(server.id, waiting + 1);
   const began = Date.now();
+  const id = crypto.randomUUID();
   let letters = 0; let misses = 0; let asking = false;
   const tell = (phase) => onState?.({ phase, ms: Date.now() - began, letters, misses });
   tell(waiting >= (server.max_concurrency || 1) ? "queued" : "reading");
@@ -230,9 +232,11 @@ async function watched(client, server, { signal, apiKey, onState, probeMs = PROB
     asking = true;
     const had = letters;
     try {
-      await client.request(server, "GET", server.server_kind === "ollama" ? "/api/version" : "/v1/models", { apiKey, signal: AbortSignal.any([ctl.signal, AbortSignal.timeout(probeMs)]) });
+      const seen = await client.request(server, "GET", server.server_kind === "ollama" ? "/api/version" : "/v1/models", { apiKey, id, signal: AbortSignal.any([ctl.signal, AbortSignal.timeout(probeMs)]) });
       misses = 0;
-      tell(letters ? "writing" : (running.get(server.id) || 0) > (server.max_concurrency || 1) ? "queued" : "reading");
+      // The gateway knows best: the other CRM's requests wait in the same queue.
+      const state = seen.headers?.["x-tw-request-state"];
+      tell(letters ? "writing" : state ? (state === "queued" ? "queued" : "reading") : (running.get(server.id) || 0) > (server.max_concurrency || 1) ? "queued" : "reading");
     } catch {
       if (ctl.signal.aborted) return;
       misses = letters > had ? 0 : misses + 1;
@@ -242,7 +246,7 @@ async function watched(client, server, { signal, apiKey, onState, probeMs = PROB
   }, probeMs);
   timer.unref?.();
   try {
-    return await send({ signal: ctl.signal, give: (err) => ctl.abort(err), wrote: (n) => { const first = !letters; letters += n; misses = 0; if (first) tell("writing"); } });
+    return await send({ id, signal: ctl.signal, give: (err) => ctl.abort(err), wrote: (n) => { const first = !letters; letters += n; misses = 0; if (first) tell("writing"); } });
   } catch (err) {
     if (ctl.signal.aborted && ctl.signal.reason) throw ctl.signal.reason;
     throw err;
@@ -288,7 +292,7 @@ async function ollamaTurn(client, server, { model, caps, system, transcript, too
     // Clearly too much (the guess is on the high side, up to twice): do not make the server load the model for nothing.
     if (need * 0.5 > most) throw tooLong();
     let text = ""; let looked = 0; let rest = "";
-    const r = await watched(client, server, { signal, apiKey, onState, probeMs }, ({ signal: s, give, wrote }) => client.request(server, "POST", "/api/chat", { signal: s, apiKey, noLimit: true,
+    const r = await watched(client, server, { signal, apiKey, onState, probeMs }, ({ id, signal: s, give, wrote }) => client.request(server, "POST", "/api/chat", { id, signal: s, apiKey, noLimit: true,
       onData: (chunk) => {
         const lines = (rest + chunk.toString("utf8")).split("\n"); rest = lines.pop();
         for (const l of lines) { try { const m = JSON.parse(l).message || {}; text += (m.thinking || "") + (m.content || ""); } catch { /* checked at the end */ } }
@@ -351,7 +355,7 @@ async function openAiTurn(client, server, { model, system, transcript, tools, ma
     apiKey: "sent-by-the-gateway", baseUrl: "http://gateway/v1",
     // The adapter's request, carried by the gateway client instead of fetch.
     fetchImpl: async (url, init) => {
-      const r = await watched(client, server, { signal: init.signal, apiKey, onState, probeMs }, ({ signal: s, wrote }) => client.request(server, init.method, new URL(url).pathname, { body: init.body, signal: s, apiKey, noLimit: true, onData: (c) => wrote(c.length) }));
+      const r = await watched(client, server, { signal: init.signal, apiKey, onState, probeMs }, ({ id, signal: s, wrote }) => client.request(server, init.method, new URL(url).pathname, { id, body: init.body, signal: s, apiKey, noLimit: true, onData: (c) => wrote(c.length) }));
       headers = r.headers;
       return { ok: r.status >= 200 && r.status < 300, status: r.status, json: async () => r.json || {} };
     },

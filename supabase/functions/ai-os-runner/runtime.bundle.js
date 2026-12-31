@@ -1831,6 +1831,77 @@ function nextCompaction(transcript, current, isRead = () => false) {
   }
   return null;
 }
+var PHASE = { queued: "In the queue of the AI server", reading: "The model is working on its answer", writing: "The model is writing its answer", disconnected: "No connection to the AI server, trying again" };
+function inferenceReporter(task, agent, deps, { everyMs = 5 * 6e4 } = {}) {
+  let shown = null;
+  let shownAt = 0;
+  let lost = false;
+  let told = 0;
+  const log = (action, summary, detail) => Promise.resolve(deps.store.log({ actor_type: "runner", actor_agent: agent.id, action, entity_type: "task", entity_id: task.id, summary, detail })).catch(() => {
+  });
+  return {
+    state(s) {
+      if (s.phase !== "disconnected") deps.onProgress?.(task.id);
+      if (s.phase === "disconnected" && !lost) {
+        lost = true;
+        log("inference.disconnected", "The AI server does not answer; the task waits and keeps its place", { ms: s.ms });
+      }
+      if (s.phase !== "disconnected") lost = false;
+      const half = Math.floor(s.ms / 18e5);
+      if (s.phase === "reading" && half > told) {
+        told = half;
+        log("inference.long", `The model has been working on one answer for ${half * 30} minutes; the server is online`, { ms: s.ms });
+      }
+      if (s.ms < 1e3 && s.phase !== "queued") return;
+      if (s.phase === shown && Date.now() - shownAt < everyMs) return;
+      shown = s.phase;
+      shownAt = Date.now();
+      Promise.resolve(deps.store.setAgentStatus(agent.id, "working", clip2(`${PHASE[s.phase]}${s.ms > 6e4 ? ` (${Math.round(s.ms / 6e4)} min)` : ""}: ${task.title || ""}`, 200))).catch(() => {
+      });
+    },
+    async end() {
+      if (shown) await Promise.resolve(deps.store.setAgentStatus(agent.id, "working", clip2(task.title, 200))).catch(() => {
+      });
+    }
+  };
+}
+function answered(state, res) {
+  if (res.context) state.context = Math.max(state.context || 0, res.context);
+  if (res.tokenRatio) state.token_ratio = res.tokenRatio;
+  delete state.broken_answers;
+  delete state.waiting_since;
+}
+function recoverAnswer(err, state, { isRead, log }) {
+  if (err.code === "too_long" || err.code === "thought_too_long") {
+    const next = nextCompaction(state.transcript, state.compact, isRead);
+    if (!next) return false;
+    state.compact = next;
+    log("context.compacted", "The model was full: older page views are now sent in short form, and marked as such. The task goes on from where it was.", next);
+    return true;
+  }
+  if (err.code !== "server_timeout" && err.code !== "model_loop" || (state.broken_answers || 0) >= 2) return false;
+  state.broken_answers = (state.broken_answers || 0) + 1;
+  if (err.code === "model_loop") state.transcript.push(userEntry("[AI OS runner] Your last answer repeated itself without end and was stopped; none of it was used. Answer again, shortly: make the next tool call, or give the final answer."));
+  return true;
+}
+var REMINDERS = ["empty_reply_nudges", "schema_retries", "job_card_footer_nudges", "estimate_finish_nudges"];
+function noteBatch(state, calls, results, { log }) {
+  let hint;
+  let stuck;
+  for (const c of calls) {
+    const step = noteStep(state, c, results[c.id]);
+    if (step.moved) for (const k of REMINDERS) delete state[k];
+    if (step.warn) hint = stuckNote(step.repeats, c);
+    if (step.stop) stuck = clip2(`Stopped: the employee went round in circles. Its last ${step.repeats} steps gave nothing new, also after it was told ${STUCK_STOP / STUCK_WARN - 1} times (last step: ${c.name} ${JSON.stringify(c.input || {})}). Everything before that is recorded; check what was done before you start the task again.`, 1e3);
+  }
+  if (hint) log("task.no_progress", hint.replace("[AI OS runner] ", ""));
+  return { hint, stuck };
+}
+function waitForServer(err, task, agent, saved) {
+  const since = saved?.waiting_since || Date.now();
+  if (Date.now() - since >= (Number(agent.engine_config?.max_wait_hours) || Infinity) * 36e5) return null;
+  return { state: { ...saved || {}, waiting_since: since }, status: "queued", runner_id: null, error: clip2(err.message, 500), attempts: Math.max(0, (task.attempts || 1) - 1), not_before: new Date(Date.now() + 6e4).toISOString() };
+}
 
 // agent-server/src/tools/liveAuth.js
 var list2 = (v) => Array.isArray(v) ? v.map((x) => String(x).trim()).filter(Boolean) : [];
@@ -5776,7 +5847,6 @@ function createOpenAIAdapter({ apiKey, fetchImpl = fetch, baseUrl = "https://api
 }
 
 // agent-server/src/adapters/selfHosted.js
-var NO_LIMIT_MS = 2 ** 31 - 1;
 function schemaProblem(schema, value, path2 = "answer") {
   if (!schema || typeof schema !== "object") return null;
   const typeOf2 = (v) => v === null ? "null" : Array.isArray(v) ? "array" : Number.isInteger(v) ? "integer" : typeof v;
@@ -5926,40 +5996,6 @@ function watchTask(store, task, everyMs) {
   }, everyMs);
   timer.unref?.();
   return { signal: ctl.signal, stop: () => clearInterval(timer) };
-}
-var PHASE = { queued: "In the queue of the AI server", reading: "The model is working on its answer", writing: "The model is writing its answer", disconnected: "No connection to the AI server, trying again" };
-function inferenceReporter(task, agent, deps, { everyMs = 5 * 6e4 } = {}) {
-  let shown = null;
-  let shownAt = 0;
-  let lost = false;
-  let told = 0;
-  const log = (action, summary, detail) => Promise.resolve(deps.store.log({ actor_type: "runner", actor_agent: agent.id, action, entity_type: "task", entity_id: task.id, summary, detail })).catch(() => {
-  });
-  return {
-    state(s) {
-      if (s.phase !== "disconnected") deps.onProgress?.(task.id);
-      if (s.phase === "disconnected" && !lost) {
-        lost = true;
-        log("inference.disconnected", "The AI server does not answer; the task waits and keeps its place", { ms: s.ms });
-      }
-      if (s.phase !== "disconnected") lost = false;
-      const half = Math.floor(s.ms / 18e5);
-      if (s.phase === "reading" && half > told) {
-        told = half;
-        log("inference.long", `The model has been working on one answer for ${half * 30} minutes; the server is online`, { ms: s.ms });
-      }
-      if (s.ms < 1e3 && s.phase !== "queued") return;
-      if (s.phase === shown && Date.now() - shownAt < everyMs) return;
-      shown = s.phase;
-      shownAt = Date.now();
-      Promise.resolve(deps.store.setAgentStatus(agent.id, "working", clip2(`${PHASE[s.phase]}${s.ms > 6e4 ? ` (${Math.round(s.ms / 6e4)} min)` : ""}: ${task.title || ""}`, 200))).catch(() => {
-      });
-    },
-    async end() {
-      if (shown) await Promise.resolve(deps.store.setAgentStatus(agent.id, "working", clip2(task.title, 200))).catch(() => {
-      });
-    }
-  };
 }
 function resolveModel(agent, settings) {
   return agent.model || settings?.default_model?.[agent.provider] || PROVIDERS[agent.provider]?.defaultModel || "";
@@ -6690,6 +6726,8 @@ async function runTaskNow(task, deps, agent) {
     const local = isSelfHosted(agent);
     const deadline = local ? Infinity : started + agent.timeout_seconds * 1e3 - priorMs;
     const maxTurns = local ? Infinity : agent.max_turns;
+    const policyLog = (action, summary, detail) => Promise.resolve(store.log({ actor_type: "runner", actor_agent: agent.id, action, entity_type: "task", entity_id: task.id, summary: clip2(summary, 480), ...detail ? { detail } : {} })).catch(() => {
+    });
     const isRead = (name) => toolMap.get(name)?.operation == null || toolMap.get(name)?.operation === "read";
     const elapsed = () => priorMs + (Date.now() - started);
     let spent = agentSpend;
@@ -6756,24 +6794,10 @@ async function runTaskNow(task, deps, agent) {
         }
         if (hostLeft < remaining && deps.yieldAt && Date.now() >= deps.yieldAt - 1e3) return await yieldTask(task, agent, deps, { ...state, msg_seq: seq.n, elapsed_ms: elapsed() });
         if (local && err?.code) {
-          await store.log({ actor_type: "runner", actor_agent: agent.id, action: "inference.interrupted", entity_type: "task", entity_id: task.id, summary: clip2(err.message, 480), detail: { code: err.code, kind: err.kind, turn: state.turns + 1 } });
-          const again = async () => {
+          await policyLog("inference.interrupted", err.message, { code: err.code, kind: err.kind, turn: state.turns + 1 });
+          if (recoverAnswer(err, state, { isRead, log: policyLog })) {
             state.elapsed_ms = elapsed();
             await persist();
-          };
-          if (err.code === "too_long" || err.code === "thought_too_long") {
-            const next = nextCompaction(state.transcript, state.compact, isRead);
-            if (next) {
-              state.compact = next;
-              await store.log({ actor_type: "runner", actor_agent: agent.id, action: "context.compacted", entity_type: "task", entity_id: task.id, summary: "The model was full: older page views are now sent in short form, and marked as such. The task goes on from where it was.", detail: next });
-              await again();
-              continue;
-            }
-          }
-          if ((err.code === "server_timeout" || err.code === "model_loop") && (state.broken_answers || 0) < 2) {
-            state.broken_answers = (state.broken_answers || 0) + 1;
-            if (err.code === "model_loop") state.transcript.push(userEntry("[AI OS runner] Your last answer repeated itself without end and was stopped; none of it was used. Answer again, shortly: make the next tool call, or give the final answer."));
-            await again();
             continue;
           }
         }
@@ -6782,12 +6806,7 @@ async function runTaskNow(task, deps, agent) {
         watch.stop();
         await report?.end();
       }
-      if (local) {
-        if (res.context) state.context = Math.max(state.context || 0, res.context);
-        if (res.tokenRatio) state.token_ratio = res.tokenRatio;
-        delete state.broken_answers;
-        delete state.waiting_since;
-      }
+      if (local) answered(state, res);
       state.turns += 1;
       if (res.route) state.route = res.route;
       deps.onProgress?.(task.id);
@@ -6937,22 +6956,9 @@ async function runTaskNow(task, deps, agent) {
         state.msg_seq = seq.n;
         return await pause(task, agent, deps, state, Object.keys(batch.approvals).length ? "awaiting_approval" : "waiting");
       }
-      let stuck = null;
-      let hint;
-      if (local) {
-        for (const c of toolCalls) {
-          if (held.has(c.id)) continue;
-          const step = noteStep(state, c, batch.results[c.id]);
-          if (step.moved) for (const k of ["empty_reply_nudges", "schema_retries", "job_card_footer_nudges", "estimate_finish_nudges"]) delete state[k];
-          if (step.warn) hint = stuckNote(step.repeats, c);
-          if (step.stop) stuck = { call: c, repeats: step.repeats };
-        }
-        if (hint) await store.log({ actor_type: "runner", actor_agent: agent.id, action: "task.no_progress", entity_type: "task", entity_id: task.id, summary: clip2(hint.replace("[AI OS runner] ", ""), 480) });
-      }
+      const { hint, stuck } = local ? noteBatch(state, toolCalls.filter((c) => !held.has(c.id)), batch.results, { log: policyLog }) : {};
       state.transcript.push(batchToEntry(batch, hint));
-      if (stuck && !state.final) {
-        return await finish(task, agent, deps, { status: "failed", error: clip2(`Stopped: the employee went round in circles. Its last ${stuck.repeats} steps gave nothing new, also after it was told ${Math.floor(stuck.repeats / 6) - 1} times (last step: ${stuck.call.name} ${JSON.stringify(stuck.call.input || {})}). Everything before that is recorded; check the DMS before you start the task again.`, 1e3) });
-      }
+      if (stuck && !state.final) return await finish(task, agent, deps, { status: "failed", error: stuck });
       state.elapsed_ms = elapsed();
       await persist();
     }
@@ -6969,11 +6975,9 @@ async function runTaskNow(task, deps, agent) {
       return finish(task, agent, deps, { status: "failed", error: clip2(`${err.message}. The booking run stopped at its tool-step limit before it finished. Do not start it again blindly: its recorded progress shows which steps already happened.`, 1e3) });
     }
     if (err?.waitForServer) {
-      const hours = Number(agent.engine_config?.max_wait_hours) || Infinity;
-      const saved = (await store.getTask?.(task.id).catch(() => null))?.state || task.state;
-      const since = saved?.waiting_since || Date.now();
-      if (Date.now() - since < hours * 36e5) {
-        const ok = await store.updateTask(task.id, { state: { ...saved || {}, waiting_since: since }, status: "queued", runner_id: null, error: clip2(err.message, 500), attempts: Math.max(0, (task.attempts || 1) - 1), not_before: new Date(Date.now() + 6e4).toISOString() }, guard(task));
+      const wait = waitForServer(err, task, agent, (await store.getTask?.(task.id).catch(() => null))?.state || task.state);
+      if (wait) {
+        const ok = await store.updateTask(task.id, wait, guard(task));
         if (ok) await store.setAgentStatus(agent.id, "waiting", clip2(`Waiting for the server: ${err.message}`, 300));
         return;
       }

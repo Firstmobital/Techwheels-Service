@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import { createMemoryStore, makeAgent } from "./memoryStore.js";
 import { buildSystemPrompt, runTask } from "../src/harness.js";
-import { contextFor, createGatewayClient, endless, foldStream, forgetMemory, InferenceError, NO_LIMIT_MS, runTurn } from "../src/adapters/selfHosted.js";
+import { contextFor, createGatewayClient, endless, foldStream, forgetMemory, InferenceError, runTurn } from "../src/adapters/selfHosted.js";
 import { heldBrowserCalls, modelView, nextCompaction, noteStep, outlinePage } from "../src/selfHostedPolicy.js";
 import { formatSnapshot } from "../src/tools/browser.js";
 import { textLimit } from "../src/selfHostedPolicy.js";
@@ -183,7 +183,7 @@ test("an answer has no clock: long silence with a healthy server is waited out, 
   const { body, headers } = o.got[0];
   assert.equal(body.options.num_predict, -1); assert.equal(body.truncate, false); assert.equal(body.shift, false); assert.equal(body.stream, true);
   assert.equal("num_gpu" in body.options, false, "Ollama shares the model between GPU, CPU and RAM by itself");
-  assert.equal(headers["x-tw-timeout-ms"], String(NO_LIMIT_MS));
+  assert.equal(headers["x-tw-timeout-ms"], "none"); assert.equal(headers["x-tw-queue-timeout-ms"], "none");
 });
 
 test("queued, working and gone are different things", async () => {
@@ -198,6 +198,23 @@ test("queued, working and gone are different things", async () => {
   up = false;
   await assert.rejects(b, (e) => e.code === "server_lost" && e.kind === "network" && e.unavailable);
   assert.ok(own.includes("disconnected")); o.close();
+});
+
+test("the gateway says when the other CRM has the server: that is queued, not working", async () => {
+  let state = "queued"; let first;
+  const srv = http.createServer((req, res) => {
+    if (req.url === "/api/version") { res.writeHead(200, { "x-tw-request-state": req.headers["x-tw-request-id"] === first?.id ? state : "none" }); return res.end("{}"); }
+    first = { id: req.headers["x-tw-request-id"], res }; req.resume();
+  });
+  await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+  const client = createGatewayClient({ url: `http://127.0.0.1:${srv.address().port}`, token: "t" });
+  const seen = [];
+  const p = runTurn(client, { id: "gw", label: "S", endpoint_url: "http://10.77.0.2:11434", server_kind: "ollama", max_concurrency: 1, context_tokens: 8192, server_info: { models: { m: { chat: true, context: 8192 } } } },
+    { model: "m", system: "s", transcript: [{ role: "user", text: "hi" }], probeMs: 20, onState: (s) => seen.push(s.phase) });
+  await sleep(70); assert.equal(seen.at(-1), "queued");
+  state = "running"; await sleep(60); assert.equal(seen.at(-1), "reading");
+  first.res.end('{"message":{"content":"ok"},"done":true}');
+  assert.equal((await p).text, "ok"); srv.closeAllConnections(); srv.close();
 });
 
 test("a stream that breaks off is a lost connection, never a short answer", async () => {
