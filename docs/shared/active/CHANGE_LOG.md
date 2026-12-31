@@ -1,5 +1,12 @@
 # Project Handbook Change Log
 
+## 2026-12-31 (Bodyshop: wrong invoice amounts corrected from DMS, DBL-0390)
+
+- What changed: every repair file was compared with the DMS accident invoice export. Five files had a wrong invoice amount (typed wrong, zero, or the invoice of another car) and now have their DMS invoice.
+- Why: owner request.
+- Limits: DOs and payments were not changed. Invoices of 30 and 31 December are not in the export.
+- Data/schema change: Yes (DBL-0390).
+
 ## 2026-12-31 (Claim Intimation page: the fields the TMI portal asks for)
 
 - What changed: the web page now asks for policy type (TMI / Non-TMI), city, state and pincode of the accident, type of loss, whether the vehicle was parked, the damaged side, and a clear Yes / No for injury or third party, and a clear Yes / No for police with police station, FIR / GD no. and date. For TMI cars these, the accident time and the policy no. are needed before the PDF is made. The PDF shows the full accident place and the damaged side.
