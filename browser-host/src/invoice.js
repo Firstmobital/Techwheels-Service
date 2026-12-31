@@ -630,6 +630,22 @@ const OPS = {
   // Opens the invoice and reads it. Asks for no IRN (a customer without GSTIN gets none).
   async open_invoice({ page }, args) { return openInvoice(page, args); },
 
+  // A cash bill has no IRN. The DMS prints it only after its QR code is made (an empty page before that).
+  async qr_code({ page }, { number }) {
+    const no = need(number, "The invoice number", 40);
+    if ((await read(page, "Invoice No.")) !== no) fail("Another invoice is open.");
+    await tab(page, "Invoice List");
+    await page.locator("tr.jqgrow a:visible", { hasText: exact(no) }).first().click({ timeout: 15_000 });
+    await idle(page, 60_000);
+    if ((await read(page, "Invoice No.")) !== no) fail("Another invoice is open.");
+    const b = page.locator('button[aria-label="Consolidated Invoice:Generate QR Code"]:visible').first();
+    if (!(await b.count()) || (await b.isDisabled())) return { made: false };
+    await b.click({ timeout: 15_000 });
+    await page.waitForTimeout(4000);
+    await idle(page, 90_000);
+    return { made: true };
+  },
+
   // The printed invoice. The report window opens once per sign-in.
   async pdf(s, { number }) {
     const { page } = s;

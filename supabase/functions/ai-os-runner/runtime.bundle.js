@@ -4648,7 +4648,10 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
         if (r.status && !/active/i.test(r.status)) staff(`The IRN of invoice ${number2} is ${r.status}. Please check.`);
         irn = r.irn;
         await note("irn", `IRN ${r.existing ? "was already there" : "made"}`);
-      } else await look();
+      } else {
+        await look();
+        await dms("qr_code", { number: number2 });
+      }
       let pdf = null;
       for (let i = 0; i < 2 && !pdf; i++) {
         try {
