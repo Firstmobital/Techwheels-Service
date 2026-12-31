@@ -76,7 +76,25 @@ const rowsOf = (page, marker, columns) => page.evaluate(([mark, cols]) => {
     .map((r) => Object.fromEntries(cols.map((c) => { const v = get(r, c); return [c, /^\d+_s_\d+_l_/.test(v) ? "" : v]; })));
 }, [marker, columns]);
 const JOB = ["TM_Job_Code_Picked", "TM_Job_Code_Desc", "TM_Billing_Type", "Status", "TM_Extra_Charge", "TM_Depreciation_Percent", "TM_Invoice_Amount", "TM_Remarks", "TM_Additional_JC_Flag", "TM_Additional_JC_Status"];
-const jobs = (page) => rowsOf(page, "TM_Job_Code_Picked", JOB);
+// The DMS shows 12 job lines at a time. When there are more, only the ones that are not cancelled are listed.
+const jobApplet = (page) => page.locator(".siebui-applet:visible", { has: page.locator('button[aria-label="Performed Jobs:Query"]:visible') }).last();
+async function liveLines(page, again = false) {
+  const q = page.locator('button[aria-label="Performed Jobs:Query"]:visible').first();
+  if (!(await q.count())) return false;
+  const more = /\+\s*$/.test(await jobApplet(page).locator(".siebui-row-counter").last().innerText({ timeout: 5000 }).catch(() => ""));
+  if (!more && !again) return false;
+  await q.click({ timeout: 15_000 });
+  await idle(page);
+  const cell = page.locator('td[id$="_l_Status"]:visible').first();
+  if (!(await cell.locator("input").count())) { await cell.click({ timeout: 10_000 }); await idle(page); }
+  await cell.locator("input").first().fill('<> "Cancelled-NotRequired"');
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(800);
+  await idle(page, 60_000);
+  if (/\+\s*$/.test(await jobApplet(page).locator(".siebui-row-counter").last().innerText({ timeout: 5000 }).catch(() => ""))) fail("This job card has more than 12 open labour lines. Please reduce them in the DMS.");
+  return true;
+}
+const jobs = async (page) => { await liveLines(page); return rowsOf(page, "TM_Job_Code_Picked", JOB); };
 const INV = ["Invoice_Number", "Invoice_Date", "Status", "Ex_Showroom_Price", "Account_Name"];
 const invoices = async (page) => (await rowsOf(page, "Invoice_Number", INV)).filter((r) => r.Invoice_Number || r.Status);
 const live = (list) => list.filter((r) => !/cancel/i.test(r.Status));
@@ -284,7 +302,21 @@ const OPS = {
     const kept = (j) => keep.some((k) => k.code === j.TM_Job_Code_Picked && squash(k.remarks) === squash(j.TM_Remarks));
     const free = (loc) => keep.reduce((l, k) => l.filter({ hasNot: page.locator(`xpath=.//td[contains(@id,"_l_TM_Remarks") and normalize-space(@title)=${JSON.stringify(squash(k.remarks).replace(/"/g, ""))} and ../td[contains(@id,"_l_TM_Job_Code_Picked") and @title=${JSON.stringify(String(k.code))}]]`) }), loc);
     let added = false;
-    if (!(await free(jobRow(page, code)).count())) {
+    await liveLines(page);
+    // Only a cancelled line is left: EV lets it be used again, PV keeps its status locked and needs a new line.
+    const usable = async () => {
+      const all = free(jobRow(page, code));
+      if (!(await all.count())) return false;
+      if (await all.filter({ hasNot: page.locator('td[id$="_l_Status"][title^="Cancel"]') }).count()) return true;
+      const old = await pinned(page, all);
+      await selectRow(page, old);
+      const c = old.locator('td[id$="_l_Status"]');
+      if (!(await c.locator("input").count())) { await c.click({ timeout: 10_000 }); await idle(page); }
+      const ok = (await c.locator("input").count()) > 0 && (await c.locator("input").first().isEditable());
+      if (!ok) await undo(page);
+      return ok;
+    };
+    if (!(await usable())) {
       await press(page, "Performed Jobs:New");
       const row = await pinned(page, page.locator("tr.jqgrow:visible").filter({ has: page.locator('td[id$="_l_Defect_Num"]') }));
       for (const [c, v] of [["Defect_Num", "ACR"], ["TM_Billing_Type", billing], ["TM_Job_Code_Picked", code], ["TM_Remarks", "ACCIDENTAL LABOUR"]]) await cellWrite(page, row, c, v);
