@@ -4,7 +4,7 @@
 // Fixed steps only. Each one checks that the right job card is open before it writes, and gives back what the DMS shows.
 // Two steps cannot be taken back here (invoice, irn): both first prove that everything is as the caller expects.
 // "apply" runs the small actions of a learned rule; what a rule may touch is limited below, whatever the caller sends.
-import { idle } from "./siebel.js";
+import { idle, siebelStep } from "./siebel.js";
 
 const squash = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
 const fail = (m) => { throw new Error(m); };
@@ -96,7 +96,7 @@ const billTo = async (page) => ({ contact: await read(page, "Contact Full Name")
 
 // Service Request list of one car: accident requests only.
 async function findSr(page, reg) {
-  await tab(page, "Service Request");
+  await siebelStep(page, { step: "screen", name: "Service Request" });
   const box = page.locator(".siebui-applet:visible", { has: page.locator('button[aria-label$=":Go"]:visible, button[aria-label="Go"]:visible') }).first();
   const vrn = box.locator("input:visible").first();
   await box.waitFor({ timeout: 20_000 });
@@ -257,10 +257,17 @@ const OPS = {
       await save(page);
       added = true;
     }
-    if ((await jobRow(page, code).count()) !== 1) fail(`The labour code ${code} is on this job card more than once.`);
-    const row = await pinned(page, jobRow(page, code));
+    // The code may be there more than once: one line gets the whole amount, the others are not required.
+    const open = jobRow(page, code).filter({ hasNot: page.locator('td[id$="_l_Status"][title^="Cancel"]') });
+    const row = await pinned(page, (await open.count()) ? open : jobRow(page, code));
+    for (let i = (await open.count()) - 1; i > 0; i--) {
+      const twin = await pinned(page, open.nth(i));
+      await selectRow(page, twin);
+      await cellWrite(page, twin, "Status", "Cancelled-NotRequired");
+      await save(page);
+    }
     await selectRow(page, row);
-    const now = (await jobs(page)).find((j) => j.TM_Job_Code_Picked === code);
+    const now = await row.evaluate((r, cols) => Object.fromEntries(cols.map((c) => { const x = [...r.cells].find((e) => e.id.endsWith(`_l_${c}`)); return [c, (x?.querySelector("input,textarea")?.value ?? (x?.title || x?.innerText || "")).replace(/\s+/g, " ").trim()]; })), JOB);
     if (now.Status !== "Done") await cellWrite(page, row, "Status", "Done");
     if (now.TM_Billing_Type !== billing) await cellWrite(page, row, "TM_Billing_Type", billing);
     if (billing === "INSURANCE" && rupees(now.TM_Depreciation_Percent) !== 100) await cellWrite(page, row, "TM_Depreciation_Percent", "100");
@@ -572,6 +579,11 @@ export async function invoiceStep(s, page, body = {}) {
   const run = Object.hasOwn(OPS, String(body.step)) ? OPS[body.step] : fail("Unknown step.");
   await idle(page, 60_000);
   s.page = page;
-  const r = await messages(s, () => run(s, body));
+  const r = await messages(s, () => run(s, body)).catch((err) => {
+    // A time-out says which element it waited for, else nobody can tell what is different on the page.
+    const on = /waiting for (.+)/.exec(String(err.message));
+    if (/timeout/i.test(err.message) && on) err.message = `${String(err.message).split("\n")[0]} (step ${body.step}, waiting for ${on[1].replace(/\x1b\[\d+m/g, "").slice(0, 160)})`;
+    throw err;
+  });
   return { ...r.value, messages: r.messages };
 }
