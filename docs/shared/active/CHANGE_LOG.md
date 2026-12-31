@@ -8,7 +8,8 @@
 - What changed: car photos are no longer asked in step 1. Step 2 needs them: photos of the estimate count, and an approved AI estimate is enough. In the phone app they are taken on the estimate screen.
 - Why: owner request.
 - Limits: the licence details are typed, not read from the photo. City and state come from the pincode only for known areas. Bank details are not asked.
-- Go live together: database update DBL-0392, then edge functions `claim-intimation-form` and `bodyshop-tmi-intimation`, the web, and a phone app release. An older phone app cannot fill the new step 1.
+- Live since 2026-12-31: web, database (DBL-0392), edge functions `claim-intimation-form` (version 6) and `bodyshop-tmi-intimation` (version 7). The phone app needs an app update; an older phone app cannot fill the new step 1.
+- Note: `bodyshop-tmi-intimation` version 7 is the earlier live version (pincode look-up, branch `claude/inspiring-allen-65iecm`, not on `main`) plus the photo change of DBL-0392. Do not deploy this function from `main` before that branch is merged.
 - Data/schema change: Yes (DBL-0392).
 
 ## 2026-12-31 (Claim Intimation: Tata AIG's own claim form is filled)
