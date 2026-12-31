@@ -6642,7 +6642,8 @@ async function runTaskNow(task, deps, agent) {
     const guardReply = (text2) => checkOutbound(text2, { settings, env: ctx.env, fetchImpl: deps.fetchImpl, store, agent, task, channel: channelConnector?.kind || "external" });
     const now = deps.now ? deps.now() : /* @__PURE__ */ new Date();
     let note = null;
-    if (!state.system) {
+    if (!state.system || isSelfHosted(agent) && !state.whole) {
+      if (isSelfHosted(agent)) state.whole = true;
       state.system = buildSystemPrompt(agent, settings, knowledge, now, { room });
       state.tools = toolDefs;
       state.today = formatToday(now);

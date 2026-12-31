@@ -776,7 +776,9 @@ async function runTaskNow(task, deps, agent) {
     // told to the model as a note next to the next results.
     const now = deps.now ? deps.now() : new Date();
     let note = null;
-    if (!state.system) {
+    // A task that began before the no-limits policy still has shortened instructions: it gets them whole.
+    if (!state.system || (isSelfHosted(agent) && !state.whole)) {
+      if (isSelfHosted(agent)) state.whole = true;
       state.system = buildSystemPrompt(agent, settings, knowledge, now, { room });
       state.tools = toolDefs;
       state.today = formatToday(now);

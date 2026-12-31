@@ -136,6 +136,11 @@ test("a lost server: the task keeps its place for days and goes on", async () =>
   assert.equal(t.status, "queued"); assert.ok(t.state.waiting_since);
 });
 
+test("a task from before this policy gets its instructions whole when it goes on", async () => {
+  const { t, seen } = await run(local({ instructions: "KEEP THIS RULE" }), () => done("ok"), { task: { state: { transcript: [{ role: "user", text: "go on" }], turns: 60, spent: 0, system: "cut", tools: [], today: "x", elapsed_ms: 9e6 } } });
+  assert.equal(t.status, "completed", t.error); assert.ok(seen[0].system.includes("KEEP THIS RULE"));
+});
+
 test("cancel stops a running answer at once", async () => {
   const agent = local(); let aborted = false;
   const store = createMemoryStore({ agents: [agent] });
