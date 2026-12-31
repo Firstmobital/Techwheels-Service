@@ -12,7 +12,7 @@ import { useAiOs } from "./context";
 import { Badge, Button, Card, Drawer, ErrorText, Field, Input, Select, Toggle, useAction } from "./ui";
 
 const HOST_ID = "oracle-inference";
-const COLUMNS = "id,runtime,label,host_id,auth_method,status,status_detail,identity,is_default,last_checked_at,last_online_at,last_test_at,last_test_ok,last_test_detail,models,endpoint_url,server_kind,max_concurrency,request_timeout_seconds,max_retries,context_tokens,server_info";
+const COLUMNS = "id,runtime,label,host_id,auth_method,status,status_detail,identity,is_default,last_checked_at,last_online_at,last_test_at,last_test_ok,last_test_detail,models,endpoint_url,server_kind,max_concurrency,request_timeout_seconds,max_retries,context_tokens,context_auto,server_info";
 const KINDS = [["ollama", "Ollama"], ["vllm", "vLLM"], ["openai_compatible", "Other OpenAI-compatible server"]];
 const secs = (ms) => (ms == null ? "–" : `${(ms / 1000).toFixed(1)}s`);
 
@@ -82,7 +82,7 @@ function ServerCard({ server: s, perf, agents, onEdit, onOp, onChanged }) {
         <div className="flex flex-col items-end gap-1"><Badge tone={tone}>{label}</Badge>{s.is_default && <Badge tone="violet" title="Used by self-hosted employees that have no server chosen">Default</Badge>}</div>
       </div>
       <p className="mt-1 text-xs text-slate-500">
-        {KINDS.find(([k]) => k === s.server_kind)?.[1]}{s.server_info?.version ? ` ${s.server_info.version}` : ""} · {s.max_concurrency} request{s.max_concurrency === 1 ? "" : "s"} at a time, shared by both CRMs · {s.context_tokens.toLocaleString("en-IN")} token context · {s.request_timeout_seconds}s limit
+        {KINDS.find(([k]) => k === s.server_kind)?.[1]}{s.server_info?.version ? ` ${s.server_info.version}` : ""} · {s.max_concurrency} request{s.max_concurrency === 1 ? "" : "s"} at a time, shared by both CRMs · {s.context_auto !== false ? "context follows the model" : `${s.context_tokens.toLocaleString("en-IN")} token context`} · no time limit per answer
         {s.auth_method === "api_key" && <> · <KeyRound size={11} className="inline" /> key saved</>}
       </p>
       <p className="mt-1 text-xs text-slate-500">{s.last_online_at ? `Last online ${fmtAgo(s.last_online_at)}` : "Never online yet"}{s.last_checked_at ? ` · checked ${fmtAgo(s.last_checked_at)}` : ""}</p>
@@ -123,7 +123,7 @@ function ServerCard({ server: s, perf, agents, onEdit, onOp, onChanged }) {
 function ServerDrawer({ server, host, onClose, onSaved }) {
   const [f, setF] = useState({
     label: server?.label || "", endpoint_url: server?.endpoint_url || "http://10.77.0.2:11434", server_kind: server?.server_kind || "ollama", max_concurrency: server?.max_concurrency || 1,
-    request_timeout_seconds: server?.request_timeout_seconds || 300, max_retries: server?.max_retries ?? 1, context_tokens: server?.context_tokens || 8192,
+    request_timeout_seconds: server?.request_timeout_seconds || 300, max_retries: server?.max_retries ?? 1, context_tokens: server?.context_tokens || 8192, context_auto: server?.context_auto !== false,
   });
   const caps = server?.server_info?.capabilities || {};
   const [tools, setTools] = useState(caps.tools !== false);
@@ -154,8 +154,11 @@ function ServerDrawer({ server, host, onClose, onSaved }) {
       <Field label="Private address" hint="The server's own address in the private tunnel and its port. Public addresses are refused."><Input value={f.endpoint_url} onChange={(e) => set({ endpoint_url: e.target.value })} className="font-mono" /></Field>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Requests at a time" hint="Shared by Sales and Service: the lower of the two CRMs' settings applies.">{num("max_concurrency", { min: 1, max: 64 })}</Field>
-        <Field label="Context size (tokens)" hint="More needs more graphics memory. 8,192 suits an 8 GB card.">{num("context_tokens", { min: 2048, step: 1024 })}</Field>
-        <Field label="Time limit per answer (seconds)">{num("request_timeout_seconds", { min: 10, max: 3600 })}</Field>
+        <Field label="Context size" hint="Automatic: as much as the task needs, up to what the model can hold. What does not fit in graphics memory uses normal memory.">
+          <Toggle checked={f.context_auto} onChange={(v) => set({ context_auto: v })} label="Automatic" />
+          {!f.context_auto && num("context_tokens", { min: 2048, step: 1024 })}
+        </Field>
+        <Field label="Time limit for checks (seconds)" hint="For questions such as which models are installed. Answers have no time limit.">{num("request_timeout_seconds", { min: 10, max: 3600 })}</Field>
         <Field label="Tries again when the server drops out">{num("max_retries", { min: 0, max: 5 })}</Field>
       </div>
       {f.server_kind !== "ollama" && (

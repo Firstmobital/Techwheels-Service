@@ -5,6 +5,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Mic, Sparkles, Square, Undo2, Wand2 } from "lucide-react";
 import { supabase } from "../../../lib/supabase";
+import { SELF_HOSTED } from "../../../lib/aiOs/constants";
 import { INSTRUCTIONS_MAX, appendDictation, buildAssistRequest, speechRecognitionClass, stripSecrets } from "../../../lib/aiOs/instructionsAssist";
 import { Button, Textarea } from "./ui";
 
@@ -21,10 +22,13 @@ export default function InstructionsAssist({ draft, disabled, onChange }) {
   const [error, setError] = useState("");
   const [undo, setUndo] = useState(null);
   const Speech = speechRecognitionClass();
+  // Employees on our own AI servers have no length limit. The AI helper reads at most INSTRUCTIONS_MAX, so it is off above that.
+  const max = draft.provider === SELF_HOSTED ? Infinity : INSTRUCTIONS_MAX;
+  const tooLong = value.length > INSTRUCTIONS_MAX;
 
   useEffect(() => () => { wantRef.current = false; recRef.current?.abort?.(); }, []);
 
-  const set = (text) => { const t = text.slice(0, INSTRUCTIONS_MAX); valueRef.current = t; onChange(t); };
+  const set = (text) => { const t = text.slice(0, max); valueRef.current = t; onChange(t); };
 
   function startDictation() {
     setError(""); setNote("");
@@ -40,7 +44,7 @@ export default function InstructionsAssist({ draft, disabled, onChange }) {
         if (r.isFinal) {
           const { text, removed } = stripSecrets(r[0].transcript);
           if (removed) setNote("A password or code was heard and left out. Never put passwords in instructions.");
-          set(appendDictation(valueRef.current, text));
+          set(appendDictation(valueRef.current, text, max));
         } else live += r[0].transcript;
       }
       setInterim(live);
@@ -101,10 +105,10 @@ export default function InstructionsAssist({ draft, disabled, onChange }) {
         {listening
           ? <Button variant="danger" onClick={stopDictation} disabled={disabled}><Square className="h-4 w-4" />Stop</Button>
           : <Button onClick={startDictation} disabled={disabled || !!busy} title="Speak your instructions. Say “full stop”, “comma”, “new line” or “bullet”."><Mic className="h-4 w-4" />Dictate</Button>}
-        <Button onClick={() => assist("tidy")} disabled={disabled || !!busy || !hasText} title="Fix spelling, grammar and punctuation without changing the meaning">
+        <Button onClick={() => assist("tidy")} disabled={disabled || !!busy || !hasText || tooLong} title="Fix spelling, grammar and punctuation without changing the meaning">
           <Wand2 className="h-4 w-4" />{busy === "tidy" ? "Tidying…" : "Tidy up"}
         </Button>
-        <Button variant="primary" onClick={() => assist("write")} disabled={disabled || !!busy || !(hasText || draft.role || draft.name)}
+        <Button variant="primary" onClick={() => assist("write")} disabled={disabled || !!busy || tooLong || !(hasText || draft.role || draft.name)}
           title={hasText ? "Improve and complete these instructions" : "Draft instructions from the name, department and role"}>
           <Sparkles className="h-4 w-4" />{busy === "write" ? "Writing…" : hasText ? "Improve with AI" : "Write with AI"}
         </Button>
@@ -121,11 +125,11 @@ export default function InstructionsAssist({ draft, disabled, onChange }) {
           {interim && <span className="mt-1 block italic text-emerald-900">{interim}</span>}
         </p>
       )}
-      <Textarea rows={10} maxLength={INSTRUCTIONS_MAX} value={value} disabled={disabled || !!busy}
+      <Textarea rows={10} maxLength={Number.isFinite(max) ? max : undefined} value={value} disabled={disabled || !!busy}
         onChange={(e) => { setUndo(null); set(e.target.value); }} />
       <div className="flex items-start justify-between gap-2 text-xs">
         <span className={error ? "text-red-600" : "text-slate-600"}>{error || note}</span>
-        <span className="shrink-0 text-slate-400">{value.length}/{INSTRUCTIONS_MAX}</span>
+        <span className="shrink-0 text-slate-400">{Number.isFinite(max) ? `${value.length}/${max}` : `${value.length.toLocaleString("en-IN")} characters, no limit`}</span>
       </div>
     </div>
   );
