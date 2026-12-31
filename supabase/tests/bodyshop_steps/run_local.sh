@@ -165,3 +165,15 @@ psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/95_ai_es
 run supabase/sql_checks/rollback/bodyshop_ai_estimate_make_again_rollback_DBL_0385.sql
 run supabase/sql_checks/rollback/bodyshop_ai_estimate_advisor_approves_rollback_DBL_0383.sql
 [ "$before" = "$(psql -d "$DB" -X -tA -c "$SIG")" ] || { echo "DBL-0383 rollback failed"; exit 1; }
+# DBL-0387: the reading task of TMI Intimation, on the tick of DBL-0321; twice, then its rollback gives the text of before back
+psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -c "$(sed -n '/^CREATE OR REPLACE FUNCTION public.bodyshop_tmi_intimation_tick_run/,/^END \$\$;/p' supabase/migrations/20261231500000_ai_os_sleep_standard_DBL_0321.sql)"
+psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/00j_tmi_cursor_stub.sql
+TMI="SELECT md5(pg_get_functiondef('public.bodyshop_tmi_intimation_tick_run()'::regprocedure) || (SELECT a.instructions FROM public.ai_control_agent_registry a JOIN public.bodyshop_tmi_settings s ON s.agent_id = a.id))"
+before=$(psql -d "$DB" -X -tA -c "$TMI")
+run supabase/migrations/20261232100000_tmi_intimation_cursor_DBL_0387.sql
+once=$(psql -d "$DB" -X -tA -c "$TMI")
+run supabase/migrations/20261232100000_tmi_intimation_cursor_DBL_0387.sql
+[ "$once" = "$(psql -d "$DB" -X -tA -c "$TMI")" ] && [ "$once" != "$before" ] || { echo "DBL-0387 failed"; exit 1; }
+psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/95_tmi_cursor.test.sql
+run supabase/sql_checks/rollback/tmi_intimation_cursor_rollback_DBL_0387.sql
+[ "$before" = "$(psql -d "$DB" -X -tA -c "$TMI")" ] || { echo "DBL-0387 rollback failed"; exit 1; }

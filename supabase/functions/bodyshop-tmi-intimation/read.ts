@@ -120,6 +120,10 @@ export function combine(a: Raw, b: Raw, same: Raw | null, card: { reg_number: st
   details.accident_date = both('Accident date', day(a.accident_date), day(b.accident_date))
   if (details.accident_date && received && details.accident_date > received) doubts.push(`The accident date ${details.accident_date} is after the car came in (${received}).`)
   details.accident_time = both('Accident time', clock(a.accident_time, a.accident_ampm), clock(b.accident_time, b.accident_ampm))
+  // a mark on am / pm is easily read the wrong way round by both readings: 2:50 pm must not be filed as 02:50
+  if (details.accident_time && (details.accident_time < '06:00' || details.accident_time >= '23:00')) {
+    doubts.push(`The accident time was read as ${details.accident_time}, at night. Check am / pm on the claim form.`)
+  }
   details.place = both('Place', plain(a.place, 80, false), plain(b.place, 80, false), samePlace(a.place, b.place)).toUpperCase()
   details.city = both('City', plain(a.city, 60, false).toUpperCase(), plain(b.city, 60, false).toUpperCase())
   details.state = both('State', plain(a.state, 60, false).toUpperCase(), plain(b.state, 60, false).toUpperCase())

@@ -1,5 +1,12 @@
 # Project Handbook Change Log
 
+## 2026-12-31 (TMI Intimation works on Cursor, DBL-0387)
+
+- What changed: the AI employee "TMI Intimation" uses the Cursor account instead of Claude Code. The reading task explains what a tick on a printed am / pm means and when a side counts as damaged. An accident time between 23:00 and 06:00 is not filed by itself: staff check am / pm first. The employee's instructions say that automatic filings need no approval.
+- Why: owner request. In the test both Cursor readings took a ticked "PM" for a crossed-out one (2:50 pm became 02:50).
+- Impacted files: `supabase/functions/bodyshop-tmi-intimation/read.ts`, `scripts/bodyshop-tmi-intimation.harness.ts`, `supabase/tests/bodyshop_steps/*`.
+- Data/schema change: Yes (DBL-0387).
+
 ## 2026-12-30 (Payment Inbox: the rest of a payment is filled in on its own file)
 
 - What changed: with "Post the other ₹…", when the insurer still owes money on the payment's own file, the box fills in the rest of the payment and the TDS that is not booked yet. Before, the fields were empty and the box said that the file would get more than its DO.

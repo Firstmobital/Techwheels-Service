@@ -54,6 +54,10 @@ assert.deepEqual(pin(['302001', '303012']), ['302001', 0, 1])
 assert.deepEqual(pin(['302001', null], { pincode: '302017' }), [undefined, 0, 0])
 assert.deepEqual(pin(['303012', '303012'], { pincode: '302029', pincode_written: true }), [undefined, 1, 0])
 
+// a time at night is checked by staff: a mark on am / pm is easily read the wrong way round
+const at = (t: string, m: string) => combine(raw({ accident_time: t, accident_ampm: m }), raw({ accident_time: t, accident_ampm: m }), good, card).doubts.length
+assert.deepEqual([at('2:50', 'am'), at('2:50', 'pm'), at('11:00', 'pm'), at('10:59', 'pm'), at('5:59', 'am'), at('6:00', 'am')], [1, 0, 1, 0, 1, 0])
+
 // missing in one reading, or not clearly said: left out, so the database rules ask for it
 assert.equal(combine(raw(), raw({ accident_time: null }), good, card).details.accident_time, undefined)
 assert.equal(combine(raw({ third_party: 'blank' }), raw(), good, card).details.third_party, undefined)
