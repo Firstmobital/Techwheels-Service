@@ -28,6 +28,8 @@ CREATE FUNCTION normalize_insurer_for_recon(p text) RETURNS text LANGUAGE sql IM
 CREATE FUNCTION normalize_insurance_claim_no(p text) RETURNS text LANGUAGE sql IMMUTABLE AS $$ SELECT nullif(upper(regexp_replace(coalesce(p, ''), '[^0-9A-Za-z]', '', 'g')), '') $$;
 -- records what the mail reader hands over
 CREATE TABLE test_events (id bigserial, payload jsonb);
+-- production refuses any other source_system
+ALTER TABLE test_events ADD CHECK (payload->>'source_system' IN ('chatgpt_dot', 'xlsx_upload', 'manual'));
 CREATE FUNCTION ingest_insurance_recon_event(p jsonb) RETURNS jsonb LANGUAGE sql AS $$ INSERT INTO public.test_events (payload) VALUES (p) RETURNING jsonb_build_object('event_id', id) $$;
 CREATE FUNCTION bodyshop_mail_list(p text) RETURNS text[] LANGUAGE sql IMMUTABLE AS $$
   SELECT CASE WHEN bool_and(x ~ '^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$') IS NOT FALSE THEN coalesce(array_agg(x ORDER BY o), '{}') END

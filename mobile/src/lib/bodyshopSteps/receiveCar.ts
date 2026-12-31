@@ -1,5 +1,5 @@
 /**
- * "Receive the car" with the claim details (Repair Tracker step 1, DBL-0392): the questions, their answers and the saving.
+ * "Receive the car" with the claim details (Repair Tracker step 1, DBL-0392, DBL-0395): the questions, their answers and the saving.
  * Pure. The same file is in mobile/src/lib/bodyshopSteps/receiveCar.ts (scripts/receive-car.harness.ts checks that both are equal).
  * What is still left is decided by the database (bodyshop_receive_left), never here.
  */
@@ -46,7 +46,7 @@ export const RECEIVE_PARTS: { id: ReceivePart; name: string; insuranceOnly?: boo
 
 export const CUSTOMER_FIELDS: ReceiveField[] = [
   { key: 'customer_mobile', label: 'Mobile no.', kind: 'mobile' },
-  { key: 'customer_email', label: 'Email', kind: 'email', max: 120 },
+  { key: 'customer_email', label: 'Email', kind: 'email', max: 120, optional: true },
 ]
 
 export const ACCIDENT_FIELDS: ReceiveField[] = [
@@ -58,17 +58,12 @@ export const ACCIDENT_FIELDS: ReceiveField[] = [
   { key: 'accident_city', label: 'City', kind: 'text', max: 60 },
   { key: 'accident_state', label: 'State', kind: 'text', max: 60 },
   {
-    key: 'damaged_parts', label: 'What is damaged?', kind: 'many', wide: true,
-    options: same(['Front Bumper', 'Bonnet / Hood', 'Front Windshield', 'Headlights / Grille', 'Left Side / Doors', 'Right Side / Doors',
-      'Rear Bumper', 'Tailgate / Boot', 'Rear Glass', 'Roof', 'Underbody / Suspension', 'Side Mirror / Fender']),
+    key: 'loss_types', label: 'Type of loss', kind: 'many', wide: true, hint: 'Choose all that apply',
+    options: [
+      { value: 'own_damage', label: 'Own damage' }, { value: 'third_party', label: '3rd party' }, { value: 'body_injury', label: 'Body injury' }, { value: 'property', label: 'Property' },
+      { value: 'partial', label: 'Repair' }, { value: 'total', label: 'Total loss' }, { value: 'theft', label: 'Theft' },
+    ],
   },
-  { key: 'loss_type', label: 'Type of loss', kind: 'choice', options: [{ value: 'partial', label: 'Repair' }, { value: 'total', label: 'Total loss' }, { value: 'theft', label: 'Theft' }] },
-  { key: 'vehicle_parked', label: 'Was the car parked?', kind: 'choice', options: YES_NO },
-  { key: 'third_party', label: 'Injury or other party?', kind: 'choice', options: YES_NO },
-  { key: 'tp_vehicle_no', label: 'Other car no.', kind: 'text', max: 15, upper: true, when: { key: 'third_party', is: 'yes' }, hint: 'Write None if there was no car' },
-  { key: 'tp_name', label: "Other person's name", kind: 'text', max: 80, when: { key: 'third_party', is: 'yes' } },
-  { key: 'tp_mobile', label: 'Their mobile no.', kind: 'mobile', when: { key: 'third_party', is: 'yes' } },
-  { key: 'tp_injured', label: 'Who is hurt?', kind: 'text', max: 120, when: { key: 'third_party', is: 'yes' }, hint: 'Write None if nobody is hurt' },
   { key: 'police_case', label: 'Police FIR / GD?', kind: 'choice', options: YES_NO },
   { key: 'police_fir_no', label: 'FIR / GD no.', kind: 'text', max: 40, when: { key: 'police_case', is: 'yes' } },
   { key: 'police_fir_date', label: 'FIR date', kind: 'past_date', when: { key: 'police_case', is: 'yes' } },
@@ -116,6 +111,7 @@ export const CAR_DOCS: ReceiveDoc[] = [
   { key: 'doc_dl_back', label: 'Licence back', when: 'insurance' },
   { key: 'doc_insurance', label: 'Policy', when: 'insurance', needed: 'insurance' },
 ]
+/** Asked in step 2 only, with the estimate. */
 export const OTHER_DOCS: ReceiveDoc[] = [
   { key: 'doc_aadhaar', label: 'Aadhaar front', when: 'always' },
   { key: 'doc_aadhaar_back', label: 'Aadhaar back', when: 'always' },
@@ -270,6 +266,7 @@ export function wrongText(f: ReceiveField): string {
   if (f.kind === 'area') return 'Write a little more (20 letters or more).'
   if (f.kind === 'past_date') return 'This date cannot be after today.'
   if (f.key === 'accident_pincode') return '6 digits.'
+  if (f.kind === 'email') return 'Correct it, or leave it empty.'
   return 'Please check this.'
 }
 

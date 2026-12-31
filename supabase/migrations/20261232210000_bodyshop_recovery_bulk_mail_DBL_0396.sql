@@ -349,7 +349,7 @@ BEGIN
       IF v_why IS NULL THEN
         BEGIN
           e := public.ingest_insurance_recon_event(jsonb_strip_nulls(jsonb_build_object(
-            'source_event_id', m.gmail_thread_id || ':' || m.gmail_message_id || ':recovery_reply_' || p.n, 'source_system', 'recovery_reply',
+            'source_event_id', m.gmail_thread_id || ':' || m.gmail_message_id || ':recovery_reply_' || p.n, 'source_system', 'manual',
             'event_type', 'mailbox_evidence', 'evidence_type', 'insurer_payment_advice', 'insurer', v_insurer, 'claim_raw', k.claim_intimation_no, 'vehicle', k.reg_number,
             'email_subject', m.subject, 'source_email_received_at', m.received_at, 'email_date_ist', to_char(m.received_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD'),
             'gmail_references', v_url || ' | Gmail ' || m.gmail_message_id || '; sender ' || m.from_address || ' | Reply to our payment reminder',

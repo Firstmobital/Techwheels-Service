@@ -174,5 +174,13 @@ before2=$(psql -d "$DB" -X -tA -c "$SIG2")
 run supabase/migrations/20261232190000_bodyshop_receive_with_claim_details_DBL_0392.sql
 run supabase/migrations/20261232190000_bodyshop_receive_with_claim_details_DBL_0392.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/96_receive_with_claim_details.test.sql
+# DBL-0395 on top of it: twice, tested, and taken back
+SIG3="SELECT md5(string_agg(pg_get_functiondef(oid), '' ORDER BY proname)) FROM pg_proc WHERE proname IN ('bodyshop_receive_left', 'bodyshop_receive_save', 'bodyshop_claim_intimation_facts')"
+before3=$(psql -d "$DB" -X -tA -c "$SIG3")
+run supabase/migrations/20261232200000_bodyshop_receive_shorter_DBL_0395.sql
+run supabase/migrations/20261232200000_bodyshop_receive_shorter_DBL_0395.sql
+psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/97_receive_shorter.test.sql
+run supabase/sql_checks/rollback/bodyshop_receive_shorter_rollback_DBL_0395.sql
+[ "$before3" = "$(psql -d "$DB" -X -tA -c "$SIG3")" ] || { echo "DBL-0395 rollback failed"; exit 1; }
 run supabase/sql_checks/rollback/bodyshop_receive_with_claim_details_rollback_DBL_0392.sql
 [ "$before2" = "$(psql -d "$DB" -X -tA -c "$SIG2")" ] || { echo "DBL-0392 rollback failed"; exit 1; }

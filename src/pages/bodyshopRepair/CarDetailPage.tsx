@@ -43,7 +43,7 @@ import { hasQuickAction } from './carQuickKeys'
 import { DAMAGE_TONES, damageTone, fmtDate, fmtDateTime, fmtRelativeDay, fromIstInput, inr, titleCase, toIstInput } from './carFormat'
 import { CarSections } from './CarSections'
 import { CaseRecoveryReplies } from '../../components/BodyshopRecoveryReplies'
-import { ReceiveCarForm } from './ReceiveCarForm'
+import { OtherPapers, ReceiveCarForm } from './ReceiveCarForm'
 import { useCarDetail, type CarDetail } from './useCarDetail'
 import { useTrackerAccess } from './useTrackerAccess'
 import './repairTracker.css'
@@ -475,6 +475,7 @@ export default function CarDetailPage() {
                     ))}
                     {items.length === 0 && <li className="rtc-check rtc-muted">Nothing to tick in this step.</li>}
                   </ul>
+                  {current === 2 && active && <OtherPapers key={card.id} card={card} documents={data.documents} insurance={pt !== 'cash' && pt !== 'foc'} firm={group === 'firm'} onReload={reload} />}
                   {(ptypeOpen || items.some((i) => i.key === 'payment_type' || i.key === 'customer_group') || !pt || (pt === 'insurance' && !group)) && active && (
                     <PaymentTypeEditor
                       key={`${pt}-${group}`}

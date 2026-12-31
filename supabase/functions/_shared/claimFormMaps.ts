@@ -236,6 +236,8 @@ export function claimFormValues(payload: ClaimIntimationFormPayload): Record<str
   const use = cleanText(acc.vehicle_use)
   const persons = cleanText(acc.persons_in_car)
   const otherParty = acc.third_party === 'yes'
+  // "Receive the car" asks the type of loss with several answers; the Claim Intimation page asks one
+  const loss = Array.isArray(acc.loss_types) && acc.loss_types.length ? acc.loss_types : null
   const hurt = otherParty ? cleanText(acc.tp_injured) : ''
   const nobodyHurt = /^(none|no|nil|na|0|no ?(one|body)( .*)?)\.?$/i.test(hurt)
   const garageName = 'First Mobital Pvt. Ltd. (Techwheels)'
@@ -260,7 +262,8 @@ export function claimFormValues(payload: ClaimIntimationFormPayload): Record<str
     vehicle_use: use, use_personal: yes(/personal/i.test(use)), use_private: yes(/personal|official/i.test(use)), use_official: yes(/official/i.test(use)),
     use_business: yes(/business/i.test(use)), use_hire: yes(/hire|taxi/i.test(use)), use_goods: yes(/goods/i.test(use)), use_commercial: yes(/hire|taxi|goods|business/i.test(use)),
     tp_vehicle: otherParty ? cleanText(acc.tp_vehicle_no) : '', tp_name: otherParty ? cleanText(acc.tp_name) : '', tp_mobile: otherParty ? cleanText(acc.tp_mobile) : '',
-    tp_injured: hurt, tp_injury: yes(Boolean(hurt) && !nobodyHurt), tp_no_injury: yes(nobodyHurt || acc.third_party === 'no'),
+    tp_injured: hurt, tp_injury: yes(loss ? loss.includes('body_injury') : Boolean(hurt) && !nobodyHurt),
+    tp_no_injury: yes(loss ? !loss.includes('body_injury') : nobodyHurt || acc.third_party === 'no'),
     driver_address: driverAddress, driver_city: own(v.city), driver_state: own(v.state), driver_pincode: own(v.pincode),
     driver_name_address: join([v.driver_name, driverAddress]),
     driver_mobile: driverMobile, driver_email: own(v.email.toLowerCase()),
@@ -273,7 +276,8 @@ export function claimFormValues(payload: ClaimIntimationFormPayload): Record<str
     accident_place_city: join([cleanText(acc.accident_place), cleanText(acc.accident_city)]), accident_city: cleanText(acc.accident_city),
     accident_state: cleanText(acc.accident_state), accident_pincode: cleanText(acc.accident_pincode),
     cause: v.cause_of_loss, damage: v.damaged_parts,
-    is_theft: yes(acc.loss_type === 'theft'), is_own_damage: yes(Boolean(acc.loss_type) && acc.loss_type !== 'theft'),
+    is_theft: yes(acc.loss_type === 'theft'),
+    is_own_damage: yes(loss ? loss.some((x) => x === 'own_damage' || x === 'partial' || x === 'total') : Boolean(acc.loss_type) && acc.loss_type !== 'theft'),
     // "No" is ticked only when somebody answered No, never for an unanswered question
     police_yes: yes(police), police_no: yes(!police && acc.police_case === 'no'),
     fir_no: firNo, fir_date: firDate, police_station: station,
