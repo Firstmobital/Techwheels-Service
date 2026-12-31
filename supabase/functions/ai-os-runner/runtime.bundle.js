@@ -2195,6 +2195,8 @@ The browser has failed ${errStreak} times in a row. Stop here and report what wa
 ` : ""}Now at: ${r.title || ""} ${r.url || ""}${(r.dialogs || []).length ? `
 Recent dialogs: ${r.dialogs.map((d) => `${d.action} "${d.message}"`).join("; ")}` : ""}
 Take a new browser_snapshot before using element refs again.`;
+  const refusals = /* @__PURE__ */ new Map();
+  const refusedText = (kind) => `The application REFUSED this ${kind} click, so nothing was made: there is no number, and the result is not OPENED or EXISTS. It said: "${refusals.get(kind)}". The button is not allowed again in this run. Do what your instructions say for a refused click, with this message as the reason.`;
   const describeForPolicy = async (ref) => {
     const d = await client.describe(id, String(ref));
     described.set(String(ref), d);
@@ -2379,6 +2381,7 @@ Take a new browser_snapshot before using element refs again.`;
           if (!subject) return `"${d.name}" is a transactional step (${kind}) but this task names no subject (booking). Stop and report.`;
           if (!store.txnActive) return `"${d.name}" cannot be checked against the transaction ledger, so it was not done.`;
           const live2 = await store.txnActive(subject, kind).catch(() => ({ status: "unavailable" }));
+          if (live2 && refusals.has(kind)) return refusedText(kind);
           if (live2) return recovery ? `A ${kind} step for ${subject} is already recorded (${live2.status}). Never create a second one. If the screen shows the earlier click created nothing (auto-cancelled +, an alert, SBL-EXL-00151, not in the list), record that with booking_progress "not_created" and then try once more; otherwise continue with the existing one.` : kind === "service_request" && /^(pv|ev)-jc:\d+$/.test(subject) ? `"${d.name}" was already used for this car. Call job_card_draft_check: it searches the DMS and either names the SR to go on with, or allows New once more.` : `A ${kind} step for ${subject} is already recorded (${live2.status}). It must never be repeated: check it in the application, and ask a person to clear the ledger entry only if it truly has to be redone.`;
           const unsure = await uncertainTxn(kind);
           if (unsure) return unsure;
@@ -2443,6 +2446,12 @@ Take a new browser_snapshot before using element refs again.`;
         });
         if (entry && recovery && store.bookingStep) await store.bookingStep(agent.id, subject, task?.id || null, kind, { status: "clicked", clicked: true }).catch(() => {
         });
+        const refused3 = entry && isSelfHosted(agent) && (r.dialogs || []).find((x) => x.type === "alert" && /SBL-[A-Z]{3}-\d+/.test(x.message))?.message;
+        if (refused3) {
+          refusals.set(kind, clip2(String(refused3).replace(/\s+/g, " "), 400));
+          return { content: `${after(r)}
+${refusedText(kind)}` };
+        }
         return { content: `${after(r)}${entry ? `
 Recorded: ${kind} for ${subject}. It will not be allowed again.${recovery ? " Read the number it shows and record it with booking_progress." : ""}` : ""}` };
       })

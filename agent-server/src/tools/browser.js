@@ -210,6 +210,11 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
   };
   const after = (r) => `${r.note ? `${r.note}\n` : ""}Now at: ${r.title || ""} ${r.url || ""}${(r.dialogs || []).length ? `\nRecent dialogs: ${r.dialogs.map((d) => `${d.action} "${d.message}"`).join("; ")}` : ""}\nTake a new browser_snapshot before using element refs again.`;
 
+  // Our own small models take "recorded" for "made". When the application's own error (SBL-…) answered the click, they are
+  // told that nothing was made. The rule stays: the button works once.
+  const refusals = new Map(); // kind → the application's message
+  const refusedText = (kind) => `The application REFUSED this ${kind} click, so nothing was made: there is no number, and the result is not OPENED or EXISTS. It said: "${refusals.get(kind)}". The button is not allowed again in this run. Do what your instructions say for a refused click, with this message as the reason.`;
+
   const describeForPolicy = async (ref) => {
     const d = await client.describe(id, String(ref));
     described.set(String(ref), d);
@@ -387,6 +392,7 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
           if (!subject) return `"${d.name}" is a transactional step (${kind}) but this task names no subject (booking). Stop and report.`;
           if (!store.txnActive) return `"${d.name}" cannot be checked against the transaction ledger, so it was not done.`;
           const live = await store.txnActive(subject, kind).catch(() => ({ status: "unavailable" }));
+          if (live && refusals.has(kind)) return refusedText(kind);
           if (live) return recovery
             ? `A ${kind} step for ${subject} is already recorded (${live.status}). Never create a second one. If the screen shows the earlier click created nothing (auto-cancelled +, an alert, SBL-EXL-00151, not in the list), record that with booking_progress "not_created" and then try once more; otherwise continue with the existing one.`
             : kind === "service_request" && /^(pv|ev)-jc:\d+$/.test(subject)
@@ -453,6 +459,8 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
         }
         if (entry) await store.txnFinish(entry.id, "done", { ...startDetail, url: r.url, title: r.title, dialogs: r.dialogs || [] }).catch(() => {});
         if (entry && recovery && store.bookingStep) await store.bookingStep(agent.id, subject, task?.id || null, kind, { status: "clicked", clicked: true }).catch(() => {});
+        const refused = entry && isSelfHosted(agent) && (r.dialogs || []).find((x) => x.type === "alert" && /SBL-[A-Z]{3}-\d+/.test(x.message))?.message;
+        if (refused) { refusals.set(kind, clip(String(refused).replace(/\s+/g, " "), 400)); return { content: `${after(r)}\n${refusedText(kind)}` }; }
         return { content: `${after(r)}${entry ? `\nRecorded: ${kind} for ${subject}. It will not be allowed again.${recovery ? " Read the number it shows and record it with booking_progress." : ""}` : ""}` };
       }),
     },

@@ -740,3 +740,24 @@ test("the workshop start page is not reloaded while signed in, but log off is op
   assert.equal(reuseSignedInPage(`${app}?SWECmd=GotoView`, `${app}?SWECmd=Start`), true);
   assert.equal(reuseSignedInPage(`${app}?SWECmd=GotoView`, `${app}?SWECmd=Logoff`), false);
 });
+
+test("a New Job Card click the DMS refused is told as refused to our own models, and still works only once", async () => {
+  const message = "Fields are missing: Labour Rate List (SBL-EXL-00151)";
+  const run = async (provider, dialogs) => {
+    let row = null; let clicks = 0;
+    const store = { txnActive: async () => row, txnStart: async (e) => (row = { id: "t1", status: "started", ...e }), txnFinish: async (_id, status) => { row.status = status; } };
+    const agent = { ...AGENT, provider, access: { browser: { ...AGENT.access.browser, approve_texts: [], txn_actions: { "Job Card:New Job Card": "job_card" } } } };
+    const fc = fakeClient({ "0-1": { tag: "button", name: "Job Card:New Job Card" } });
+    const clientFactory = () => ({ ...fc.factory(), act: async () => { clicks += 1; return { url: "u", title: "t", dialogs }; } });
+    const click = browserTools({ agent, cfg: CFG, store, task: { id: "k", input: { supervised: true, subject: "ev-jc:1" } }, clientFactory }).find((t) => t.name === "browser_click");
+    assert.equal(await click.validate({ ref: "0-1" }), null);
+    const first = (await click.execute({ ref: "0-1" }, { approval: { id: "a", payload: { preview: { element: { name: "Job Card:New Job Card" } } } } })).content;
+    return { first, second: await click.validate({ ref: "0-1" }), clicks };
+  };
+  const alert = [{ type: "alert", action: "accepted", message }];
+  let r = await run("Self-Hosted AI / Ollama", alert);
+  assert.match(r.first, /REFUSED this job_card click/); assert.match(r.first, /Labour Rate List/); assert.doesNotMatch(r.first, /Recorded:/);
+  assert.match(r.second, /REFUSED/); assert.equal(r.clicks, 1);
+  r = await run("Self-Hosted AI / Ollama", []); assert.match(r.first, /Recorded: job_card/); assert.match(r.second, /already recorded/);
+  r = await run("Cursor", alert); assert.match(r.first, /Recorded: job_card/); assert.match(r.second, /already recorded/);
+});
