@@ -5,7 +5,7 @@ import http from "node:http";
 import { createMemoryStore, makeAgent } from "./memoryStore.js";
 import { buildSystemPrompt, runTask } from "../src/harness.js";
 import { contextFor, createGatewayClient, endless, foldStream, forgetMemory, InferenceError, plainRefs, runTurn } from "../src/adapters/selfHosted.js";
-import { heldBrowserCalls, madeUpNumbers, modelView, nextCompaction, noteStep, outlinePage } from "../src/selfHostedPolicy.js";
+import { heldBrowserCalls, madeUpNumbers, modelView, plainResult, nextCompaction, noteStep, outlinePage } from "../src/selfHostedPolicy.js";
 import { formatSnapshot } from "../src/tools/browser.js";
 import { textLimit } from "../src/selfHostedPolicy.js";
 
@@ -322,4 +322,12 @@ test("a thinking model gets its own earlier thinking back during the task; other
   assert.equal((await o.turn({}, caps)).raw, undefined); o.close();
   const t = [{ role: "assistant", text: "", tool_calls: [], raw: a.raw }, { role: "tool", results: [] }, { role: "assistant", text: "", tool_calls: [], raw: a.raw }];
   assert.deepEqual(modelView(t, { before: 2, level: 1 }).map((e) => !!e.raw), [false, false, true]);
+});
+
+test("a RESULT written in bold or as a list is read as what it says; other texts stay as they are", async () => {
+  const plain = "All done.\n\nRESULT: OPENED\nSR: SR-MbtPlt/JP2-2627-1\nJC:\nSIGNED_OUT: yes\nREASON: saved, 2 * 3";
+  assert.equal(plainResult("All done.\n\n**RESULT:** OPENED\n- **SR**: `SR-MbtPlt/JP2-2627-1`\n**JC:**\n**SIGNED_OUT: yes**\n* REASON: saved, 2 * 3"), plain);
+  assert.equal(plainResult(plain), plain);
+  const other = "**NOTE:** 3 cars\n- **SR**: none"; assert.equal(plainResult(other), other);
+  const r = await run(local(), () => done("**RESULT:** HOLD\n**REASON:** x")); assert.equal(r.t.output, "RESULT: HOLD\nREASON: x");
 });

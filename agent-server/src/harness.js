@@ -26,7 +26,7 @@ import { deferMs, isEstimateInfraError } from "./estimateInfra.js";
 import { shapeInput } from "./toolInput.js";
 import { browserConfig } from "./browser/client.js";
 import { endInvoiceRun, invoiceTask, runInvoiceScript } from "./tools/bodyshopInvoice.js";
-import { answered, checkResult, HELD_TEXT, heldBrowserCalls, inferenceReporter, isSelfHosted, modelView, noteBatch, recoverAnswer, textLimit, waitForServer } from "./selfHostedPolicy.js";
+import { answered, checkResult, HELD_TEXT, heldBrowserCalls, inferenceReporter, isSelfHosted, modelView, noteBatch, plainResult, recoverAnswer, textLimit, waitForServer } from "./selfHostedPolicy.js";
 
 const TERMINAL = new Set(["completed", "failed", "cancelled"]);
 const MAX_GUARDRAIL_RETRIES = 2;
@@ -919,7 +919,7 @@ async function runTaskNow(task, deps, agent) {
       if (!toolCalls.length) {
         if (res.stop === "max_tokens" && !res.text) return await finish(task, agent, deps, { status: "failed", error: "The model ran out of output tokens." });
         const schema = agent.engine_config?.response_schema;
-        const text = String(res.text || "").trim();
+        const text = local && !schema ? plainResult(res.text).trim() : String(res.text || "").trim();
         if (!text) {
           const usedTools = transcriptUsedTools(state.transcript);
           if (!usedTools) return await finish(task, agent, deps, { status: "failed", error: "The model returned an empty response." });

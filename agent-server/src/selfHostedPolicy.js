@@ -87,6 +87,13 @@ export function madeUpNumbers(transcript, answer) {
   const claims = /^RESULT:[ \t]*(OPENED|EXISTS)\b/m.test(answer) ? answer : (answer.match(/^(SR|JC):.*$/gm) || []).join("\n");
   return [...new Set(claims.match(NUMBER) || [])].filter((n) => !seen.has(n));
 }
+// The CRM reads "RESULT: OPENED" at the start of a line. Written as "**RESULT:** OPENED" the finished work looked
+// unfinished, and the employee was sent back to the DMS. Only the marks around the labels and values go, never a word.
+export function plainResult(answer) {
+  const LINE = /^[ \t>*_`#-]*([A-Z][A-Z_]{0,14}[A-Z])[*_`]*:[ \t*_`]*(.*?)[ \t*_`]*$/gm;
+  const text = String(answer || "");
+  return [...text.matchAll(LINE)].some((m) => m[1] === "RESULT") ? text.replace(LINE, (_l, k, v) => (v ? `${k}: ${v}` : `${k}:`)) : text;
+}
 /** Checks a final answer. null: fine. { note }: the employee goes on. { error }: the task ends as failed. */
 export function checkResult(state, answer, { log }) {
   const bad = madeUpNumbers(state.transcript, answer);

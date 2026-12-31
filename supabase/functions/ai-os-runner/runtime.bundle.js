@@ -1820,6 +1820,11 @@ function madeUpNumbers(transcript, answer) {
   const claims = /^RESULT:[ \t]*(OPENED|EXISTS)\b/m.test(answer) ? answer : (answer.match(/^(SR|JC):.*$/gm) || []).join("\n");
   return [...new Set(claims.match(NUMBER) || [])].filter((n) => !seen.has(n));
 }
+function plainResult(answer) {
+  const LINE = /^[ \t>*_`#-]*([A-Z][A-Z_]{0,14}[A-Z])[*_`]*:[ \t*_`]*(.*?)[ \t*_`]*$/gm;
+  const text2 = String(answer || "");
+  return [...text2.matchAll(LINE)].some((m) => m[1] === "RESULT") ? text2.replace(LINE, (_l, k, v) => v ? `${k}: ${v}` : `${k}:`) : text2;
+}
 function checkResult(state, answer, { log }) {
   const bad = madeUpNumbers(state.transcript, answer);
   if (!bad.length) return null;
@@ -6963,7 +6968,7 @@ async function runTaskNow(task, deps, agent) {
       if (!toolCalls.length) {
         if (res.stop === "max_tokens" && !res.text) return await finish(task, agent, deps, { status: "failed", error: "The model ran out of output tokens." });
         const schema = agent.engine_config?.response_schema;
-        const text2 = String(res.text || "").trim();
+        const text2 = local && !schema ? plainResult(res.text).trim() : String(res.text || "").trim();
         if (!text2) {
           const usedTools = transcriptUsedTools(state.transcript);
           if (!usedTools) return await finish(task, agent, deps, { status: "failed", error: "The model returned an empty response." });
