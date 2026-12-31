@@ -1,5 +1,12 @@
 # Project Handbook Change Log
 
+## 2026-12-31 (Payment Inbox: files for cars repaired before the app, DBL-0383)
+
+- What changed: 323 repair files were made for old accident jobs from DMS whose insurer payment mails are in the inbox. Payments that show "No file" went from 762 to 158. 341 payments that fit their DO exactly were posted. A repair can now have a second claim no. (Tata AIG and IFFCO pay under another number), which the Payment Inbox reads.
+- Why: owner request, fewer open entries in Payment Inbox.
+- Limits: a file is made only when claim, car, dates and amount point to one job that has no file; a car with several claims gets one file per job. The files are delivered, no customer message was sent, and the invoice amount is left blank so that no old customer due appears (the DMS bill is in `bodyshop_old_job_files`). 101 of the files have no DO mail, so their payments are not posted. Claims whose mails do not name the car still have no file.
+- Data/schema change: Yes (DBL-0383).
+
 ## 2026-12-31 (Payment Inbox: more insurer payments find their repair card, DBL-0382)
 
 - What changed: claim no., policy no. or insurer corrected on 132 repair cards, from the TMI portal Claim Status export and the insurers' own payment mails. Universal Sompo payments now match although their mails leave out the `/00001` of the claim no.
