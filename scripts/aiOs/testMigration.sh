@@ -34,12 +34,12 @@ sql "$DB3" "$M"
 M0341="$(ls supabase/migrations/*_ai_os_ollama_agent_host_DBL_0341.sql)"
 sql "$DB3" "$M0341"; sql "$DB3" "$M0341"
 sql "$DB3" scripts/aiOs/ollama-agent-host-assertions.sql
-# DBL-0393: twice, a long instruction for our own servers only, rollback, forward again.
-M0393="$(ls supabase/migrations/*_ai_os_self_hosted_no_limits_DBL_0393.sql)"
-sql "$DB3" "$M0393"; sql "$DB3" "$M0393"
+# DBL-0394: twice, a long instruction for our own servers only, rollback, forward again.
+M0394="$(ls supabase/migrations/*_ai_os_self_hosted_no_limits_DBL_0394.sql)"
+sql "$DB3" "$M0394"; sql "$DB3" "$M0394"
 sql "$DB3" scripts/aiOs/self-hosted-no-limits-assertions.sql
-sql "$DB3" supabase/sql_checks/rollback/ai_os_self_hosted_no_limits_rollback_DBL_0393.sql
-sql "$DB3" "$M0393"
+sql "$DB3" supabase/sql_checks/rollback/ai_os_self_hosted_no_limits_rollback_DBL_0394.sql
+sql "$DB3" "$M0394"
 echo "Self-hosted inference migration tests passed"
 
 # 2. Every migration in timestamp order on a fresh database: the state the CRM gets.

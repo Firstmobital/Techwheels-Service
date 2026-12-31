@@ -1,4 +1,4 @@
--- Assertions for DBL-0393 (run by testMigration.sh).
+-- Assertions for DBL-0394 (run by testMigration.sh).
 do $$
 declare u uuid := (select a.created_by from public.ai_control_agent_registry a where a.created_by is not null limit 1);
 begin

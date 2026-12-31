@@ -1,4 +1,4 @@
--- DBL-0393: employees on our own AI servers (provider "Self-Hosted AI / Ollama") have no instruction length limit.
+-- DBL-0394: employees on our own AI servers (provider "Self-Hosted AI / Ollama") have no instruction length limit.
 -- Every other provider keeps the 8,000 characters. No data is changed.
 -- Also written down here, because production has them already but no migration does: ai_os_provider_accounts.context_auto
 -- and ai_os_inference_server_save with it (the function text is the live one).
@@ -51,7 +51,6 @@ begin
   if p_sealed is not null and (not public.ai_os_is_sealed(p_sealed) or p_sealed->>'key_id' <> v_host.key_id) then
     raise exception 'The key must be sealed for the Oracle inference gateway; reload and try again' using errcode = '22023';
   end if;
-  -- A saved key is only ever sent to the address it was entered for.
   if not v_new and v.sealed_credential is not null and v_url <> v.endpoint_url and p_sealed is null and not v_clear then
     raise exception 'Enter the key again (or remove it) when you change the address' using errcode = '22023';
   end if;

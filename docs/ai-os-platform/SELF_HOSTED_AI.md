@@ -30,7 +30,7 @@ Both CRMs share one PC, one gateway and one set of rules. A person's browser and
 
 | Topic | Rule |
 |---|---|
-| Where it runs | Default environment `self_hosted` on Oracle **agent-server** (no browser). Employees with DMS browser access stay on **`agent_host`** when you choose this provider (Service DBL-0341, Sales `20270205100000_ai_os_self_hosted_one_policy`): same browser host and tools as Claude Code, inference via the gateway on **agent-host** |
+| Where it runs | Default environment `self_hosted` on Oracle **agent-server** (no browser). Employees with DMS browser access stay on **`agent_host`** when you choose this provider (Service DBL-0341, Sales `20270206100000_ai_os_self_hosted_one_policy`): same browser host and tools as Claude Code, inference via the gateway on **agent-host** |
 | Requests at a time | Per server, shared by both CRMs. The lower of the two settings applies. CRMs take turns |
 | Local only (default) | The task keeps its place, waits and looks again every minute until the server is back. An end to the waiting only if the employee has `engine_config.max_wait_hours`, counted from when the server went away. No cloud |
 | Cloud fallback | Chosen per employee, with an OpenAI API account and model. Used only before the task has done anything, never in the middle. Billed at the real price and logged |
@@ -107,7 +107,7 @@ The order matters. An old gateway does not know `none` and would use its default
 |---|---|---|---|
 | 1 | Gateway: `deploy/ai-gateway/install-oracle.sh <git-ref>`. Works with the old runners too | `/healthz` says `no_limit: true, streams: true`; "Test connection" is fine in both CRMs | Install the previous ref |
 | 2 | Windows PC: run `setup-local-ai-server.ps1` again (it restarts Ollama once) | `check-local-ai-server.ps1`; `busy=` in `health.log` | Run the previous script |
-| 3 | Databases: Service DBL-0393, Sales `20270205100000_ai_os_self_hosted_one_policy` | `context_auto` is there; no employee changed | The rollback file of each, after step 4 and 5 are back |
+| 3 | Databases: Service DBL-0394, Sales `20270206100000_ai_os_self_hosted_one_policy` | `context_auto` is there; no employee changed | The rollback file of each, after step 4 and 5 are back |
 | 4 | Service: browser host, agent-server, agent-host, edge function | Runner online; an employee of another provider finishes a task; "Test connection" | Previous image tag |
 | 5 | Sales: `connect.sh CRM=sales` (writes the file for the agent host), then the same as step 4 | As step 4, and an Ollama employee reads one page through the browser host | Previous image tag |
 | 6 | Web pages of both CRMs | The Ollama form shows no time and turn fields | Previous deployment |
