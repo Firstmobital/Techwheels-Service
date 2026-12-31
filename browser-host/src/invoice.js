@@ -4,7 +4,7 @@
 // Fixed steps only. Each one checks that the right job card is open before it writes, and gives back what the DMS shows.
 // Two steps cannot be taken back here (invoice, irn): both first prove that everything is as the caller expects.
 // "apply" runs the small actions of a learned rule; what a rule may touch is limited below, whatever the caller sends.
-import { idle } from "./siebel.js";
+import { idle, siebelStep } from "./siebel.js";
 
 const squash = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
 const fail = (m) => { throw new Error(m); };
@@ -96,7 +96,7 @@ const billTo = async (page) => ({ contact: await read(page, "Contact Full Name")
 
 // Service Request list of one car: accident requests only.
 async function findSr(page, reg) {
-  await tab(page, "Service Request");
+  await siebelStep(page, { step: "screen", name: "Service Request" });
   const box = page.locator(".siebui-applet:visible", { has: page.locator('button[aria-label$=":Go"]:visible, button[aria-label="Go"]:visible') }).first();
   const vrn = box.locator("input:visible").first();
   await box.waitFor({ timeout: 20_000 });
@@ -165,8 +165,8 @@ async function jobEntry(page, on) {
   return b.isChecked();
 }
 
-// The parts of one job card, with prices as they are now (parts login).
-async function openParts(page, jc) {
+// The job card by its number, from the list of all job cards. The list needs the number as the DMS writes it.
+async function listCard(page, jc) {
   if (!JC.test(String(jc))) fail("The job card number is not valid.");
   if (!(await page.locator("[role=tab]:visible", { hasText: exact("Order List") }).count())) await openScreen(page, "Order");
   await tab(page, "Order List");
@@ -178,6 +178,10 @@ async function openParts(page, jc) {
   await page.keyboard.press("Enter");
   await page.waitForTimeout(800);
   await idle(page, 60_000);
+}
+// The parts of one job card, with prices as they are now (parts login).
+async function openParts(page, jc) {
+  await listCard(page, jc);
   await tab(page, "Job Card Parts");
   await mustBe(page, jc);
   await press(page, "Line Items:Validate", 90_000);
@@ -207,6 +211,20 @@ async function partLines(page) {
   return [...seen.values()];
 }
 
+const invoiceFacts = async (page) => ({ number: await read(page, "Invoice No."), total: rupees(await read(page, "Total Invoice Amount")), irn: await read(page, "IRN"), status: await read(page, "IRN Status"), comments: await read(page, "IRN Comments") });
+async function openInvoice(page, { jc, number, total }) {
+  const no = need(number, "The invoice number", 40);
+  if ((await read(page, "Invoice No.")) !== no) {
+    await tab(page, "Job Card Invoice");
+    await mustBe(page, jc);
+    await page.locator("tr.jqgrow a:visible", { hasText: exact(no) }).first().click({ timeout: 15_000 });
+    await idle(page, 60_000);
+  }
+  const f = await invoiceFacts(page);
+  if (f.number !== no || f.total == null || Math.abs(f.total - Number(total)) > 0.5) fail("The open invoice is not the expected one. No IRN was asked for.");
+  return f;
+}
+
 const OPS = {
   // Opens the card of this car and reads everything the script decides on. Changes nothing.
   async open({ page }, { reg, jc }) {
@@ -220,15 +238,18 @@ const OPS = {
       const t = await rows.nth(i).evaluate((r) => [...r.cells].map((c) => c.title || c.innerText).join(" ¦ "));
       if (t.toUpperCase().includes(String(jc).toUpperCase())) hit = rows.nth(i);
     }
-    if (!hit) return { found: false };
+    if (!hit) return { found: false, seen: [...new Set((await rows.allTextContents()).join(" ").match(/JC-[A-Za-z0-9]+-[A-Za-z0-9]+-\d{4}-\d+/g) || [])].slice(0, 8) };
+    const written = (await hit.evaluate((r) => [...r.cells].map((c) => c.title || c.innerText).join(" "))).split(/\s+/).find((w) => w.toUpperCase() === String(jc).toUpperCase()) || String(jc);
     sr = await hit.evaluate((r) => {
       const g = (re) => { const c = [...r.cells].find((x) => re.test(x.id)); return c ? (c.title || c.innerText).replace(/\s+/g, " ").trim() : ""; };
       return { number: ([...r.cells].map((c) => (c.title || c.innerText).trim()).find((t) => /^SR-/.test(t))) || "", insurer: g(/_l_Insurance_Co$/), first: g(/_l_Contact_First_Name$/), last: g(/_l_Contact_Last_Name$/) };
     });
     await hit.locator("td").nth(1).click({ timeout: 15_000 });
     await idle(page);
-    await page.locator("a:visible", { hasText: exact(jc) }).first().click({ timeout: 15_000 });
-    await idle(page, 60_000);
+    const link = page.locator("a:visible", { hasText: exact(jc) }).first();
+    // The PV DMS does not always show the job card as a link below the request: then it is looked up in the job card list.
+    if (await link.waitFor({ timeout: 10_000 }).then(() => true, () => false)) { await link.click({ timeout: 15_000 }); await idle(page, 60_000); } else await listCard(page, written);
+    if (!(await page.locator("[role=tab]:visible", { hasText: exact("Activity Quality Check") }).count())) fail(`The job card opened without its tabs. Tabs: ${(await page.locator("[role=tab]:visible").allInnerTexts()).map(squash).join(", ").slice(0, 400)}`);
     await tab(page, "Activity Quality Check");
     const qc = await rowsOf(page, "TM_Sub_Type", ["TM_Sub_Type", "Status", "Done"]);
     await tab(page, "Job Card Invoice");
@@ -257,10 +278,17 @@ const OPS = {
       await save(page);
       added = true;
     }
-    if ((await jobRow(page, code).count()) !== 1) fail(`The labour code ${code} is on this job card more than once.`);
-    const row = await pinned(page, jobRow(page, code));
+    // The code may be there more than once: one line gets the whole amount, the others are not required.
+    const open = jobRow(page, code).filter({ hasNot: page.locator('td[id$="_l_Status"][title^="Cancel"]') });
+    const row = await pinned(page, (await open.count()) ? open : jobRow(page, code));
+    for (let i = (await open.count()) - 1; i > 0; i--) {
+      const twin = await pinned(page, open.nth(i));
+      await selectRow(page, twin);
+      await cellWrite(page, twin, "Status", "Cancelled-NotRequired");
+      await save(page);
+    }
     await selectRow(page, row);
-    const now = (await jobs(page)).find((j) => j.TM_Job_Code_Picked === code);
+    const now = await row.evaluate((r, cols) => Object.fromEntries(cols.map((c) => { const x = [...r.cells].find((e) => e.id.endsWith(`_l_${c}`)); return [c, (x?.querySelector("input,textarea")?.value ?? (x?.title || x?.innerText || "")).replace(/\s+/g, " ").trim()]; })), JOB);
     if (now.Status !== "Done") await cellWrite(page, row, "Status", "Done");
     if (now.TM_Billing_Type !== billing) await cellWrite(page, row, "TM_Billing_Type", billing);
     if (billing === "INSURANCE" && rupees(now.TM_Depreciation_Percent) !== 100) await cellWrite(page, row, "TM_Depreciation_Percent", "100");
@@ -465,7 +493,7 @@ const OPS = {
   },
 
   // Cannot be taken back here. Every value is proven first; an existing live invoice is returned instead of a second one.
-  async invoice({ page }, { jc, account, gstin, payment, total }) {
+  async invoice({ page }, { jc, account, contact, gstin, payment, total }) {
     await tab(page, "Job Card Invoice");
     await mustBe(page, jc);
     const before = live(await invoices(page));
@@ -476,7 +504,8 @@ const OPS = {
     await press(page, "Job Card Details:Validate Go Green Certificate").catch(() => {});
     await tab(page, "More Info");
     const b = await billTo(page);
-    if (account ? b.account !== account || b.gstin !== gstin : b.account || !b.contact) fail("The bill-to name or GSTIN is not as expected. No invoice was made.");
+    // Cash: the customer's own name, with whatever customer group the DMS keeps in Account, and no GSTIN.
+    if (contact ? b.contact !== contact || (b.account || "") !== (account || "") || b.gstin : !account || b.account !== account || b.gstin !== gstin) fail("The bill-to name or GSTIN is not as expected. No invoice was made.");
     if (b.payment !== payment) fail(`The payment type is ${b.payment}, not ${payment}. No invoice was made.`);
     await tab(page, "Job Card Invoice");
     await mustBe(page, jc);
@@ -485,22 +514,17 @@ const OPS = {
     return { existing: false, invoices: [] };
   },
 
-  async irn({ page }, { jc, number, total }) {
-    const no = need(number, "The invoice number", 40);
-    const facts = async () => ({ number: await read(page, "Invoice No."), total: rupees(await read(page, "Total Invoice Amount")), irn: await read(page, "IRN"), status: await read(page, "IRN Status"), comments: await read(page, "IRN Comments") });
-    if ((await read(page, "Invoice No.")) !== no) {
-      await tab(page, "Job Card Invoice");
-      await mustBe(page, jc);
-      await page.locator("tr.jqgrow a:visible", { hasText: exact(no) }).first().click({ timeout: 15_000 });
-      await idle(page, 60_000);
-    }
-    let f = await facts();
-    if (f.number !== no || f.total == null || Math.abs(f.total - Number(total)) > 0.5) fail("The open invoice is not the expected one. No IRN was asked for.");
+  async irn({ page }, args) {
+    const facts = () => invoiceFacts(page);
+    let f = await openInvoice(page, args);
     if (f.irn) return { existing: true, ...f };
     await press(page, "Invoices:Generate IRN", 120_000);
     for (let i = 0; i < 30 && !(f = await facts()).irn; i++) await page.waitForTimeout(1500);
     return { existing: false, ...f };
   },
+
+  // Opens the invoice and reads it. Asks for no IRN (a customer without GSTIN gets none).
+  async open_invoice({ page }, args) { return openInvoice(page, args); },
 
   // The printed invoice. The report window opens once per sign-in.
   async pdf(s, { number }) {
@@ -572,6 +596,11 @@ export async function invoiceStep(s, page, body = {}) {
   const run = Object.hasOwn(OPS, String(body.step)) ? OPS[body.step] : fail("Unknown step.");
   await idle(page, 60_000);
   s.page = page;
-  const r = await messages(s, () => run(s, body));
+  const r = await messages(s, () => run(s, body)).catch((err) => {
+    // A time-out says which element it waited for, else nobody can tell what is different on the page.
+    const on = /waiting for (.+)/.exec(String(err.message));
+    if (/timeout/i.test(err.message) && on) err.message = `${String(err.message).split("\n")[0]} (step ${body.step}, waiting for ${on[1].replace(/\x1b\[\d+m/g, "").slice(0, 160)})`;
+    throw err;
+  });
   return { ...r.value, messages: r.messages };
 }

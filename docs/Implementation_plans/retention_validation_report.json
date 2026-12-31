@@ -1,6 +1,6 @@
 {
-  "generated_at_utc": "2026-12-25T09:56:51.086Z",
-  "scanned_files": 94,
+  "generated_at_utc": "2026-12-31T06:55:42.466Z",
+  "scanned_files": 95,
   "violations": 0,
   "scanned": [
     {
@@ -277,6 +277,14 @@
     },
     {
       "file": "docs/Implementation_plans/webversion/categories/accounts/active/ACCOUNTS-005_BUSY_PAYMENT_EXPORT_TRACKING_PLAN_2026-12-21.md",
+      "checks": {
+        "metrics_automated_rows": 0,
+        "changelog_automated_rows": 0,
+        "snapshot_blocks": 0
+      }
+    },
+    {
+      "file": "docs/Implementation_plans/webversion/categories/bodyshop/active/BODYSHOP-CLAIM-INTIMATION-RC-001_CLAIM_INTIMATION_RC_AUTOFILL_MODULE_PLAN_2026-12-30.md",
       "checks": {
         "metrics_automated_rows": 0,
         "changelog_automated_rows": 0,

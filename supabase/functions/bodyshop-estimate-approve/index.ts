@@ -5,8 +5,10 @@
  *  1. bodyshop_ai_estimate_approve  freezes the lines (database checks who may approve, and that nothing changed);
  *  2. the PDF is made from those frozen lines and stored in the car's document folder;
  *  3. bodyshop_ai_estimate_finish   attaches the file, fills the amount and moves the car on.
+ * { card_id, rev, preview: true }: the same PDF of the draft, only to print and check (DBL-0383). Nothing is saved.
  * Steps 1 and 3 run as the signed-in person. If step 2 or 3 fails, approving again carries on with the same version.
  */
+import { encodeBase64 } from 'jsr:@std/encoding@1/base64'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { estimatePdf, type EstimatePdfData } from '../_shared/bodyshopEstimatePdf.ts'
 
@@ -22,6 +24,14 @@ Deno.serve(async (req) => {
   try {
     const body = await req.json().catch(() => ({}))
     const cardId = Number(body.card_id), rev = Number(body.rev), total = Number(body.total)
+    if (body.preview === true) {
+      if (!Number.isInteger(cardId) || cardId <= 0 || !Number.isInteger(rev)) return json({ ok: false, error: 'Open the estimate again.' }, 400)
+      const { data: p, error } = await user.rpc('bodyshop_ai_estimate_preview', { p_card_id: cardId, p_rev: rev })
+      if (error) throw new Error(error.message)
+      if (!p?.ok) return json(p)
+      const est = p.estimate as EstimatePdfData
+      return json({ ok: true, file_name: `Estimate_${est.reg_number}_${est.number}_${est.draft ? 'draft' : `v${est.version}`}.pdf`, pdf_base64: encodeBase64(await estimatePdf(est)) })
+    }
     if (!Number.isInteger(cardId) || cardId <= 0 || !Number.isInteger(rev) || !Number.isFinite(total)) return json({ ok: false, error: 'Open the estimate again.' }, 400)
 
     const { data: a, error } = await user.rpc('bodyshop_ai_estimate_approve', { p_card_id: cardId, p_rev: rev, p_total: total })

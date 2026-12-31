@@ -42,8 +42,8 @@ Waits and looks again by itself (`ai_os_wait_next`): Repair QC not done, parts e
 
 `final_labour_customer_amount` + `final_labour_insurance_amount` (before GST, 0 if none) = `reinspection_final_labour_amount`. Insurance cars: step 6 (web and
 app). Cash cars: step 7 (web). Older phone apps keep working: one amount goes to the payer.
-**Both above 0 on one car: two separate bills** (owner, 2026-12-30): insurance and customer. Not automated yet: a DMS job card has one bill-to, and the way to
-get two bills from it has not been seen. The script stops before any change and asks staff to make both.
+**Both above 0 on one car:** the car page asks "One bill or two?" (owner, 2026-12-31). One bill = the insurer gets both amounts together. Two bills are not
+automated: a DMS job card has one bill-to. The script then changes nothing and asks staff to make both.
 
 ## Never twice, never wrong
 
@@ -79,7 +79,8 @@ The AI account must be signed in even though it is seldom used: the task queue o
 
 ## Not done yet
 
-- Cash cars (`cash_enabled = false`), both labour amounts on one car, insurers not in the list (e.g. Go Digit, Future Generali).
+- Two separate bills for one car; insurers not in the list.
+- Cash cars (`cash_enabled`): billed to the customer on the job card, payment CASH, no GSTIN, so no IRN. The bill-to is never changed: if it is not so, staff corrects it.
 - The claim form is not read again: the insurer is taken from the Repair Tracker, where a person checked it.
 - The app shows the two labour amounts, but not yet the "AI invoice" box or the labour of cash cars.
 

@@ -77,7 +77,7 @@ describe('approval', () => {
   it('says why it is not possible', () => {
     expect(approveBlock(ai({ totals: { missing_rates: 1, total: 5 }, can_approve: true }))).toMatch(/1 line has no rate/)
     expect(approveBlock(ai({ totals: { missing_rates: 0, total: 0 }, can_approve: true }))).toMatch(/at least one/)
-    expect(approveBlock(ai({ totals: { total: 10 } }))).toMatch(/Waiting for the owner/)
+    expect(approveBlock(ai({ totals: { total: 10 } }))).toMatch(/Only this car's advisor/)
     expect(approveBlock(ai({ totals: { total: 10 }, can_approve: true }))).toBeNull()
   })
   it('says what happens next', () => {
