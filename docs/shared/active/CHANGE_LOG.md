@@ -1,5 +1,10 @@
 # Project Handbook Change Log
 
+## 2026-12-31 (Claim Intimation: Tata AIG's own claim form is filled)
+
+- Same as the first 5 insurers: only Tata AIG's own form is printed, filled. Its map is in `claimFormMaps.ts`. The payee name and email are printed; PAN and bank details stay blank.
+- Edge function `claim-intimation-form` must be deployed for this. No database change.
+
 ## 2026-12-31 (Claim Intimation: the insurer's own claim form is filled, first 5 insurers)
 
 - For ACKO, Bajaj General, Magma, New India and Universal Sompo the PDF is only the insurer's own form with the details printed in their places; our own schedule page is no longer added. Other insurers are unchanged until their form has positions.
