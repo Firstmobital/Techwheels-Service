@@ -56,7 +56,7 @@ BEGIN
     FROM public.ai_os_txn_ledger l WHERE lower(l.subject) = v_subject AND l.status <> 'cleared';
 
   IF t.status = 'completed' AND v_res IN ('OPENED', 'EXISTS') AND v_jc ~ ('^JC-MBTPLT-' || v_series || '-\d{4}-\d{6}$')
-     AND v_reg = t.input->>'reg' AND v_ch = v_known AND (v_res = 'EXISTS' OR v_jc_clicked) THEN
+     AND v_reg = t.input->>'reg' AND (v_ch = v_known OR (v_known IS NULL AND v_ch ~ '^[A-Z0-9]{17}$')) AND (v_res = 'EXISTS' OR v_jc_clicked) THEN
     IF EXISTS (SELECT 1 FROM public.service_reception_entries x WHERE upper(btrim(x.jc_number)) = v_jc AND x.id <> v_id) THEN
       v_action := 'needs_person'; v_msg := v_jc || ' is already on another Reception entry';
     ELSE
