@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-31 (Payment Inbox: every old repair has a file, DBL-0385)
+
+- What changed: the 55 "old repair" delivery orders got a repair file made from their DMS job, with the policy no. and customer name of the insurance portal list where it has them. 12 more delivery orders without a file were found the same way. 64 payments were posted.
+- What changed: one repair with two insurance claims is one file; its DO is the sum of both.
+- Why: owner request.
+- Limits: 25 delivery orders still have no file, because no DMS job was found for them. 30 of the new files have a DO but no payment mail in the inbox.
+- Data/schema change: Yes (DBL-0385).
+
 ## 2026-12-31 (Payment Inbox: forwarded mails show their real date and all their claims, DBL-0384)
 
 - What changed: a mail that was forwarded later shows the date of the insurer's own mail. A mail with several delivery orders is read claim by claim; before, it was one row without claim no., car no. and amount. A DO mail without a car no. takes it from another mail of the same claim.
