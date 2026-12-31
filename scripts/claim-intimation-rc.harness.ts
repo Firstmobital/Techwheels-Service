@@ -21,6 +21,9 @@ import {
   validateAccidentData,
 } from '../supabase/functions/_shared/claimIntimationSchema.ts'
 
+import type { ClaimIntimationAccidentData } from '../src/lib/api/claimIntimationForm.ts'
+import { claimIntimationProblems, savedThirdParty, tmiByHandReasons } from '../src/lib/claimIntimationTmi.ts'
+
 // 1) Registration normalization & formatting
 assert.equal(normalizeRegNo(' rj-14 ab 1234 '), 'RJ14AB1234')
 assert.equal(formatRegNo('rj14ab1234'), 'RJ-14-AB-1234')
@@ -165,6 +168,7 @@ assert.equal(fields.owner_name, 'RAHUL SHARMA')
 assert.equal(fields.driver_name, 'RAHUL SHARMA')
 assert.equal(fields.dl_no, 'RJ14 20180012345')
 assert.equal(fields.damaged_parts, 'Front Bumper, Bonnet / Hood')
+assert.equal(fields.accident_place, 'Tonk Road, Jaipur')
 assert.equal(fields.city, 'JAIPUR')
 assert.equal(fields.pincode, '302021')
 
@@ -178,5 +182,31 @@ assert.equal(resolveAcroFormFieldKey('DrivingLicenceNo'), 'dl_no')
 assert.equal(resolveAcroFormFieldKey('DateOfAccident'), 'accident_date')
 assert.equal(resolveAcroFormFieldKey('Place_of_Accident'), 'accident_place')
 assert.equal(resolveAcroFormFieldKey('CauseOfLoss'), 'cause_of_loss')
+
+// 6) TMI portal fields: checks before the PDF, and what the PDF shows
+const now = new Date('2026-12-31T12:00:00+05:30')
+const blank: ClaimIntimationAccidentData = {
+  ...buildEmptyAccidentData(), policy_type: '', accident_city: '', accident_state: '', accident_pincode: '', loss_type: '', vehicle_parked: '', damage_sides: [], third_party: '',
+}
+const tmi: ClaimIntimationAccidentData = {
+  ...blank, ...validAccident, policy_type: 'TMI', third_party: 'no', accident_place: 'Tonk Road', accident_city: 'Jaipur',
+  accident_state: 'Rajasthan', accident_pincode: '302018', loss_type: 'partial', vehicle_parked: 'no', damage_sides: ['front', 'front_left'],
+}
+assert.deepEqual(claimIntimationProblems(tmi, 'P1', now), [])
+assert.deepEqual(tmiByHandReasons(tmi, now), [])
+assert.equal(claimIntimationProblems(blank, '', now).length, 2)
+assert.deepEqual(claimIntimationProblems({ ...blank, policy_type: 'Non-TMI', third_party: 'no' }, '', now), [])
+for (const bad of [{ accident_time: '' }, { accident_city: ' ' }, { accident_state: '' }, { accident_pincode: '3020' }, { accident_pincode: '' }, { damage_sides: [] },
+  { cause_of_loss: 'hit' }, { cause_of_loss: 'word '.repeat(60) }, { accident_date: '2027-01-02' }, { accident_place: '12' }, { third_party: '' }]) {
+  assert.equal(claimIntimationProblems({ ...tmi, ...bad }, 'P1', now).length, 1, JSON.stringify(bad))
+}
+assert.equal(claimIntimationProblems(tmi, ' ', now).length, 1)
+assert.equal(tmiByHandReasons({ ...tmi, loss_type: 'theft', third_party: 'yes', accident_date: '2026-01-01' }, now).length, 3)
+assert.equal(savedThirdParty({ third_party_injury: false }), '')
+assert.equal(savedThirdParty({ third_party_injury: true }), 'yes')
+assert.equal(savedThirdParty({ third_party_injury: false, third_party: 'no' }), 'no')
+const tmiFields = buildSemanticFieldValues({ application_no: 'CI-2', reg_no: 'RJ14AB1234', insurer_display_name: 'HDFC ERGO', rc_data: extracted, accident_data: tmi })
+assert.equal(tmiFields.accident_place, 'Tonk Road, Jaipur, Rajasthan, 302018')
+assert.equal(tmiFields.damaged_parts, 'Front Bumper, Bonnet / Hood; Side: front, front left')
 
 console.log('PASS: Claim Intimation RC Auto-Fill & PDF mapping harness (all assertions passed).')

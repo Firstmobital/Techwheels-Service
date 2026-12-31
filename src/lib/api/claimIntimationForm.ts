@@ -48,6 +48,16 @@ export type ClaimIntimationAccidentData = {
   customer_email: string
   workshop_branch: string
   remarks: string
+  /** Asked by the TMI portal; kept apart from accident_place. */
+  policy_type: '' | 'TMI' | 'Non-TMI'
+  accident_city: string
+  accident_state: string
+  accident_pincode: string
+  loss_type: '' | 'partial' | 'total' | 'theft'
+  vehicle_parked: '' | 'yes' | 'no'
+  damage_sides: string[]
+  /** '' = not answered yet. third_party_injury is kept the same for the mobile apps and the PDF. */
+  third_party: '' | 'yes' | 'no'
 }
 
 export type ClaimIntimationSummaryRow = {
@@ -134,6 +144,14 @@ export function emptyAccidentData(): ClaimIntimationAccidentData {
     customer_email: '',
     workshop_branch: 'Sitapura',
     remarks: '',
+    policy_type: '',
+    accident_city: '',
+    accident_state: '',
+    accident_pincode: '',
+    loss_type: '',
+    vehicle_parked: '',
+    damage_sides: [],
+    third_party: '',
   }
 }
 

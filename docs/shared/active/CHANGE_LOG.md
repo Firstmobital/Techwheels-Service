@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-31 (Claim Intimation page: the fields the TMI portal asks for)
+
+- What changed: the web page now asks for policy type (TMI / Non-TMI), city, state and pincode of the accident, type of loss, whether the vehicle was parked, the damaged side, and a clear Yes / No for injury or third party. For TMI cars these, the accident time and the policy no. are needed before the PDF is made. The PDF shows the full accident place and the damaged side.
+- Why: owner request. The page did not have everything that the TMI portal needs.
+- Limits: a draft can be saved incomplete. The page still does not file on the TMI portal. The mobile apps are not changed.
+- Impacted files: `src/pages/ClaimIntimationPage.tsx`, `src/lib/claimIntimationTmi.ts`, `src/lib/api/claimIntimationForm.ts`, `supabase/functions/_shared/claimIntimationSchema.ts`, `scripts/claim-intimation-rc.harness.ts`.
+- Data/schema change: No. Deploy the edge function `claim-intimation-form` before the web page, else the PDF leaves out the city, state, pincode and damaged side.
+
 ## 2026-12-30 (Payment Inbox: the rest of a payment is filled in on its own file)
 
 - What changed: with "Post the other ₹…", when the insurer still owes money on the payment's own file, the box fills in the rest of the payment and the TDS that is not booked yet. Before, the fields were empty and the box said that the file would get more than its DO.

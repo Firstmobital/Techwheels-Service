@@ -112,6 +112,15 @@ export type ClaimIntimationAccidentData = {
   customer_email: string
   workshop_branch: string
   remarks: string
+  // Web page only (TMI portal fields); older applications and the mobile apps do not send them.
+  policy_type?: string
+  accident_city?: string
+  accident_state?: string
+  accident_pincode?: string
+  loss_type?: string
+  vehicle_parked?: string
+  damage_sides?: string[]
+  third_party?: string
 }
 
 export type ClaimIntimationFormPayload = {
@@ -318,6 +327,13 @@ export function buildSemanticFieldValues(payload: ClaimIntimationFormPayload): R
   const damagedText = Array.isArray(acc.damaged_parts) && acc.damaged_parts.length
     ? acc.damaged_parts.join(', ')
     : ''
+  const sidesText = Array.isArray(acc.damage_sides)
+    ? acc.damage_sides.map((s) => cleanText(s).replace(/_/g, ' ')).filter(Boolean).join(', ')
+    : ''
+  // the place as typed, plus city, state and pincode where the place does not already name them
+  const accidentPlace = [acc.accident_place, acc.accident_city, acc.accident_state, acc.accident_pincode]
+    .map(cleanText)
+    .reduce((all, part) => (!part || all.toLowerCase().includes(part.toLowerCase()) ? all : all ? `${all}, ${part}` : part), '')
   const nowIst = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10).split('-').reverse().join('/')
 
   return {
@@ -374,9 +390,9 @@ export function buildSemanticFieldValues(payload: ClaimIntimationFormPayload): R
     accident_date: cleanText(acc.accident_date),
     accident_time: cleanText(acc.accident_time),
     accident_datetime: accDateTime,
-    accident_place: cleanText(acc.accident_place),
+    accident_place: accidentPlace,
     cause_of_loss: cleanText(acc.cause_of_loss),
-    damaged_parts: damagedText,
+    damaged_parts: [damagedText, sidesText && `Side: ${sidesText}`].filter(Boolean).join('; '),
     odometer_km: cleanText(acc.odometer_km),
     police_reported: acc.police_reported ? 'Yes' : 'No',
     police_fir_no: cleanText(acc.police_fir_no),

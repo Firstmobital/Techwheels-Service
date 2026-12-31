@@ -21,6 +21,8 @@ import {
   type GeneratedPdfInfo,
   type InsurerOption,
 } from '../lib/api/claimIntimationForm'
+import { TMI_DAMAGE } from '../lib/api/bodyshopTmiIntimation'
+import { claimIntimationProblems, INDIAN_STATES, savedThirdParty, tmiByHandReasons, tmiDescription } from '../lib/claimIntimationTmi'
 
 const PDF_MODE_LABELS: Record<string, string> = {
   acroform: 'Official Insurer Form Auto-Filled',
@@ -209,6 +211,9 @@ export default function ClaimIntimationPage() {
     [insurers, insurerId],
   )
 
+  const tmi = accident.policy_type === 'TMI'
+  const byHand = tmiByHandReasons(accident)
+
   const loadHistory = useCallback(async (search = historySearch, filter = historyFilter) => {
     setLoadingHistory(true)
     try {
@@ -258,7 +263,8 @@ export default function ClaimIntimationPage() {
     setRcFetchedAt(app.rc_fetched_at)
     setRcSnapshot(app.rc_snapshot)
     setRcData(app.rc_data ?? {})
-    setAccident({ ...emptyAccidentData(), ...(app.accident_data ?? {}) })
+    const saved = app.accident_data ?? {}
+    setAccident({ ...emptyAccidentData(), ...saved, third_party: savedThirdParty(saved) })
     setInsurerId(app.insurer_company_id)
     setInsurerName(app.insurer_display_name ?? String(app.rc_data?.vehicle_insurance_company_name ?? ''))
     setLastPdf(null)
@@ -418,6 +424,12 @@ export default function ClaimIntimationPage() {
       setNotice({ tone: 'err', text: 'Enter the vehicle registration number and fetch RC details first.' })
       return
     }
+    const problems = claimIntimationProblems(payload.accident_data, String(rcData.vehicle_insurance_policy_number ?? ''))
+    if (problems.length) {
+      setNotice({ tone: 'err', text: problems.join(' ') })
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
     setGeneratingPdf(true)
     setNotice({ tone: 'info', text: 'Generating filled Insurance Claim Form PDF…' })
     try {
@@ -449,7 +461,7 @@ export default function ClaimIntimationPage() {
             Claim Intimation · Fast RC Auto-Fill &amp; Insurer PDF
           </h1>
           <p style={{ margin: '0.2rem 0 0', fontSize: '0.88rem', color: '#475569' }}>
-            Enter the car registration number, fetch all RC &amp; policy details automatically, add the 5 accident fields, and generate the filled claim form PDF for printout &amp; customer signature.
+            Enter the car registration number, fetch all RC &amp; policy details automatically, add the accident details, and generate the filled claim form PDF for printout &amp; customer signature.
           </p>
         </div>
         <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
@@ -617,6 +629,18 @@ export default function ClaimIntimationPage() {
             </h2>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.75rem' }}>
+              <label style={{ display: 'grid', gap: '0.3rem', fontSize: '0.82rem', fontWeight: 700, color: '#334155', alignContent: 'start' }}>
+                <span>Policy Type <span style={{ color: '#dc2626' }}>*</span></span>
+                <select
+                  value={accident.policy_type}
+                  onChange={(e) => setAccident((a) => ({ ...a, policy_type: e.target.value as ClaimIntimationAccidentData['policy_type'] }))}
+                  style={{ padding: '0.5rem 0.7rem', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.88rem', background: '#fff' }}
+                >
+                  <option value="">Choose</option>
+                  <option value="TMI">TMI</option>
+                  <option value="Non-TMI">Non-TMI</option>
+                </select>
+              </label>
               <label style={{ display: 'grid', gap: '0.3rem', fontSize: '0.82rem', fontWeight: 700, color: '#334155' }}>
                 <span>Driver Name <span style={{ color: '#dc2626' }}>*</span></span>
                 <input
@@ -674,7 +698,7 @@ export default function ClaimIntimationPage() {
               </label>
 
               <label style={{ display: 'grid', gap: '0.3rem', fontSize: '0.82rem', fontWeight: 700, color: '#334155', alignContent: 'start' }}>
-                Time of Accident
+                <span>Time of Accident {tmi && <span style={{ color: '#dc2626' }}>*</span>}</span>
                 <input
                   type="time"
                   value={accident.accident_time}
@@ -688,9 +712,75 @@ export default function ClaimIntimationPage() {
                 <input
                   value={accident.accident_place}
                   onChange={(e) => setAccident((a) => ({ ...a, accident_place: e.target.value }))}
-                  placeholder="Area / road / city"
+                  placeholder="Area / road / landmark"
                   style={{ padding: '0.5rem 0.7rem', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.88rem' }}
                 />
+              </label>
+              <label style={{ display: 'grid', gap: '0.3rem', fontSize: '0.82rem', fontWeight: 700, color: '#334155', alignContent: 'start' }}>
+                <span>City of Accident {tmi && <span style={{ color: '#dc2626' }}>*</span>}</span>
+                <input
+                  value={accident.accident_city}
+                  onChange={(e) => setAccident((a) => ({ ...a, accident_city: e.target.value }))}
+                  maxLength={60}
+                  style={{ padding: '0.5rem 0.7rem', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.88rem', background: '#fff' }}
+                />
+              </label>
+              <label style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '0.3rem', fontSize: '0.82rem', fontWeight: 700, color: '#334155', alignContent: 'start' }}>
+                <span>State of Accident {tmi && <span style={{ color: '#dc2626' }}>*</span>}</span>
+                <select
+                  value={accident.accident_state}
+                  onChange={(e) => setAccident((a) => ({ ...a, accident_state: e.target.value as ClaimIntimationAccidentData['accident_state'] }))}
+                  style={{ width: '100%', minWidth: 0, padding: '0.5rem 0.7rem', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.88rem', background: '#fff' }}
+                >
+                  <option value="">Choose</option>
+                  {INDIAN_STATES.map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </label>
+              <label style={{ display: 'grid', gap: '0.3rem', fontSize: '0.82rem', fontWeight: 700, color: '#334155', alignContent: 'start' }}>
+                <span>Pincode of Accident Place {tmi && <span style={{ color: '#dc2626' }}>*</span>}</span>
+                <input
+                  value={accident.accident_pincode}
+                  onChange={(e) => setAccident((a) => ({ ...a, accident_pincode: e.target.value.replace(/\D/g, '').slice(0, 6) }))}
+                  inputMode="numeric"
+                  style={{ padding: '0.5rem 0.7rem', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.88rem', background: '#fff' }}
+                />
+              </label>
+              <label style={{ display: 'grid', gap: '0.3rem', fontSize: '0.82rem', fontWeight: 700, color: '#334155', alignContent: 'start' }}>
+                <span>Type of Loss {tmi && <span style={{ color: '#dc2626' }}>*</span>}</span>
+                <select
+                  value={accident.loss_type}
+                  onChange={(e) => setAccident((a) => ({ ...a, loss_type: e.target.value as ClaimIntimationAccidentData['loss_type'] }))}
+                  style={{ padding: '0.5rem 0.7rem', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.88rem', background: '#fff' }}
+                >
+                  <option value="">Choose</option>
+                  <option value="partial">Partial loss (repair)</option>
+                  <option value="total">Total loss</option>
+                  <option value="theft">Theft</option>
+                </select>
+              </label>
+              <label style={{ display: 'grid', gap: '0.3rem', fontSize: '0.82rem', fontWeight: 700, color: '#334155', alignContent: 'start' }}>
+                <span>Was the Vehicle Parked? {tmi && <span style={{ color: '#dc2626' }}>*</span>}</span>
+                <select
+                  value={accident.vehicle_parked}
+                  onChange={(e) => setAccident((a) => ({ ...a, vehicle_parked: e.target.value as ClaimIntimationAccidentData['vehicle_parked'] }))}
+                  style={{ padding: '0.5rem 0.7rem', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.88rem', background: '#fff' }}
+                >
+                  <option value="">Choose</option>
+                  <option value="no">No</option>
+                  <option value="yes">Yes</option>
+                </select>
+              </label>
+              <label style={{ display: 'grid', gap: '0.3rem', fontSize: '0.82rem', fontWeight: 700, color: '#334155', alignContent: 'start' }}>
+                <span>Any Injury / Third-Party Damage? <span style={{ color: '#dc2626' }}>*</span></span>
+                <select
+                  value={accident.third_party}
+                  onChange={(e) => setAccident((a) => ({ ...a, third_party: e.target.value as ClaimIntimationAccidentData['third_party'], third_party_injury: e.target.value === 'yes' }))}
+                  style={{ padding: '0.5rem 0.7rem', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.88rem', background: '#fff' }}
+                >
+                  <option value="">Choose</option>
+                  <option value="no">No</option>
+                  <option value="yes">Yes</option>
+                </select>
               </label>
             </div>
 
@@ -840,6 +930,33 @@ export default function ClaimIntimationPage() {
               )}
             </div>
 
+            {tmi && (
+              <p style={{ margin: '0.35rem 0 0', fontSize: '0.76rem', color: '#64748b' }}>
+                For TMI: 20 to 250 letters and numbers. Now {tmiDescription(accident.cause_of_loss).length}.
+              </p>
+            )}
+
+            <fieldset style={{ margin: '0.75rem 0 0', padding: 0, border: 0 }}>
+              <legend style={{ padding: 0, fontSize: '0.82rem', fontWeight: 700, color: '#334155', marginBottom: '0.4rem' }}>
+                Damaged Side, as seen from the driver&apos;s seat {tmi && <span style={{ color: '#dc2626' }}>*</span>}
+              </legend>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem 1rem' }}>
+                {TMI_DAMAGE.map(([side, label]) => (
+                  <label key={side} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.83rem', fontWeight: 600, color: '#334155', cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={accident.damage_sides.includes(side)}
+                      onChange={(e) => {
+                        const on = e.target.checked
+                        setAccident((a) => ({ ...a, damage_sides: on ? [...a.damage_sides, side] : a.damage_sides.filter((x) => x !== side) }))
+                      }}
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+
             <div style={{ marginTop: '0.75rem' }}>
               <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#334155', marginBottom: '0.4rem' }}>
                 Damaged Areas (Tap to select)
@@ -929,16 +1046,14 @@ export default function ClaimIntimationPage() {
                   style={{ padding: '0.4rem 0.65rem', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.84rem', minWidth: 230 }}
                 />
               )}
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.83rem', fontWeight: 700, color: '#334155', cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={accident.third_party_injury}
-                  onChange={(e) => setAccident((a) => ({ ...a, third_party_injury: e.target.checked }))}
-                />
-                Any Injury / Third-Party Property Damage?
-              </label>
             </div>
           </section>
+
+          {byHand.length > 0 && (
+            <div role="status" style={{ background: '#fffbeb', color: '#92400e', border: '1px solid #fde68a', borderRadius: 10, padding: '0.65rem 0.85rem', fontSize: '0.84rem', fontWeight: 600 }}>
+              File this claim on the TMI portal by hand ({byHand.join(', ')}). The AI employee does not file such claims.
+            </div>
+          )}
 
           {/* STEP 3: Auto-Filled RC Details (Editable) */}
           <section style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 14, padding: '1.1rem' }}>
