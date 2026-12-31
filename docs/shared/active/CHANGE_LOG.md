@@ -10,6 +10,7 @@
 - Limits: on the printed forms the lines for the other party, and the damage box of New India, stay blank for writing by hand.
 - Why: owner request.
 - Go live order: database, edge functions `claim-intimation-form` and `bodyshop-claim-intimation`, web, phone app. A phone app that is not updated yet keeps working.
+- Live since 2026-12-31: web, database (DBL-0395), edge functions `claim-intimation-form` (version 7) and `bodyshop-claim-intimation` (version 8). The phone app update is published too (production channel).
 - Data/schema change: Yes (DBL-0395).
 
 ## 2026-12-31 - Receive the car: licence and PAN card details are read from the photo
