@@ -168,7 +168,7 @@ export function approveBlock(ai: Pick<AiEstimate, 'lines' | 'totals' | 'can_appr
   const missing = Number(ai.totals.missing_rates ?? 0)
   if (missing > 0) return `${missing} line${missing === 1 ? ' has' : 's have'} no rate. Tap to fill ${missing === 1 ? 'it' : 'them'}.`
   if (!(Number(ai.totals.total ?? 0) > 0)) return 'Add at least one line with a rate.'
-  if (!ai.can_approve) return 'Waiting for the owner or manager to approve.'
+  if (!ai.can_approve) return "Only this car's advisor, a manager or the owner can approve."
   return null
 }
 

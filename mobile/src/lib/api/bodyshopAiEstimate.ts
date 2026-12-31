@@ -1,5 +1,6 @@
 /** Step 2 estimate by an AI employee (DBL-0328): photos, video, draft lines, approval. Contract: docs/ai-os-platform/BODYSHOP_AI_ESTIMATE.md */
 import * as FileSystem from 'expo-file-system/legacy'
+import * as Print from 'expo-print'
 import { supabase } from '../supabase'
 import { AUTODOC_BUCKET } from '../autodocStorage'
 import { syncBodyshopDocumentToDrive } from './bodyshopRepairDocumentUpload'
@@ -72,6 +73,22 @@ export async function saveEstimateLines(cardId: number, rev: number, lines: Esti
 
 export async function reopenEstimate(cardId: number): Promise<void> {
   await call('bodyshop_ai_estimate_reopen', { p_card_id: cardId })
+}
+
+/** Opens the phone's print screen with the estimate as it stands now. Nothing is approved or saved. */
+export async function printEstimate(cardId: number, rev: number): Promise<void> {
+  const { data, error } = await supabase.functions.invoke('bodyshop-estimate-approve', { body: { card_id: cardId, rev, preview: true } })
+  if (error) throw new Error('The print could not be made. Check the internet and try again.')
+  const r = data as Reply & { pdf_base64?: string; file_name?: string }
+  if (!r?.ok || !r.pdf_base64) throw new Error(r?.error || 'Please try again.')
+  const uri = `${FileSystem.cacheDirectory}${r.file_name ?? 'Estimate.pdf'}`
+  await FileSystem.writeAsStringAsync(uri, r.pdf_base64, { encoding: FileSystem.EncodingType.Base64 })
+  try {
+    await Print.printAsync({ uri })
+  } catch (e) {
+    // iPhone reports a closed print screen as an error
+    if (!/did not complete/i.test(e instanceof Error ? e.message : '')) throw new Error('The print screen could not be opened. Please try again.')
+  }
 }
 
 /** Makes the PDF, attaches it, fills the amount and moves the car on. Safe to press again after an error. */

@@ -35,7 +35,7 @@ import { STEP_NAMES, istDate, istTime, nextStep } from '../../lib/bodyshopSteps/
 import { BIG_ESTIMATE, amountInput, estimateLeft, formatRupees, needsCustomerOk, parseRupees } from '../../lib/bodyshopSteps/estimateApp'
 import { clockText, formatRegNumber, shortJobCard, stepPosition, type ChipTone } from '../../lib/bodyshopSteps/trackerApp'
 import { approveBlock, approveText, estimateView, mediaLeft, type AiEstimate, type EstimateLine } from '../../lib/bodyshopSteps/aiEstimate'
-import { approveEstimate, chooseEstimateWay, loadAiEstimate, reopenEstimate, saveEstimateLines } from '../../lib/api/bodyshopAiEstimate'
+import { approveEstimate, chooseEstimateWay, loadAiEstimate, printEstimate, reopenEstimate, saveEstimateLines } from '../../lib/api/bodyshopAiEstimate'
 import { ChooseWay, CollectMedia, LinesPanel, StaffPanel, WorkingPanel } from '../../components/bodyshopTracker/estimate/AiEstimatePanels'
 import { Button, C, Pill, Section, TopBar, U } from '../../components/bodyshopTracker/ui'
 
@@ -50,7 +50,7 @@ export default function EstimateScreen() {
   const [timing, setTiming] = useState<StepTiming | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
-  const [busy, setBusy] = useState<'amount' | 'doc' | 'ok' | 'move' | 'ai' | 'lines' | 'approve' | null>(null)
+  const [busy, setBusy] = useState<'amount' | 'doc' | 'ok' | 'move' | 'ai' | 'lines' | 'approve' | 'print' | null>(null)
   const [ai, setAi] = useState<AiEstimate | null>(null)
   const [picked, setPicked] = useState<'ai' | 'own' | null>(null)
   const [amountText, setAmountText] = useState('')
@@ -197,7 +197,7 @@ export default function EstimateScreen() {
   }
 
   /** Runs one AI-estimate action, shows its error, and always loads the newest state. */
-  async function run(what: 'ai' | 'lines' | 'approve', title: string, work: () => Promise<void>): Promise<boolean> {
+  async function run(what: 'ai' | 'lines' | 'approve' | 'print', title: string, work: () => Promise<void>): Promise<boolean> {
     setBusy(what)
     try {
       await work()
@@ -417,8 +417,10 @@ export default function EstimateScreen() {
         {ai && (view === 'draft' || view === 'approved') ? (
           <View style={{ backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.border, padding: 12, gap: 8 }}>
             <Text style={[U.hint, block ? { color: C.warn, fontWeight: '600' } : null]}>
-              {view === 'approved' ? 'Approved, but the PDF is not attached yet.' : block ?? 'Check every line, then approve.'}
+              {view === 'approved' ? 'Approved, but the PDF is not attached yet.' : block ?? 'Print it, check every line, then approve.'}
             </Text>
+            <Button label={busy === 'print' ? 'Making the print…' : view === 'draft' ? '🖨 Print to check' : '🖨 Print'} disabled={busy !== null || !ai.can_edit}
+              onPress={() => void run('print', 'Not printed', () => printEstimate(c.id, ai.rev))} />
             <Button kind="primary" label={busy === 'approve' ? 'Making the PDF…' : view === 'approved' ? 'Finish the approval' : `Approve ${formatRupees(ai.totals.total)}`}
               disabled={busy !== null || !!block} onPress={askApprove} />
             {view === 'draft' && ai.can_edit && atStep2 && !savedAmount ? <Button label="Make it myself instead" disabled={busy !== null} onPress={makeOwn} /> : null}

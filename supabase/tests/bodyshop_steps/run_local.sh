@@ -151,3 +151,12 @@ run "$T"; pv_is 640d7734ebbdf435dfe5d935b0ac0832
 run "$TB"; pv_is 0de9aa992aa270d8e04fb532a4519710
 run supabase/sql_checks/rollback/ai_os_pv_estimate_employee_rollback_DBL_0330.sql
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM public.bodyshop_ai_estimate_settings WHERE pv_agent_id IS NULL) OR EXISTS (SELECT 1 FROM public.ai_control_agent_registry WHERE id = 'e7a0c0de-0330-4000-a000-000000000001' AND NOT archived) THEN RAISE EXCEPTION 'rollback DBL-0330 is not complete'; END IF; END \$\$"
+# DBL-0383 last: the advisor approves and prints; twice, then its rollback gives the approval functions of before back
+SIG="SELECT md5(string_agg(pg_get_functiondef(oid), '' ORDER BY proname)) FROM pg_proc WHERE proname IN ('bodyshop_ai_estimate_can_approve', 'bodyshop_ai_estimate_approve', 'bodyshop_ai_estimate_alert')"
+before=$(psql -d "$DB" -X -tA -c "$SIG")
+run supabase/tests/bodyshop_steps/00i_estimate_pdf_stub.sql
+run supabase/migrations/20261232093000_bodyshop_ai_estimate_advisor_approves_DBL_0383.sql
+run supabase/migrations/20261232093000_bodyshop_ai_estimate_advisor_approves_DBL_0383.sql
+psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/94_ai_estimate_advisor.test.sql
+run supabase/sql_checks/rollback/bodyshop_ai_estimate_advisor_approves_rollback_DBL_0383.sql
+[ "$before" = "$(psql -d "$DB" -X -tA -c "$SIG")" ] || { echo "DBL-0383 rollback failed"; exit 1; }
