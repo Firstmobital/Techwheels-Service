@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-31 (Insurance Company Outstanding: one button mails every overdue case, replies on the case, DBL-0396)
+
+- "Email insurance companies" asks above 30 or above 45 days and sends one separate mail per case to the insurer, surveyor in CC, from bodyshop.techwheels@gmail.com. The mail says the payment has not been received in our bank account; the single-case email uses the same words.
+- Limits: 200 mails in 24 hours (setting `recovery_mail_daily_cap`), no second mail for a case within 7 days. Cases without an insurer email are listed and left out.
+- Replies are read by the new edge function `bodyshop-recovery-worker`. The first 5 lines show on the case, where staff can answer. A confirmed payment goes to the Payment Inbox as payment advice; its own rules post it.
+- Off switches in `insurance_recon_settings`: `recovery_bulk_mail`, `recovery_reply_read`.
+- Data/schema change: Yes (DBL-0396).
+
 ## 2026-12-31 - Receive the car: licence and PAN card details are read from the photo
 
 - When a licence (front or back) or PAN card is added in Repair Tracker step 1 (web and phone), its details are read and filled in: licence no., valid till, date of birth, RTO, driver's name and address (not when the owner was driving), PAN. "Read" on a saved paper does it again.
