@@ -296,11 +296,22 @@ async function reserveLogin({ store, cfg, cred, agent, task }) {
   } };
 }
 var touched = /* @__PURE__ */ new Set();
+var searching = /* @__PURE__ */ new Set();
 var noteEdit = (taskId) => {
   if (taskId) touched.add(taskId);
 };
+function noteClick(taskId, name) {
+  if (!taskId) return;
+  if (/:Query$/i.test(name || "")) {
+    if (!touched.has(taskId)) searching.add(taskId);
+    return;
+  }
+  if (/:Go$/i.test(name || "") && searching.has(taskId)) touched.delete(taskId);
+  if (/:(Go|Cancel|New|Submit|Update)$|New Job Card/i.test(name || "")) searching.delete(taskId);
+}
 function endedCleanly(task) {
   const edited = touched.delete(task?.id);
+  searching.delete(task?.id);
   return task?.status === "completed" && (!edited || /^RESULT:[ \t]*(OPENED|EXISTS)\b/m.test(task.output || ""));
 }
 async function endDmsSessions() {
@@ -2219,6 +2230,7 @@ Take a new browser_snapshot before using element refs again.`;
         const dialogTexts = dialogTextsFor(d?.name, policy.acceptDialogs);
         let r;
         try {
+          noteClick(task?.id, d?.name);
           if (kind || /(:New\b|:Submit\b|:Update\b|New Job Card)/i.test(d?.name || "")) noteEdit(task?.id);
           r = await client.act(id, { action: "click", ref: String(ref), double: !!double, acceptDialog: !!accept_dialog, ...dialogTexts.length ? { dialogTexts } : {}, allowedHosts: policy.allowedHosts });
         } catch (err) {

@@ -198,9 +198,18 @@ export async function reserveLogin({ store, cfg, cred, agent, task }) {
 
 // Did this run change something on the page that may not be saved? Then the next task gets a fresh sign-in.
 const touched = new Set();
+const searching = new Set(); // tasks that opened a search form while nothing was changed
 export const noteEdit = (taskId) => { if (taskId) touched.add(taskId); };
+// What is typed between a list's Query and Go buttons is a search, also when the page does not say so. It is no change.
+export function noteClick(taskId, name) {
+  if (!taskId) return;
+  if (/:Query$/i.test(name || "")) { if (!touched.has(taskId)) searching.add(taskId); return; }
+  if (/:Go$/i.test(name || "") && searching.has(taskId)) touched.delete(taskId);
+  if (/:(Go|Cancel|New|Submit|Update)$|New Job Card/i.test(name || "")) searching.delete(taskId);
+}
 export function endedCleanly(task) {
   const edited = touched.delete(task?.id);
+  searching.delete(task?.id);
   return task?.status === "completed" && (!edited || /^RESULT:[ \t]*(OPENED|EXISTS)\b/m.test(task.output || ""));
 }
 
