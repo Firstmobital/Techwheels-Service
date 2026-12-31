@@ -8,7 +8,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { snapshotFrame, describeRef, describePoint, queryModeRef, hasOption, chooseOption, setToggle } from "./snapshot.js";
 import { idle, siebelStep } from "./siebel.js";
-import { LovError, lovPick } from "./lov.js";
+import { LOV_REMINDERS, LovError, lovPick } from "./lov.js";
 import { invoiceStep } from "./invoice.js";
 import { isLogoff, isStart, looksSignedIn, pageState, siebelApp, signOut } from "./session.js";
 
@@ -46,9 +46,9 @@ export class BrowserError extends Error {
 // Questions a click may raise and have accepted, compared without case or
 // spacing. Too short a text would match almost anything, so it is ignored.
 const dialogKey = (t) => String(t || "").toLowerCase().replace(/\s+/g, " ").trim();
-function allowDialogs(s, texts) {
+function allowDialogs(s, texts, ms = 30_000) {
   s.dialogTexts = (Array.isArray(texts) ? texts : []).map(dialogKey).filter((t) => t.length >= 12).slice(0, 10);
-  s.dialogTextsUntil = s.dialogTexts.length ? Date.now() + 30_000 : 0;
+  s.dialogTextsUntil = s.dialogTexts.length ? Date.now() + ms : 0;
 }
 
 export class BrowserPool {
@@ -435,11 +435,15 @@ export class BrowserPool {
         if (!value) throw new BrowserError("Say which LOV value to choose.");
         const { frame } = await this.locate(page, body.ref);
         let r;
+        const asked = new Date().toISOString();
+        allowDialogs(s, LOV_REMINDERS, 120_000);
         try { r = await lovPick(page, frame, body.ref, value); } catch (err) {
-          throw new BrowserError(`"${d.name}": ${err instanceof LovError ? err.message : String(err.message || err).split("\n")[0]}`);
-        }
+          const no = s.dialogs.filter((x) => x.at >= asked && x.action === "dismissed").at(-1);
+          throw new BrowserError(`"${d.name}": ${err instanceof LovError ? err.message : String(err.message || err).split("\n")[0]}${no ? ` The DMS asked "${no.message}" and it was answered with Cancel.` : ""}`);
+        } finally { allowDialogs(s, []); }
+        const reminder = s.dialogs.filter((x) => x.at >= asked && x.type === "confirm" && x.action === "accepted").at(-1);
         rec({ step: `LOV pick "${value}" for "${d.name}"` });
-        note = r.already ? `"${d.name}" already shows "${r.value}".` : `Chose "${r.value}" in "${d.name}"; the field shows it.`;
+        note = r.already ? `"${d.name}" already shows "${r.value}".` : `Chose "${r.value}" in "${d.name}"; the field shows it.${reminder ? ` The DMS reminded: "${reminder.message}" Say this in the report; change no contact details.` : ""}`;
         break;
       }
       case "scroll": {

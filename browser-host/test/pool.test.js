@@ -30,6 +30,10 @@ before(async () => {
       return;
     }
     res.writeHead(200, { "content-type": "text/html" });
+    if (req.url.startsWith("/lov")) return res.end(`<title>Pick</title><table><tr class="jqgrow"><td id="1_Type">&nbsp;</td></tr></table><ul id="m" class="ui-autocomplete" style="display:none"><li>Accident</li></ul><script>
+      const c=document.getElementById("1_Type");let v="";(c.onclick=()=>{if(c.querySelector("input"))return;c.innerHTML='<input name="Service_Type" aria-label="Service_Type">';const i=c.firstChild;i.focus();
+      i.onkeydown=(e)=>{if(e.key==="ArrowDown")m.style.display="block";if(e.key==="Tab"){e.preventDefault();m.style.display="none";if(v&&!confirm(${JSON.stringify(req.url === "/lov" ? "Dear User,\nKindly Ensure to re-check correct contact details of this Customer (Contact No)" : "Delete the record?")}))v="";c.textContent=v}}})();
+      m.onclick=()=>{v="Accident";c.querySelector("input").value=v}</script>`);
     if (req.url === "/busy") return res.end(`<title>Huge list</title><p>Loading</p><script>setTimeout(() => { const t = Date.now(); while (Date.now() - t < 5000) {} }, 300)</script>`);
     if (req.url === "/home") {
       if (!cookie.includes("sid=abc123")) return res.end("<title>Login needed</title><p>Signed out</p>");
@@ -140,6 +144,17 @@ test("sign in with a vault credential, allow-list, dialogs, takeover, recovery",
   assert.match(await jobCard({ dialogTexts: both }), /jobcard/);
   assert.match(await jobCard({}), /stopped/);
   assert.match(await jobCard({ dialogTexts: ["e"] }), /stopped/, "a very short text matches nothing");
+
+  // A pick list choice the DMS answers with its contact reminder is kept; any other question is still answered with Cancel.
+  for (const [url, ok] of [["/lov", true], ["/lov2", false]]) {
+    await call(`/s/${id}/act`, { action: "goto", url: base + url });
+    snap = (await call(`/s/${id}/snapshot`)).json;
+    r = await call(`/s/${id}/act`, { action: "lov_pick", ref: refFor(snap, /Service_Type/), value: "Accident" });
+    if (ok) assert.match(r.json.note, /Chose "Accident".*reminded: "Dear User/s);
+    else assert.match(r.json.error, /does not keep it. The DMS asked "Delete the record\?" and it was answered with Cancel/);
+  }
+  await call(`/s/${id}/act`, { action: "goto", url: `${base}/home` });
+  snap = (await call(`/s/${id}/snapshot`)).json;
 
   // Human takeover: agent actions refused, human actions recorded.
   r = await call(`/s/${id}/control`, { controller: "human" }, "human");
