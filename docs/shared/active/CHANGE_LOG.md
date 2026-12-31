@@ -1,6 +1,5 @@
 # Project Handbook Change Log
 
-<<<<<<< HEAD
 ## 2026-12-31 (AI OS: no artificial limits for employees on our own AI servers, DBL-0394)
 
 - What changed: for provider "Self-Hosted AI / Ollama" there is no limit on turns, tool calls, task time, answer time, answer length, instructions, knowledge or page text. Context follows the model. A task stops only when cancelled, when it goes round in circles, or for a real fault, and says which.
@@ -9,7 +8,7 @@
 - Status: the shared gateway and the database change are live since 2026-12-31. The new runners and web pages are not deployed yet, so the old time limits still apply. Order: `docs/ai-os-platform/SELF_HOSTED_AI.md`, "Update both CRMs together". Other providers are unchanged.
 - Impacted files: `agent-server/src/selfHostedPolicy.js`, `harness.js`, `adapters/selfHosted.js`, `browser-host/src/snapshot.js`, AI OS forms, `docs/ai-os-platform/SELF_HOSTED_AI.md`.
 - Data/schema change: Yes, applied 2026-12-31 (DBL-0394).
-=======
+
 ## 2026-12-31 - Receive the car: licence and PAN card details are read from the photo
 
 - When a licence (front or back) or PAN card is added in Repair Tracker step 1 (web and phone), its details are read and filled in: licence no., valid till, date of birth, RTO, driver's name and address (not when the owner was driving), PAN. "Read" on a saved paper does it again.
@@ -17,7 +16,6 @@
 - For a firm the company PAN card is read, not a person's PAN card. Cash and FOC cars have no such fields, so nothing is read.
 - New edge function `bodyshop-paper-read` (staff who may work on step 1 of the car; the paper is opened with their own access). The photo goes to OpenAI, as the approval copies already do. Nothing is saved by the function. No database change.
 - Go live order: edge function, then web and phone app.
->>>>>>> origin/main
 
 ## 2026-12-31 (Bodyshop: "Receive the car" takes all claim details, DBL-0392)
 
