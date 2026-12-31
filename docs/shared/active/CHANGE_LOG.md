@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2026-12-31 (Payment Inbox: a car with several losses shows all its claims, DBL-0386)
+
+- What changed: when a mail's car has a file but the claim no. is another one, the DO and payment lists show the claim no. on the file and the other files of the car. The DO and payment windows list every claim no. of the car with date, DO, money paid and file.
+- What changed: the claim no. of the mail can be saved there as a second claim, or replace a wrong claim no. A second claim can be taken off again. The DO window offers the sum of both DOs. The file lists show claim numbers, and the search finds second claims. The car page shows second claims and other claims of the car.
+- Why: owner request.
+- Limits: a claim no. belongs to one file only. The screens need a deploy; the database part is live. The TMI portal list counts only after it is uploaded on its import page (the table is empty now).
+- Data/schema change: Yes (DBL-0386).
+
 ## 2026-12-31 (Payment Inbox: every old repair has a file, DBL-0385)
 
 - What changed: the 55 "old repair" delivery orders got a repair file made from their DMS job, with the policy no. and customer name of the insurance portal list where it has them. 12 more delivery orders without a file were found the same way. 64 payments were posted.

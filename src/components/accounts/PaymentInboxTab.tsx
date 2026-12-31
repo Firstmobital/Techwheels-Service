@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import './accountsDesk.css'
 import { downloadCSV } from '../../lib/exportUtils'
-import { cents, difference, explains, ownPart, partAmount, partWarning, plain, restHere, splitsCsv, toHold } from '../../lib/paymentDifference'
+import { cents, claimOnFile, claimsText, difference, explains, ownPart, partAmount, partWarning, plain, restHere, splitsCsv, toHold } from '../../lib/paymentDifference'
 import { DoMailLink } from './DoMailLink'
+import { CarClaims, RowClaims } from './InboxClaims'
 import { MailModal } from './InboxMail'
 import { DetailRows, FileCell, FilePicker, Modal, PickList, Same } from './InboxParts'
 import { day, errorText, when } from './inboxFormat'
@@ -354,6 +355,16 @@ function Compare({ mail, file }: { mail: string | null | undefined; file: string
   )
 }
 
+function ClaimCompare({ mail, file }: { mail: string | null; file: InboxFileDetail }) {
+  return claimOnFile(mail, file) === 'second' ? (
+    <>
+      {claimsText(file)} <span style={{ color: '#166534', fontSize: 12 }}>✓ second claim is same as mail</span>
+    </>
+  ) : (
+    <Compare mail={mail} file={claimsText(file)} />
+  )
+}
+
 function ApplyDoModal({ row, flash, onDone, onClose }: { row: DoRow; flash: Flash; onDone: () => void; onClose: () => void }) {
   const [file, setFile] = useState<InboxFile | null>(row.card)
   const [detail, setDetail] = useState<InboxFileDetail | null>(null)
@@ -385,6 +396,16 @@ function ApplyDoModal({ row, flash, onDone, onClose }: { row: DoRow; flash: Flas
   const share = d?.invoice_amount != null && value > 0 ? d.invoice_amount - value : null
   const left = share != null && d ? share - d.customer_paid : null
   const delivers = d != null && d.step === 9 && !d.delivered_at && left != null && left <= 0
+
+  /** The mail is for a second claim of this file: its DO comes on top of the first one. */
+  const onTop = d != null && changes && old != null && old > 0 && row.amount != null && claimOnFile(row.claim_no, d) === 'second' ? cents(old + row.amount) : null
+
+  function pick(f: InboxFile) {
+    setFile(f)
+    setReplace(false)
+    setAmount(row.amount != null ? String(row.amount) : '')
+    setError(null)
+  }
 
   async function submit() {
     if (!d) return
@@ -449,14 +470,27 @@ function ApplyDoModal({ row, flash, onDone, onClose }: { row: DoRow; flash: Flas
             fetcher={fetcher}
             initial={row.card}
             selected={file}
-            onSelect={(f) => {
-              setFile(f)
-              setReplace(false)
-              setError(null)
-            }}
+            onSelect={pick}
           />
         )}
         {file && !d && !error && <div className="brx-settle-status">Loading the file…</div>}
+        {(file != null || row.vehicle) && (
+          <CarClaims
+            claimNo={row.claim_no}
+            vehicle={row.vehicle}
+            file={d}
+            onSaved={(f, mode) => {
+              setDetail((x) => (x && x.id === f.id ? { ...x, claim_no: f.claim_no, other_claims: f.other_claims } : x))
+              flash(mode === 'remove' ? 'Second claim no. taken off the file' : 'Claim no. saved on the file')
+              onDone()
+            }}
+            onPick={(id) => {
+              getInboxFileDetail(id)
+                .then((f) => pick(f))
+                .catch((e) => setError(errorText(e)))
+            }}
+          />
+        )}
         {d && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '4px 28px' }}>
             <section>
@@ -477,7 +511,7 @@ function ApplyDoModal({ row, flash, onDone, onClose }: { row: DoRow; flash: Flas
               <DetailRows
                 rows={[
                   ['Company', d.insurance_company],
-                  ['Claim no.', <Compare key="n" mail={row.claim_no} file={d.claim_no} />],
+                  ['Claim no.', <ClaimCompare key="n" mail={row.claim_no} file={d} />],
                   ['Policy no.', d.policy_no],
                   ['Policy type · valid till', [d.insurance_type, d.insurance_valid_date && day(d.insurance_valid_date)].filter(Boolean).join(' · ')],
                   ['Surveyor', [d.surveyor_name, d.surveyor_contact].filter(Boolean).join(' · ')],
@@ -511,6 +545,21 @@ function ApplyDoModal({ row, flash, onDone, onClose }: { row: DoRow; flash: Flas
         {share != null && share < 0 && <div style={{ color: '#b45309', fontSize: 12.5, marginTop: 8 }}>The DO is more than the invoice. Check the amount.</div>}
         {delivers && (
           <div style={{ color: '#b45309', fontSize: 12.5, marginTop: 8 }}>This car is at step 9 and the customer has paid. Applying the DO also marks it Delivered, and Undo does not reopen it.</div>
+        )}
+        {onTop != null && value !== onTop && (
+          <div style={{ marginTop: 10 }}>
+            This is the DO of the second claim. The file now has {inr(old)} for the first one.{' '}
+            <button
+              type="button"
+              className="btn btn--sm"
+              onClick={() => {
+                setAmount(String(onTop))
+                setReplace(false)
+              }}
+            >
+              Use both: {inr(onTop)}
+            </button>
+          </div>
         )}
         {changes && value > 0 && (
           <label style={{ display: 'flex', gap: 8, marginTop: 10, alignItems: 'center' }}>
@@ -644,6 +693,7 @@ function DoTab({ flash, reloadKey }: TabProps) {
                     )}
                   </FileCell>
                   )}
+                  {r.state !== 'dismissed' && <RowClaims claimNo={r.claim_no} file={r.card} carFiles={r.car_files} />}
                 </td>
                 <td style={right}>
                   <div>DO {inr(r.card?.do_amount)}</div>
@@ -826,6 +876,16 @@ function PostDisbursementModal({ row, rules, flash, onDone, onClose }: { row: Di
   // The insurer's and the customer's money together, once this is posted here.
   const overInvoice = d != null && where === 'this' && d.invoice_amount != null ? cents(onFile + ownReceived + t + d.customer_paid - d.invoice_amount) : 0
 
+  function pick(f: InboxFile) {
+    setFile(f)
+    setReason('')
+    setTypedTotal('')
+    setPlan({ where: null, parts: [], reason: '' })
+    setSure(false)
+    setWriteOff(false)
+    setError(null)
+  }
+
   async function submit() {
     if (!d) return
     setBusy(true)
@@ -906,18 +966,27 @@ function PostDisbursementModal({ row, rules, flash, onDone, onClose }: { row: Di
             fetcher={fetcher}
             initial={part ? null : row.card}
             selected={file}
-            onSelect={(f) => {
-              setFile(f)
-              setReason('')
-              setTypedTotal('')
-              setPlan({ where: null, parts: [], reason: '' })
-              setSure(false)
-              setWriteOff(false)
-              setError(null)
-            }}
+            onSelect={pick}
           />
         )}
         {file && !d && !error && <div className="brx-settle-status">Loading the file…</div>}
+        {(file != null || row.vehicle) && (
+          <CarClaims
+            claimNo={row.claim_no}
+            vehicle={row.vehicle}
+            file={d}
+            onSaved={(f, mode) => {
+              setDetail((x) => (x && x.id === f.id ? { ...x, claim_no: f.claim_no, other_claims: f.other_claims } : x))
+              flash(mode === 'remove' ? 'Second claim no. taken off the file' : 'Claim no. saved on the file')
+              onDone()
+            }}
+            onPick={(id) => {
+              getInboxFileDetail(id)
+                .then((f) => pick(f))
+                .catch((e) => setError(errorText(e)))
+            }}
+          />
+        )}
         {d && (
           <>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '4px 28px' }}>
@@ -929,7 +998,7 @@ function PostDisbursementModal({ row, rules, flash, onDone, onClose }: { row: Di
                     ['Customer', [d.customer_name, d.phone].filter(Boolean).join(' · ')],
                     ['Job card', d.job_card_no],
                     ['Company', d.insurance_company],
-                    ['Claim no.', <Compare key="n" mail={row.claim_no} file={d.claim_no} />],
+                    ['Claim no.', <ClaimCompare key="n" mail={row.claim_no} file={d} />],
                   ]}
                 />
               </section>
@@ -1379,6 +1448,7 @@ function DisbursementsTab({ flash, reloadKey }: TabProps) {
               </td>
               <td>
                 <FileCell file={r.card} />
+                {!r.is_batch && <RowClaims claimNo={r.claim_no} file={r.card} carFiles={r.car_files} />}
               </td>
               <td>
                 <strong style={{ color: DISBURSEMENT_BADGE[r.state].color }}>{DISBURSEMENT_BADGE[r.state].text}</strong>
