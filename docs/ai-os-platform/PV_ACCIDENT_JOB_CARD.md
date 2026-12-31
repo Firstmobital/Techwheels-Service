@@ -30,6 +30,14 @@ made by the employee, and the two dates.
 
 Sign-in and sign-out are done by the system: `DMS_SESSION.md`. One DMS login allows one session. If a person uses the same login at that moment, the task reports WAITING and tries again later.
 
+## Gate In (DBL-0382)
+
+The PV DMS makes no job card while Gate In Date/Time on the SR is empty: "Please enter the Gate In Date Time against SR in SB+ app"
+(SBL-EXL-00151). Seen 31 Dec 2026 on SR-MbtPlt/JP1-2627-013222. For `tata-pv-dms-workshop` the field is read-only on the SR, and no
+other screen this login shows can enter it (checked view-only the same day). SB+ fills it. So with Gate In empty the employee does not
+click New Job Card: it reports "gate-in missing", the pending list says what to do, and the same SR is checked again by itself after
+30 minutes, then every hour (09:30-19:00, 5 days). The EV DMS made job cards without Gate In.
+
 ## When a car is stuck (EV and PV, DBL-0326)
 
 - Reception (web and app) shows "Job card pending": the car, the problem, what to do and the next automatic check.
