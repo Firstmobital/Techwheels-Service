@@ -4,7 +4,7 @@
 
 - What changed: uploading a paper of a car no longer depends on the dealer code of the login. Who can open the car and may change it can upload.
 - Why: a login without a dealer code got "new row violates row-level security policy".
-- Data/schema change: Yes, DBL-0397, access rules only. Status: written and tested, not applied to production yet. No phone update needed.
+- Data/schema change: Yes, DBL-0397, access rules only. Applied 2026-12-31. No phone update needed.
 
 ## 2026-12-31 (AI OS: no artificial limits for employees on our own AI servers, DBL-0394)
 
