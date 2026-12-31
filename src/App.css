@@ -2443,6 +2443,61 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   color: var(--muted);
   margin-top: 0.25rem;
 }
+.brx-recov-bulk__open {
+  border: 1px solid currentColor;
+}
+.brx-recov-bulk__ask {
+  margin: 0.5rem 0;
+  font-weight: 600;
+}
+.brx-recov-bulk__choices,
+.brx-recov-bulk__progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+.brx-recov-bulk__progress {
+  justify-content: space-between;
+}
+.brx-recov-bulk__choices .btn {
+  border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
+}
+.brx-recov-reply__text {
+  margin: 0.35rem 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.brx-recov-reply__text.is-short {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  overflow: hidden;
+}
+.brx-recov-reply__cell {
+  white-space: normal;
+}
+.brx-recov-reply__cell > ul {
+  max-width: 48rem;
+}
+.brx-recov-reply__write {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+  max-width: 40rem;
+}
+.brx-recov-reply__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+}
+.brx-recov-bulk__table {
+  max-height: 40vh;
+  overflow: auto;
+}
 .brx-recov-ageing__grand td {
   border-top: 2px solid color-mix(in srgb, var(--muted) 35%, transparent);
   background: color-mix(in srgb, var(--muted) 6%, transparent);

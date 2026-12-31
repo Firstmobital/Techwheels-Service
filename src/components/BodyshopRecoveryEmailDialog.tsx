@@ -11,6 +11,7 @@ import {
   splitRecoveryEmailList,
   type RecoveryFollowUpParticulars,
 } from '../lib/bodyshopRecoveryEmailContent'
+import { CaseRecoveryReplies } from './BodyshopRecoveryReplies'
 
 function inrFromPayload(v: unknown): string | null {
   if (v == null || !Number.isFinite(Number(v))) return null
@@ -221,6 +222,7 @@ export function BodyshopRecoveryEmailDialog({ cardId, jobCardNo, onClose, onSent
                 </div>
               ) : (
                 <div className="acct-table-scroll brx-recov-email__history">
+                  <CaseRecoveryReplies cardId={cardId} />
                   {history.length === 0 ? (
                     <p className="brx-settle-status">No recovery emails sent for this case yet.</p>
                   ) : (

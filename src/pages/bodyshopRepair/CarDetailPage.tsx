@@ -42,6 +42,7 @@ import { QuickAction } from './CarQuickActions'
 import { hasQuickAction } from './carQuickKeys'
 import { DAMAGE_TONES, damageTone, fmtDate, fmtDateTime, fmtRelativeDay, fromIstInput, inr, titleCase, toIstInput } from './carFormat'
 import { CarSections } from './CarSections'
+import { CaseRecoveryReplies } from '../../components/BodyshopRecoveryReplies'
 import { useCarDetail, type CarDetail } from './useCarDetail'
 import { useTrackerAccess } from './useTrackerAccess'
 import './repairTracker.css'
@@ -416,6 +417,7 @@ export default function CarDetailPage() {
           </aside>
 
           <div className="rtc-col">
+            <CaseRecoveryReplies cardId={card.id} className="rtc-card" />
             <section id="now" className="rtc-card">
               <div className="rtc-card__head">
                 <h2>Now: Step {current} · {def.name}</h2>

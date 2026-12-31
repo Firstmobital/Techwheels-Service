@@ -1,5 +1,6 @@
 /**
  * bodyshop-recovery-email — insurance payment recovery follow-up from bodyshop.techwheels@gmail.com (DBL-0342).
+ * { action: 'reply', card_id, reply_id, text, attach_invoice } answers an insurer's mail in its conversation (DBL-0386).
  * { action: 'send', card_id, to, cc, subject, html, text, preview_text, seen_last_sent, attach_invoice, confirm }
  */
 import { createClient } from 'npm:@supabase/supabase-js@2'
@@ -49,7 +50,27 @@ Deno.serve(async (req) => {
     return json({ ok: true, ...data })
   }
 
-  if (body.action !== 'send') return refuse('Unknown action')
+  if (body.action !== 'send' && body.action !== 'reply') return refuse('Unknown action')
+
+  let answered: { message_id: string | null; references: string | null } | null = null
+  if (body.action === 'reply') {
+    const { data: ctx, error } = await user.rpc('bodyshop_recovery_reply_context', { p_id: Number(body.reply_id) })
+    if (error) return refuse(error.message)
+    if (ctx?.repair_card_id !== cardId) return refuse('This mail belongs to another case.')
+    const words = String(body.text ?? '').trim()
+    if (!words) return refuse('Write a reply first.')
+    const signed = `${words}\n\nRegards,\nAccounts & Bodyshop Team\nTechwheels`
+    answered = { message_id: ctx.message_id, references: ctx.references }
+    body.to = ctx.to
+    body.cc = ctx.cc
+    body.subject = ctx.subject
+    body.text = signed
+    body.preview_text = ''
+    body.html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222;">${
+      signed.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r?\n/g, '<br/>')
+    }</div>`
+    body.seen_last_sent = ctx.last_sent_at
+  }
 
   const { data: pack, error: getErr } = await user.rpc('bodyshop_recovery_email_get', { p_card_id: cardId })
   if (getErr) return refuse(getErr.message)
@@ -78,7 +99,7 @@ Deno.serve(async (req) => {
   if (startErr) return refuse(startErr.message)
   if (!start?.ok) return refuse(String(start?.error ?? 'Could not prepare send.'))
 
-  const threadId = (start.thread_message_id ?? pack.thread_message_id) as string | null
+  const threadId = answered ? answered.message_id : (start.thread_message_id ?? pack.thread_message_id) as string | null
   const inReplyTo = threadId ? (threadId.includes('<') ? threadId : `<${threadId}>`) : null
 
   const attachments: { filename: string; content: Uint8Array; contentType?: string }[] = []
@@ -93,6 +114,7 @@ Deno.serve(async (req) => {
         drive_url: doc.drive_url == null ? null : String(doc.drive_url),
         file_name: doc.file_name == null ? null : String(doc.file_name),
         content_type: 'application/pdf',
+        bytes: null,
       })
       const name = String(doc.file_name ?? 'invoice.pdf').replace(/[^\w.\-]+/g, '_')
       attachments.push({ filename: name, content: bytes, contentType: 'application/pdf' })
@@ -144,7 +166,7 @@ Deno.serve(async (req) => {
     text,
     attachments,
     inReplyTo,
-    references: inReplyTo,
+    references: answered?.references ?? inReplyTo,
   })
 
   const status = r.status === 'sent' ? 'sent' : r.status === 'unsure' ? 'unsure' : 'failed'
@@ -169,6 +191,7 @@ Deno.serve(async (req) => {
     )
   }
   if (r.status !== 'sent') return refuse(r.error)
+  if (answered) await user.rpc('bodyshop_recovery_reply_answered', { p_id: Number(body.reply_id) })
   if (finishErr) {
     return json({
       ok: true,

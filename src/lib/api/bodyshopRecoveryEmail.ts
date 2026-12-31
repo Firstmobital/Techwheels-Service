@@ -101,3 +101,113 @@ export async function listRecoveryEmailSummaries(cardIds: number[]): Promise<Map
   }
   return out
 }
+
+// ── One mail per overdue case to all insurers, and their replies (DBL-0386) ──
+
+export type RecoveryBulkRow = {
+  repair_card_id: number
+  job_card_no: string | null
+  reg_number: string | null
+  insurance_company: string | null
+  claim_number: string | null
+  outstanding: number
+  ageing_days: number | null
+  to_emails: string[]
+  cc_emails: string[]
+  surveyor_name: string | null
+  /** Why no mail goes for this case; null: it goes. */
+  skip: string | null
+}
+
+export type RecoveryBulkStatus = {
+  waiting: number
+  sent: number
+  left_today: number
+  problems: { repair_card_id: number; job_card_no: string | null; status: 'failed' | 'unsure' | 'skipped'; note: string | null }[]
+}
+
+export type RecoveryReply = {
+  id: number
+  repair_card_id: number
+  job_card_no: string | null
+  reg_number: string | null
+  from_name: string | null
+  from_address: string | null
+  subject: string | null
+  received_at: string | null
+  status: 'waiting' | 'done' | 'failed'
+  outcome: 'paid' | 'in_process' | 'needs_documents' | 'rejected' | 'wrong_address' | 'bounced' | 'acknowledged' | 'other' | null
+  summary: string | null
+  needs: string[]
+  /** The newest part of the mail, without the mails quoted below it. */
+  excerpt: string | null
+  can_reply: boolean
+  reply_cc: string[]
+  has_invoice: boolean
+  answered_at: string | null
+  in_payment_inbox: boolean
+  attention: string | null
+  handled_at: string | null
+  mail_url: string | null
+}
+
+export const RECOVERY_REPLY_LABELS: Record<NonNullable<RecoveryReply['outcome']>, string> = {
+  paid: 'Paid',
+  in_process: 'In process',
+  needs_documents: 'Asks for something',
+  rejected: 'Refused / disputed',
+  wrong_address: 'Wrong address',
+  bounced: 'Not delivered',
+  acknowledged: 'Auto reply',
+  other: 'Other',
+}
+
+async function bulkRpc<T>(name: string, args?: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.rpc(name, args)
+  if (error) throw new Error(error.message)
+  return data as T
+}
+
+export const previewRecoveryBulk = (cardIds: number[], minDays: number) =>
+  bulkRpc<RecoveryBulkRow[]>('bodyshop_recovery_bulk_preview', { p_card_ids: cardIds, p_min_days: minDays })
+
+export const queueRecoveryBulk = (cardIds: number[], minDays: number) =>
+  bulkRpc<{ queued: number }>('bodyshop_recovery_bulk_queue', { p_card_ids: cardIds, p_min_days: minDays })
+
+export const stopRecoveryBulk = () => bulkRpc<number>('bodyshop_recovery_bulk_cancel')
+
+export const fetchRecoveryBulkStatus = () => bulkRpc<RecoveryBulkStatus>('bodyshop_recovery_bulk_status')
+
+export const listRecoveryReplies = (cardIds?: number[]) =>
+  bulkRpc<RecoveryReply[]>('bodyshop_recovery_replies_list', { p_card_ids: cardIds ?? null })
+
+/** Answers the insurer's mail in the same conversation. */
+export async function answerRecoveryReply(input: {
+  replyId: number
+  cardId: number
+  text: string
+  attachInvoice: boolean
+}): Promise<{ ok: true; warning?: string } | { ok: false; error: string }> {
+  try {
+    const session = (await getCachedSession()).data.session
+    if (!session?.access_token) return { ok: false, error: 'Session expired — please log in again.' }
+    const res = await fetch(`${getSupabaseBaseUrl()}/functions/v1/bodyshop-recovery-email`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+      body: JSON.stringify({
+        action: 'reply',
+        card_id: input.cardId,
+        reply_id: input.replyId,
+        text: input.text,
+        attach_invoice: input.attachInvoice,
+      }),
+    })
+    const body = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; warning?: string } | null
+    if (!res.ok || !body?.ok) return { ok: false, error: body?.error ?? `Email service answered ${res.status}.` }
+    return { ok: true, warning: body.warning }
+  } catch {
+    return { ok: false, error: 'No answer from the email service. Check the Sent folder before sending again.' }
+  }
+}
+
+export const markRecoveryReplyHandled = (id: number) => bulkRpc<null>('bodyshop_recovery_reply_handled', { p_id: id })
