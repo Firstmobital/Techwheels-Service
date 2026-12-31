@@ -338,7 +338,7 @@ const OPS = {
     return { added, jobs: await jobs(page), ...(await totals(page)) };
   },
 
-  async job_entry({ page }, { jc, on }) { await mustBe(page, jc); return { job_entry: await jobEntry(page, on === true) }; },
+  async job_entry({ page }, { jc, on }) { await mustBe(page, jc); const done = await jobEntry(page, on === true); return { job_entry: done, locked: !(await field(page, "Job Entry Complete?").isEnabled()) || (await field(page, "Job Entry Complete?").evaluate((e) => !!e.readOnly || e.getAttribute("aria-readonly") === "true")) }; },
 
   // Bill to: account + GSTIN + credit. The account must exist and match by its whole name.
   async bill_to({ page }, { jc, account, gstin, payment }) {

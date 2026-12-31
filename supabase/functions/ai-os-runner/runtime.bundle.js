@@ -4419,7 +4419,11 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
           r = await dms("job_entry", args, "adviser");
           await reopen();
         }
-        if (r.job_entry === false) staff('"Job Entry Complete?" is locked on the job card for the DMS login. Please tick it in the DMS (Performed Jobs), then press Try again.');
+        if (r.job_entry === false) {
+          const said = (r.messages || []).map(squash4).filter(Boolean).join(" / ");
+          await note("job_entry", `Not ticked${job.logins.adviser ? " with the workshop login either" : ""}: ${said || (r.locked ? "the box is locked for this login" : "the DMS gave no reason")}`);
+          staff(`"Job Entry Complete?" could not be ticked on the job card${said ? `. The DMS says: ${said}` : ": it is locked for the saved DMS logins"}. Please tick it in the DMS (Performed Jobs), then press Try again.`);
+        }
       };
       let extras = [];
       const labourTotal = () => (amount + share + extras.reduce((n, j) => n + charge(j), 0)) * 1.18;
