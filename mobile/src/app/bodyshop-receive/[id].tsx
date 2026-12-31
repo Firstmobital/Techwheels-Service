@@ -1,17 +1,18 @@
 /**
- * Repair Tracker step 1 in the app: receive the car with the claim details (DBL-0392). Five parts: Car, Accident, Driver,
+ * Repair Tracker step 1 in the app: receive the car with the claim details (DBL-0392, DBL-0393). Five parts: Car, Accident, Driver,
  * Odometer, Finish (cash and FOC cars: without Accident, Driver and the claim form). Answers save by themselves; the
  * database says what is left, and "Move to Step 2" opens only when nothing is. The web has the same form on one page.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { router, useLocalSearchParams } from 'expo-router'
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
 import * as FileSystem from 'expo-file-system/legacy'
 import DatePickerField from '../../components/common/DatePickerField'
 import { VoiceNoteRecorder } from '../../components/driver/VoiceNotes'
 import { Choices, FieldInput, Label, PaperRow, PickOne, S as I, type PaperState } from '../../components/bodyshopTracker/receive/ReceiveInputs'
 import { Button, C, Pill, U } from '../../components/bodyshopTracker/ui'
+import { getClaimIntimation } from '../../lib/api/bodyshopClaimIntimation'
 import { listInsurers } from '../../lib/api/bodyshopInsurance'
 import { fetchCarDetails, getReceive, printReceiveForm, readPaper, saveReceive, voiceToText } from '../../lib/api/bodyshopReceive'
 import {
@@ -21,7 +22,7 @@ import {
 import { STEP_NAMES, formatWorkingMinutes, isJobCardNoOk, maskPhone, nextStep, type CustomerGroup, type PaymentType } from '../../lib/bodyshopSteps/appSteps'
 import {
   ACCIDENT_FIELDS, answerPatch, CAR_DOCS, cleanAnswer, CUSTOMER_FIELDS, DRIVER_FIELDS, FORM_FIELDS, isReadPaper, leftBeforePrint, leftOf, listShort, makeSaver,
-  ODOMETER_FIELDS, OTHER_DOCS, paperAnswers, RC_FIELDS, RECEIVE_PARTS, showDate, shownDocs, shownFields,
+  ODOMETER_FIELDS, paperAnswers, RC_FIELDS, RECEIVE_PARTS, showDate, shownDocs, shownFields,
   type ReceiveDetails, type ReceiveDoc, type ReceiveField, type ReceiveInfo, type ReceivePart, type SaverState,
 } from '../../lib/bodyshopSteps/receiveCar'
 import { formatRegNumber } from '../../lib/bodyshopSteps/trackerApp'
@@ -71,7 +72,7 @@ export default function ReceiveCarScreen() {
       setRefreshing(false)
     }
   }, [cardId, save])
-  useEffect(() => { void load() }, [load])
+  useFocusEffect(useCallback(() => { void load() }, [load]))
 
   if (!card || !info) {
     return (
@@ -265,14 +266,7 @@ export default function ReceiveCarScreen() {
           ) : null}
 
           {here === 'odometer' ? (
-            <>
-              <View style={U.card}>{fields(ODOMETER_FIELDS)}<Text style={U.hint}>Car photos are not needed here. They come from the estimate (Step 2).</Text></View>
-              <View style={U.card}>
-                <Text style={U.cardTitle}>Other papers</Text>
-                <Text style={U.hint}>If the customer has them now. Aadhaar and PAN are needed before the car goes to the floor.</Text>
-                {papers(OTHER_DOCS)}
-              </View>
-            </>
+            <View style={U.card}>{fields(ODOMETER_FIELDS)}<Text style={U.hint}>Car photos, Aadhaar, PAN and other papers are asked in Step 2.</Text></View>
           ) : null}
 
           {here === 'finish' ? (
@@ -287,6 +281,10 @@ export default function ReceiveCarScreen() {
                   <Text style={U.body}>2. The customer signs it. Take a photo or upload it.</Text>
                   {papers([{ key: 'doc_claim_form', label: 'Signed claim form', when: 'always', needed: 'always' }])}
                 </View>
+              ) : null}
+              {insurance && info.policy.type === 'Non-TMI' && active ? (
+                <ClaimMail key={info.pdf_at ?? ''} cardId={card.id} company={info.policy.company ?? null} disabled={off}
+                  onOpen={() => void run('mail', async () => { router.push({ pathname: '/bodyshop-claim-mail/[id]', params: { id: String(card.id) } }) }, 'Not opened')} />
               ) : null}
               <Promised key={card.promised_delivery_at ?? ''} at={card.promised_delivery_at} disabled={off} saving={busy === 'date'}
                 onSave={(d, reason) => void run('date', async () => {
@@ -405,6 +403,23 @@ function CarDetails({ info, insurance, disabled, saving, onSave }: {
       ) : null}
       <Button kind="primary" label={saving ? 'Saving…' : 'Save details'} disabled={disabled} onPress={() => onSave(Object.fromEntries(Object.entries(rc).map(([k, v]) => [k, v.trim()])), insurance ? policy : {})} />
       <Button label="Close" disabled={disabled} onPress={() => setOpen(false)} />
+    </View>
+  )
+}
+
+/** The claim mail of a Non-TMI car: whether it went out, and the way to it. It does not stop the car. */
+function ClaimMail({ cardId, company, disabled, onOpen }: { cardId: number; company: string | null; disabled: boolean; onOpen: () => void }) {
+  const [sentAt, setSentAt] = useState<string | null>(null)
+  useFocusEffect(useCallback(() => {
+    let off = false
+    void getClaimIntimation(cardId).then((f) => { if (!off) setSentAt(f.saved?.sent_at ?? null) }).catch(() => undefined)
+    return () => { off = true }
+  }, [cardId]))
+  return (
+    <View style={U.card}>
+      <Text style={U.cardTitle}>Claim mail to {company ?? 'the insurance company'}</Text>
+      {sentAt ? <Text style={[U.body, { color: C.ok, fontWeight: '700' }]}>✓ Sent on {showDate(istDateOnly(sentAt))}</Text> : <Text style={U.hint}>Not needed to move the car on. It can also be sent later from the web.</Text>}
+      <Button label={sentAt ? 'Send a corrected mail' : 'Prepare the claim mail'} disabled={disabled} onPress={onOpen} />
     </View>
   )
 }

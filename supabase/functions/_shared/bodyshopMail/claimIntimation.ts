@@ -2,6 +2,7 @@
  * Claim intimation mail to the insurance company for Non-TMI cars (DBL-0302), in the insurer's prescribed table.
  * Pure module, used by the car screen (form and preview) and by the edge function bodyshop-claim-intimation, which
  * builds the mail again from the saved details: what the person saw is what goes out.
+ * The phone has the same file in mobile/src/lib/bodyshopMail (scripts/bodyshop-claim-intimation.harness.ts checks that both are equal).
  */
 import { attachmentName, badEmails, dmy } from './reinspectionEmail.ts'
 
@@ -40,6 +41,9 @@ export type IntimationFacts = {
     active: boolean; insurance: boolean; branch: string | null
   }
   suggest: { make_model: string | null; idv: number | null; intimator_name: string | null; intimator_mobile: string | null }
+  /** Step of the car, and the answers of "Receive the car" (DBL-0393). */
+  step?: number
+  receive?: Record<string, unknown> | null
   insurer: { id: number; name: string; email: string | null; claim_email: string | null } | null
   workshop: IntimationWorkshop | null
   documents: Partial<Record<'doc_claim_form' | 'doc_estimate' | 'doc_dl' | 'doc_dl_back', IntimationFile>>
@@ -75,7 +79,28 @@ export function filesSignature(f: IntimationFacts['documents']): string {
   return (['doc_dl', 'doc_dl_back', 'doc_claim_form'] as const).map((k) => f[k]?.storage_path ?? f[k]?.drive_file_id ?? '').join('|')
 }
 
-/** Values the form opens with: saved, else what the tracker knows, else read from the documents. */
+const LOSS_NAMES: Record<string, string> = {
+  own_damage: 'Own Damage', third_party: 'Third Party', body_injury: 'Body Injury', property: 'Property Damage', partial: 'Partial Loss', total: 'Total Loss', theft: 'Theft',
+}
+const lossTypes = (f: IntimationFacts): string[] => (Array.isArray(f.receive?.loss_types) ? f.receive.loss_types.map(String) : [])
+
+/** What was asked when the car was received (step 1). */
+function received(f: IntimationFacts): Partial<IntimationDetails> {
+  const r = f.receive
+  if (!r) return {}
+  const at = `${t(r.accident_date)}T${t(r.accident_time)}`
+  const place = [r.accident_place, r.accident_city, r.accident_state, r.accident_pincode].map(t)
+    .reduce((all, x) => (!x || all.toLowerCase().includes(x.toLowerCase()) ? all : all ? `${all}, ${x}` : x), '')
+  const fir = r.police_case === 'yes' ? [t(r.police_fir_no), isDate(t(r.police_fir_date)) && dmy(t(r.police_fir_date)), t(r.police_station)].filter(Boolean).join(', ') : ''
+  return {
+    insured_name: t(r.owner_name), insured_mobile: mobile10(t(r.customer_mobile)), insured_email: t(r.customer_email),
+    driver_name: t(r.driver_name), dl_no: t(r.dl_no), dl_expiry: isDate(t(r.dl_valid_till)) ? t(r.dl_valid_till) : '',
+    accident_at: isDateTime(at) ? at : '', cause: t(r.cause_of_loss), place, police_no: fir,
+    loss_type: lossTypes(f).map((x) => LOSS_NAMES[x]).filter(Boolean).join(', '),
+  }
+}
+
+/** Values the form opens with: saved, else asked at step 1, else what the tracker knows, else read from the documents. */
 export function initialDetails(f: IntimationFacts): IntimationDetails {
   const known: Partial<IntimationDetails> = {
     insured_name: t(f.card.customer_name),
@@ -86,9 +111,10 @@ export function initialDetails(f: IntimationFacts): IntimationDetails {
     intimator_name: t(f.suggest.intimator_name),
     intimator_mobile: mobile10(f.suggest.intimator_mobile),
   }
+  const asked = received(f)
   const saved = f.saved?.details ?? {}
   const read = f.saved?.reading?.fields ?? {}
-  return Object.fromEntries(INTIMATION_KEYS.map((k) => [k, saved[k] ?? (known[k] || read[k] || '')])) as IntimationDetails
+  return Object.fromEntries(INTIMATION_KEYS.map((k) => [k, saved[k] ?? (asked[k] || known[k] || read[k] || '')])) as IntimationDetails
 }
 
 /** After reading the documents: only empty boxes are filled, nothing typed is replaced. */
@@ -108,6 +134,9 @@ export function intimationAttachments(f: IntimationFacts): IntimationAttachment[
   return [...one('claim_form', f.documents.doc_claim_form), ...one('estimate', f.documents.doc_estimate)]
 }
 
+/** At step 1 there is no estimate yet: the mail may go without it. */
+export const beforeEstimate = (f: IntimationFacts): boolean => f.step === 1
+
 /** What stops the mail. Empty = it may go. */
 export function intimationProblems(f: IntimationFacts, d: IntimationDetails, to: string[], cc: string[], now = nowInIndia()): string[] {
   const c = f.card
@@ -122,7 +151,7 @@ export function intimationProblems(f: IntimationFacts, d: IntimationDetails, to:
 
   const missing = [
     !t(c.reg_number) && 'vehicle number', !t(c.policy_no) && 'policy no.', !isDate(t(c.policy_valid_till)) && 'policy valid till',
-    !(Number(c.estimate_amount) > 0) && 'estimate amount',
+    !beforeEstimate(f) && !(Number(c.estimate_amount) > 0) && 'estimate amount',
   ].filter(Boolean)
   need(!missing.length, `Fill in on the car first: ${missing.join(', ')}.`)
 
@@ -135,6 +164,7 @@ export function intimationProblems(f: IntimationFacts, d: IntimationDetails, to:
   const empty = required.filter(([k]) => !t(d[k])).map(([, l]) => l)
   need(!empty.length, `Fill in: ${empty.join(', ')}.`)
 
+  if (lossTypes(f).includes('body_injury')) need(t(d.injury), 'Type of loss says body injury: write who is hurt.')
   if (t(d.insured_mobile)) need(mobile10(d.insured_mobile), 'The insured’s mobile number must have 10 digits.')
   if (t(d.intimator_mobile)) need(mobile10(d.intimator_mobile), 'The intimator’s mobile number must have 10 digits.')
   if (t(d.insured_email)) need(!badEmails([t(d.insured_email)]).length, 'Check the insured’s email.')
@@ -159,7 +189,7 @@ export function intimationProblems(f: IntimationFacts, d: IntimationDetails, to:
 
   const files = intimationAttachments(f)
   need(files.some((a) => a.kind === 'claim_form'), 'Upload the claim form.')
-  need(files.some((a) => a.kind === 'estimate'), 'Upload the estimate file.')
+  need(beforeEstimate(f) || files.some((a) => a.kind === 'estimate'), 'Upload the estimate file.')
   need(files.reduce((n, a) => n + (a.bytes ?? 0), 0) <= INTIMATION_MAX_BYTES, 'The claim form and the estimate are together larger than 18 MB. Upload smaller files.')
   return out
 }
@@ -218,7 +248,7 @@ export function buildIntimationEmail(f: IntimationFacts, d: IntimationDetails): 
     ['Police ROJNAMCHA/GD No. / FIR No. and date', na(d.police_no)],
     ['Details of Injury to Driver/Vehicle Occupant/Third Party', na(d.injury)],
     ['Spot Surveyor Name & Mobile No.', na(d.spot_surveyor)],
-    ['Estimated amount of loss', est > 0 ? rs(est) : 'NA', true],
+    ['Estimated amount of loss', est > 0 ? rs(est) : beforeEstimate(f) ? 'Will be sent after inspection' : 'NA', true],
   ]
   const shop: Row[] = [
     ['WORKSHOP NAME', na(w?.workshop_name)],

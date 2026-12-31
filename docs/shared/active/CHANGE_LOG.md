@@ -1,5 +1,17 @@
 # Project Handbook Change Log
 
+## 2026-12-31 (Bodyshop: "Receive the car" asks less, claim mail from step 1, DBL-0393)
+
+- Fix: the mobile number shown from the repair card was marked wrong ("10 digits, starting with 6, 7, 8 or 9") until it was typed again. It now counts, and it is saved for the claim form.
+- What changed: email is optional. "What is damaged", "Was the car parked" and "Injury or other party" (with the other car, name, mobile and who is hurt) are no longer asked.
+- What changed: "Type of loss" is needed and takes several answers: own damage, 3rd party, body injury, property, repair, total loss, theft. The ticks on the insurers' forms follow from it (`loss_types`; `loss_type` and `third_party` are derived in the database).
+- What changed: the other papers (Aadhaar, PAN, towing bill, affidavit, firm papers) are asked in step 2 only, web and phone. The PAN number is read there.
+- What changed: for a Non-TMI policy the last part has the claim mail to the insurance company (DBL-0302), filled with the answers. New screen in the phone app. At step 1 the mail goes without an estimate. It is not needed to move the car on.
+- Limits: on the printed forms the lines for the other party, and the damage box of New India, stay blank for writing by hand.
+- Why: owner request.
+- Go live order: database, edge functions `claim-intimation-form` and `bodyshop-claim-intimation`, web, phone app. A phone app that is not updated yet keeps working.
+- Data/schema change: Yes (DBL-0393).
+
 ## 2026-12-31 - Receive the car: licence and PAN card details are read from the photo
 
 - When a licence (front or back) or PAN card is added in Repair Tracker step 1 (web and phone), its details are read and filled in: licence no., valid till, date of birth, RTO, driver's name and address (not when the owner was driving), PAN. "Read" on a saved paper does it again.

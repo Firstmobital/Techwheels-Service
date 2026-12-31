@@ -135,6 +135,8 @@ export type ClaimIntimationAccidentData = {
   vehicle_use?: string
   customer_pan?: string
   customer_occupation?: string
+  /** own_damage, third_party, body_injury, property, partial, total, theft (DBL-0393); loss_type and third_party follow from it. */
+  loss_types?: string[]
   tp_vehicle_no?: string
   tp_name?: string
   tp_mobile?: string
@@ -418,7 +420,7 @@ export function buildSemanticFieldValues(payload: ClaimIntimationFormPayload): R
     odometer_km: cleanText(acc.odometer_km),
     police_reported: acc.police_reported ? 'Yes' : 'No',
     police_fir_no: policeText,
-    third_party_injury: acc.third_party_injury ? 'Yes' : 'No',
+    third_party_injury: acc.third_party_injury || acc.loss_types?.includes('body_injury') ? 'Yes' : 'No',
     workshop_name: workshopName,
     workshop_branch: branch,
     workshop_contact: '70451 81062',
