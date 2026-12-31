@@ -4,6 +4,7 @@
 
 - What changed: every repair file was compared with the DMS accident invoice export. Five files had a wrong invoice amount (typed wrong, zero, or the invoice of another car) and now have their DMS invoice.
 - Why: owner request.
+- What changed: four files with the right amount but a wrong invoice date got the DMS date.
 - What changed: the DO of one of them was corrected to what the insurer paid (owner decision).
 - Limits: payments were not changed. Invoices of 30 and 31 December are not in the export.
 - Data/schema change: Yes (DBL-0390).
