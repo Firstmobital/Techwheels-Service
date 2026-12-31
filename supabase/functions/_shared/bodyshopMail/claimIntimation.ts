@@ -41,7 +41,7 @@ export type IntimationFacts = {
     active: boolean; insurance: boolean; branch: string | null
   }
   suggest: { make_model: string | null; idv: number | null; intimator_name: string | null; intimator_mobile: string | null }
-  /** Step of the car, and the answers of "Receive the car" (DBL-0393). */
+  /** Step of the car, and the answers of "Receive the car" (DBL-0395). */
   step?: number
   receive?: Record<string, unknown> | null
   insurer: { id: number; name: string; email: string | null; claim_email: string | null } | null

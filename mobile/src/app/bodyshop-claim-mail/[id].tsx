@@ -1,5 +1,5 @@
 /**
- * Claim intimation mail to the insurance company, for Non-TMI cars (DBL-0302, DBL-0393). Opened from the last part of
+ * Claim intimation mail to the insurance company, for Non-TMI cars (DBL-0302, DBL-0395). Opened from the last part of
  * "Receive the car". It opens filled; the advisor checks it, sees the mail and sends it from the workshop's mailbox.
  * The web has the same in src/pages/bodyshopRepair/ClaimIntimation.tsx.
  */

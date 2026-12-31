@@ -1,5 +1,5 @@
 // "Receive the car" (Repair Tracker step 1): one form for the car, the accident, the driver, the odometer and the signed
-// claim form (DBL-0392, DBL-0393). Answers save by themselves; the database says what is left, and only then the car can move on.
+// claim form (DBL-0392, DBL-0395). Answers save by themselves; the database says what is left, and only then the car can move on.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { RepairCard } from '../../lib/api/bodyshopRepair'
 import { setPaymentTypeAndGroup } from '../../lib/api/bodyshopSteps'

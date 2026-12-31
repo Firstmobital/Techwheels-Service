@@ -1,6 +1,6 @@
 # Project Handbook Change Log
 
-## 2026-12-31 (Bodyshop: "Receive the car" asks less, claim mail from step 1, DBL-0393)
+## 2026-12-31 (Bodyshop: "Receive the car" asks less, claim mail from step 1, DBL-0395)
 
 - Fix: the mobile number shown from the repair card was marked wrong ("10 digits, starting with 6, 7, 8 or 9") until it was typed again. It now counts, and it is saved for the claim form.
 - What changed: email is optional. "What is damaged", "Was the car parked" and "Injury or other party" (with the other car, name, mobile and who is hurt) are no longer asked.
@@ -10,7 +10,7 @@
 - Limits: on the printed forms the lines for the other party, and the damage box of New India, stay blank for writing by hand.
 - Why: owner request.
 - Go live order: database, edge functions `claim-intimation-form` and `bodyshop-claim-intimation`, web, phone app. A phone app that is not updated yet keeps working.
-- Data/schema change: Yes (DBL-0393).
+- Data/schema change: Yes (DBL-0395).
 
 ## 2026-12-31 - Receive the car: licence and PAN card details are read from the photo
 

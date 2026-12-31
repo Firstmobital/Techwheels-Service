@@ -1,16 +1,10 @@
--- DBL-0393: "Receive the car" (Repair Tracker step 1) asks less, and the claim intimation mail can go out from it.
--- Fix: the mobile number shown from the card counted as not filled until it was typed again. Email is optional. "What is damaged",
--- "Was the car parked" and the other-party questions are no longer needed. Type of loss takes several answers (loss_types);
--- loss_type and third_party, which the printed forms read, follow from it. The claim mail opens with the answers of step 1.
--- The old fields are still taken, so a phone app that is not updated yet keeps working. Needs DBL-0392. Safe to run again.
--- Rollback: supabase/sql_checks/rollback/bodyshop_receive_shorter_rollback_DBL_0393.sql
+-- Rollback for DBL-0395. Run by hand, only if asked. Answers in loss_types stay saved; web and phone must be back on their earlier version first.
 SET LOCAL lock_timeout = '10s';
-
 -- [{part: car|accident|driver|odometer|finish, key, label, item}]; item = the step 1 checklist item it belongs to
 CREATE OR REPLACE FUNCTION public.bodyshop_receive_left(p_card public.bodyshop_repair_cards) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
 DECLARE
-  d jsonb; r jsonb; v_km integer; v_ins boolean; v_other boolean; v_phone text; v_fir boolean; v_off text[];
+  d jsonb; r jsonb; v_km integer; v_ins boolean; v_other boolean; v_tp boolean; v_fir boolean; v_off text[];
   v_today date := (now() AT TIME ZONE 'Asia/Kolkata')::date;
   v_rows jsonb;
 BEGIN
@@ -21,7 +15,7 @@ BEGIN
   END IF;
   v_ins := coalesce(p_card.payment_type, 'insurance') = 'insurance';
   v_other := d->>'driver_type' = 'other';
-  v_phone := right(regexp_replace(coalesce(p_card.customer_phone, ''), '\D', '', 'g'), 10);
+  v_tp := d->>'third_party' = 'yes';
   v_fir := d->>'police_case' = 'yes';
   SELECT coalesce(array_agg(it->>'key'), '{}') INTO v_off
     FROM public.bodyshop_step_settings s, jsonb_array_elements(s.required_items) it WHERE s.step = 1 AND it->>'off' = 'true';
@@ -39,8 +33,8 @@ BEGIN
     (8,  'car', 'doc_rc',           'RC front',                'receive_car',    true,  coalesce(p_card.doc_rc, false)),
     (9,  'car', 'doc_dl',           'Licence front',           'receive_car',    v_ins, coalesce(p_card.doc_dl, false)),
     (10, 'car', 'doc_insurance',    'Policy',                  'receive_car',    v_ins, coalesce(p_card.doc_insurance, false)),
-    (11, 'car', 'customer_mobile',  'Mobile no.',              'receive_car',    true,  coalesce(d->>'customer_mobile', v_phone) ~ '^[6-9]\d{9}$'),   -- as shown: typed, else the number on the card
-    (12, 'car', 'customer_email',   'Email',                   'receive_car',    btrim(coalesce(d->>'customer_email', '')) <> '', coalesce(d->>'customer_email', '') ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'),
+    (11, 'car', 'customer_mobile',  'Mobile no.',              'receive_car',    true,  coalesce(d->>'customer_mobile', '') ~ '^[6-9]\d{9}$'),
+    (12, 'car', 'customer_email',   'Email',                   'receive_car',    true,  coalesce(d->>'customer_email', '') ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'),
     (13, 'car', 'insurance_type',   'Policy type',             'receive_car',    v_ins, coalesce(p_card.insurance_type, '') IN ('TMI', 'Non-TMI')),
     -- accident
     (20, 'accident', 'cause_of_loss',    'How did the accident happen? (20 letters or more)', 'receive_accident', v_ins, length(btrim(coalesce(d->>'cause_of_loss', ''))) >= 20),
@@ -50,7 +44,14 @@ BEGIN
     (24, 'accident', 'accident_pincode', 'Pincode',              'receive_accident', v_ins, coalesce(d->>'accident_pincode', '') ~ '^[1-9]\d{5}$'),
     (25, 'accident', 'accident_city',    'City',                 'receive_accident', v_ins, btrim(coalesce(d->>'accident_city', '')) <> ''),
     (26, 'accident', 'accident_state',   'State',                'receive_accident', v_ins, btrim(coalesce(d->>'accident_state', '')) <> ''),
-    (28, 'accident', 'loss_type',        'Type of loss',         'receive_accident', v_ins, coalesce(jsonb_typeof(d->'loss_types') = 'array' AND d->'loss_types' <> '[]'::jsonb, false) OR coalesce(d->>'loss_type', '') IN ('partial', 'total', 'theft')),   -- the second: from a phone app that is not updated yet
+    (27, 'accident', 'damaged_parts',    'What is damaged',      'receive_accident', v_ins, coalesce(jsonb_typeof(d->'damaged_parts') = 'array' AND d->'damaged_parts' <> '[]'::jsonb, false)),
+    (28, 'accident', 'loss_type',        'Type of loss',         'receive_accident', v_ins, coalesce(d->>'loss_type', '') IN ('partial', 'total', 'theft')),
+    (29, 'accident', 'vehicle_parked',   'Was the car parked?',  'receive_accident', v_ins, coalesce(d->>'vehicle_parked', '') IN ('yes', 'no')),
+    (30, 'accident', 'third_party',      'Injury or other party?', 'receive_accident', v_ins, coalesce(d->>'third_party', '') IN ('yes', 'no')),
+    (31, 'accident', 'tp_vehicle_no',    'Other car no.',        'receive_accident', v_ins AND v_tp, btrim(coalesce(d->>'tp_vehicle_no', '')) <> ''),
+    (32, 'accident', 'tp_name',          'Other person''s name', 'receive_accident', v_ins AND v_tp, btrim(coalesce(d->>'tp_name', '')) <> ''),
+    (33, 'accident', 'tp_mobile',        'Other person''s mobile no.', 'receive_accident', v_ins AND v_tp, coalesce(d->>'tp_mobile', '') ~ '^[6-9]\d{9}$'),
+    (34, 'accident', 'tp_injured',       'Who is hurt?',         'receive_accident', v_ins AND v_tp, btrim(coalesce(d->>'tp_injured', '')) <> ''),
     (35, 'accident', 'police_case',      'Police FIR / GD?',     'receive_accident', v_ins, coalesce(d->>'police_case', '') IN ('yes', 'no')),
     (36, 'accident', 'police_fir_no',    'FIR / GD no.',         'receive_accident', v_ins AND v_fir, btrim(coalesce(d->>'police_fir_no', '')) <> ''),
     (37, 'accident', 'police_fir_date',  'FIR date',             'receive_accident', v_ins AND v_fir, coalesce(public.bodyshop_receive_date(d->>'police_fir_date') <= v_today, false)),
@@ -81,9 +82,9 @@ END $$;
 CREATE OR REPLACE FUNCTION public.bodyshop_receive_save(p_card_id integer, p_details jsonb DEFAULT NULL, p_rc jsonb DEFAULT NULL, p_policy jsonb DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path TO 'public' AS $$
 DECLARE
-  k public.bodyshop_repair_cards; a public.claim_intimation_applications; d jsonb; r jsonb; v_reg text; v_bad text; v_sides jsonb; v_phone text; v_loss jsonb;
+  k public.bodyshop_repair_cards; a public.claim_intimation_applications; d jsonb; r jsonb; v_reg text; v_bad text; v_sides jsonb;
   v_keys CONSTANT text[] := ARRAY['customer_mobile', 'customer_email', 'cause_of_loss', 'accident_date', 'accident_time', 'accident_place', 'accident_pincode',
-    'accident_city', 'accident_state', 'loss_types', 'damaged_parts', 'loss_type', 'vehicle_parked', 'third_party', 'tp_vehicle_no', 'tp_name', 'tp_mobile', 'tp_injured',
+    'accident_city', 'accident_state', 'damaged_parts', 'loss_type', 'vehicle_parked', 'third_party', 'tp_vehicle_no', 'tp_name', 'tp_mobile', 'tp_injured',
     'police_case', 'police_fir_no', 'police_fir_date', 'police_station', 'driver_type', 'driver_name', 'driver_relation', 'driver_mobile', 'driver_address',
     'dl_no', 'dl_valid_till', 'driver_dob', 'dl_issuing_rto', 'persons_in_car', 'vehicle_use', 'customer_pan', 'customer_occupation', 'odometer_km'];
 BEGIN
@@ -122,23 +123,6 @@ BEGIN
   -- the policy on the card is the one printed on the form
   r := r || jsonb_strip_nulls(jsonb_build_object('vehicle_insurance_company_name', k.insurance_company,
     'vehicle_insurance_policy_number', k.insurance_policy_no, 'vehicle_insurance_upto', k.insurance_valid_date));
-  -- the number shown from the card is the one printed, until another one is typed
-  v_phone := right(regexp_replace(coalesce(k.customer_phone, ''), '\D', '', 'g'), 10);
-  IF NOT d ? 'customer_mobile' AND v_phone ~ '^[6-9]\d{9}$' THEN d := d || jsonb_build_object('customer_mobile', v_phone); END IF;
-  -- type of loss: several answers; what the printed forms and older screens read follows from them
-  IF p_details ? 'loss_type' AND NOT p_details ? 'loss_types' THEN d := d - 'loss_types'; END IF;
-  v_loss := d->'loss_types';
-  IF v_loss IS NOT NULL THEN
-    IF jsonb_typeof(v_loss) <> 'array' OR NOT v_loss <@ '["own_damage", "third_party", "body_injury", "property", "partial", "total", "theft"]'::jsonb THEN
-      RETURN jsonb_build_object('ok', false, 'error', 'Type of loss is not right.');
-    END IF;
-    IF p_details ? 'loss_types' THEN
-      d := d || jsonb_build_object(
-        'loss_type', CASE WHEN v_loss ? 'theft' THEN 'theft' WHEN v_loss ? 'total' THEN 'total' WHEN v_loss ?| ARRAY['own_damage', 'partial'] THEN 'partial' ELSE '' END,
-        -- only a body injury: it may be somebody in the car, so another party is neither Yes nor No
-        'third_party', CASE WHEN v_loss ?| ARRAY['third_party', 'property'] THEN 'yes' WHEN v_loss = '[]'::jsonb OR v_loss ? 'body_injury' THEN '' ELSE 'no' END);
-    END IF;
-  END IF;
   -- damaged side from the damaged parts
   SELECT coalesce(jsonb_agg(DISTINCT s), '[]'::jsonb) INTO v_sides
     FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof(d->'damaged_parts') = 'array' THEN d->'damaged_parts' ELSE '[]'::jsonb END) p,
@@ -168,21 +152,10 @@ BEGIN
   RETURN public.bodyshop_receive_get(p_card_id);
 END $$;
 
--- the claim intimation mail (DBL-0302) gets the answers of step 1, and the step: before the estimate the mail may go without it
 DO $do$
 DECLARE d text := pg_get_functiondef('public.bodyshop_claim_intimation_facts(integer,uuid)'::regprocedure);
-  o text := $o$    'suggest', jsonb_build_object('make_model', v_model,$o$;
 BEGIN
-  IF position('-- DBL-0393' IN d) > 0 THEN RETURN; END IF;
-  IF (length(d) - length(replace(d, o, ''))) / length(o) <> 1 THEN RAISE EXCEPTION 'DBL-0393: bodyshop_claim_intimation_facts is not as expected'; END IF;
-  EXECUTE replace(d, o, $n$    'step', coalesce(k.step, 1),   -- DBL-0393
+  EXECUTE replace(d, $n$    'step', coalesce(k.step, 1),   -- DBL-0395
     'receive', (SELECT a.accident_data || jsonb_build_object('owner_name', a.owner_name) FROM public.claim_intimation_applications a WHERE a.repair_card_id = k.id),
-$n$ || o);
+$n$, '');
 END $do$;
-
-UPDATE public.bodyshop_step_settings s SET updated_at = now(), required_items = (
-  SELECT jsonb_agg(CASE it->>'key'
-    WHEN 'receive_car' THEN it || '{"hint":"Details of the car, RC, licence, policy, mobile no."}'
-    WHEN 'receive_accident' THEN it || '{"hint":"What happened, when, where, type of loss, police"}' ELSE it END ORDER BY ord)
-  FROM jsonb_array_elements(s.required_items) WITH ORDINALITY AS x(it, ord))
- WHERE s.step = 1 AND s.required_items @> '[{"key":"receive_car","hint":"Details of the car, RC, licence, policy, mobile no., email"}]';

@@ -1,5 +1,5 @@
 /**
- * "Receive the car" with the claim details (Repair Tracker step 1, DBL-0392, DBL-0393): the questions, their answers and the saving.
+ * "Receive the car" with the claim details (Repair Tracker step 1, DBL-0392, DBL-0395): the questions, their answers and the saving.
  * Pure. The same file is in mobile/src/lib/bodyshopSteps/receiveCar.ts (scripts/receive-car.harness.ts checks that both are equal).
  * What is still left is decided by the database (bodyshop_receive_left), never here.
  */

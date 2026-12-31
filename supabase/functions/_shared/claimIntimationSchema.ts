@@ -135,7 +135,7 @@ export type ClaimIntimationAccidentData = {
   vehicle_use?: string
   customer_pan?: string
   customer_occupation?: string
-  /** own_damage, third_party, body_injury, property, partial, total, theft (DBL-0393); loss_type and third_party follow from it. */
+  /** own_damage, third_party, body_injury, property, partial, total, theft (DBL-0395); loss_type and third_party follow from it. */
   loss_types?: string[]
   tp_vehicle_no?: string
   tp_name?: string

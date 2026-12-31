@@ -1,4 +1,4 @@
-/** Claim intimation mail for Non-TMI cars (DBL-0302, DBL-0393). The web uses the same calls (src/lib/api/bodyshopClaimIntimation.ts). */
+/** Claim intimation mail for Non-TMI cars (DBL-0302, DBL-0395). The web uses the same calls (src/lib/api/bodyshopClaimIntimation.ts). */
 import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from '../supabase'
 import type { IntimationDetails, IntimationFacts, IntimationReading } from '../bodyshopMail/claimIntimation'

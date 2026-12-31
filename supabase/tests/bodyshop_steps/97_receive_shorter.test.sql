@@ -1,4 +1,4 @@
--- DBL-0393: step 1 asks less, the mobile number of the card counts, several types of loss, the claim mail knows the answers. One transaction, rolled back.
+-- DBL-0395: step 1 asks less, the mobile number of the card counts, several types of loss, the claim mail knows the answers. One transaction, rolled back.
 \set ON_ERROR_STOP 1
 \o /dev/null
 BEGIN;
@@ -36,4 +36,4 @@ SELECT pg_temp.ok(public.bodyshop_claim_intimation_get(9702)->>'ok' = 'true', 'a
 SELECT set_config('role', 'postgres', true);
 ROLLBACK;
 \o
-\echo DBL-0393 receive shorter: all passed
+\echo DBL-0395 receive shorter: all passed

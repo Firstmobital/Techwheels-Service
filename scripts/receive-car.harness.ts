@@ -1,4 +1,4 @@
-// "Receive the car" (DBL-0392, DBL-0393): questions, pincode, RC dates and the saving. Run: npm run test:receive-car
+// "Receive the car" (DBL-0392, DBL-0395): questions, pincode, RC dates and the saving. Run: npm run test:receive-car
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import * as R from '../src/lib/bodyshopSteps/receiveCar.ts'
@@ -8,7 +8,7 @@ const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8')
 assert.equal(read('../mobile/src/lib/bodyshopSteps/receiveCar.ts'), read('../src/lib/bodyshopSteps/receiveCar.ts'), 'the web and the phone copy are the same')
 
 // every question is a key the database takes, and every key it asks for has a question
-const sql = read('../supabase/migrations/20261232200000_bodyshop_receive_shorter_DBL_0393.sql')
+const sql = read('../supabase/migrations/20261232200000_bodyshop_receive_shorter_DBL_0395.sql')
 const allowed = new Set([...sql.match(/v_keys CONSTANT text\[\] := ARRAY\[([\s\S]*?)\];/)![1].matchAll(/'(\w+)'/g)].map((m) => m[1]))
 const asked = [...R.CUSTOMER_FIELDS, ...R.ACCIDENT_FIELDS, ...R.DRIVER_FIELDS, ...R.FORM_FIELDS, ...R.ODOMETER_FIELDS]
 // still taken from a phone app that is not updated yet, no longer asked
