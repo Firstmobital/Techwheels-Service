@@ -4215,7 +4215,7 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
       let number2 = card.invoices[0]?.Invoice_Number || null;
       if (card.invoices.length > 1) staff(`The DMS has ${card.invoices.length} live invoices on this job card. Please check them.`);
       if (!number2 && card.other_invoice_rows) staff("The DMS shows an unfinished invoice on this job card. Please check it.");
-      const billOk = () => insurance ? card.bill.gstin === ins.gstin && card.bill.payment === "CREDIT" && / C\/O \S/.test(card.bill.account || "") && insurerFor([ins], card.bill.account.split(" C/O ")[0]) === ins : !!card.bill.contact && !card.bill.account;
+      const billOk = () => insurance ? card.bill.gstin === ins.gstin && card.bill.payment === "CREDIT" && / C\/O \S/.test(card.bill.account || "") && insurerFor([ins], card.bill.account.split(" C/O ")[0]) === ins : !!card.bill.contact && !/ C\/O /.test(card.bill.account || "") && !card.bill.gstin && card.bill.payment === "CASH";
       if (!number2) {
         const qcDone = card.qc.some((q) => q.TM_Sub_Type === "Repair QC" && q.Status === "Done");
         if (!qcDone && live) later("Repair QC is not done in the DMS yet.");
@@ -4251,7 +4251,7 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
             await reopen();
           }
           if (!billOk()) {
-            if (!insurance) staff("The bill-to customer is missing on the job card. Please set it in the DMS.");
+            if (!insurance) staff("This is a cash job. On the job card the bill-to must be the customer, with payment type CASH and no GSTIN. Please correct it in the DMS (More Info), then press Try again.");
             if (!customer) staff("The customer's name is missing, so the bill-to account cannot be made.");
             const account = `${ins.account} C/O ${customer}`;
             const args = { jc: job.jc, account, gstin: ins.gstin, payment: "CREDIT" };
@@ -4306,7 +4306,7 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
         if (!txn) later("Another run is making this invoice.");
         let r;
         try {
-          r = await dms("invoice", { jc: job.jc, account: insurance ? card.bill.account : null, gstin: insurance ? ins.gstin : null, payment: insurance ? "CREDIT" : card.bill.payment, total: card.total });
+          r = await dms("invoice", { jc: job.jc, account: card.bill.account || null, contact: insurance ? null : card.bill.contact, gstin: insurance ? ins.gstin : null, payment: insurance ? "CREDIT" : card.bill.payment, total: card.total });
         } catch (err) {
           const sure = /no invoice was made|is not closed|another job card/i.test(err.message);
           await store.txnFinish(txn.id, sure ? "failed" : "unknown", { error: clip2(err.message, 300) });
@@ -4325,14 +4325,14 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
       const total = card.total;
       const inv = card.invoices.find((x) => x.Invoice_Number === number2) || {};
       let irn = null;
-      const look = async () => dms("irn", { jc: job.jc, number: number2, total });
+      const look = async () => dms(insurance ? "irn" : "open_invoice", { jc: job.jc, number: number2, total });
       if (insurance) {
         const r = await look();
         if (!r.irn) throw new Halt("unknown", `No IRN yet: ${squash4(r.comments) || (r.messages || []).join(" / ") || "no message"}`, { step: "irn", messages: [r.comments, ...r.messages || []].filter(Boolean) });
         if (r.status && !/active/i.test(r.status)) staff(`The IRN of invoice ${number2} is ${r.status}. Please check.`);
         irn = r.irn;
         await note("irn", `IRN ${r.existing ? "was already there" : "made"}`);
-      } else staff(`Invoice ${number2} is made. Please upload its copy.`);
+      } else await look();
       let pdf = null;
       for (let i = 0; i < 2 && !pdf; i++) {
         try {
