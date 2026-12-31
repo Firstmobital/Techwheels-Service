@@ -6,6 +6,7 @@
 // AI twice. Facts that only people know (why a campaign was not done, who approved something) are always asked, never made up.
 //
 // It can be run again at any time: every step first looks at what is already there.
+import { reserveLogin } from "../dmsSession.js";
 import { createBrowserClient, browserConfig } from "../browser/client.js";
 import { browserPolicy } from "./browser.js";
 import { clip } from "../adapters/transcript.js";
@@ -92,7 +93,15 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
     const credential = which === "billing" ? policy.loginCredential : job.logins[which];
     if (!credential) staff(`The ${which === "parts" ? "parts" : "service manager"} login of the DMS is not saved in AI OS (Browser & Credentials).`);
     if (role?.name === which) return credential;
-    if (which !== "billing" && store.leaseCredential && !(await store.leaseCredential(credential, agent.id, task.id)).granted) later("Another AI employee is using this DMS login.");
+    // The billing login is reserved for the whole task by the runner; the other two only while they are used.
+    const held = which === "billing" ? null : await reserveLogin({ store, cfg, cred: credential, agent, task });
+    if (held && !held.granted) later("Another AI employee is using this DMS login.");
+    try { return await signInAs(which, credential, held); } catch (err) {
+      if (held && role?.held !== held) await held.free(await off(credential).then(() => true, () => false));
+      throw err;
+    }
+  }
+  async function signInAs(which, credential, held) {
     const url = policy.startUrl;
     await act(credential, { action: "goto", url });
     let p;
@@ -109,15 +118,16 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
     }
     if (/session warning|another (siebel )?session is|initiated a siebel session/i.test(p.text)) { await off(credential).catch(() => {}); later("The DMS says this login is already in use on another computer."); }
     if (/\botp\b|one.?time password/i.test(p.text)) staff("The DMS asks for an OTP. A person has to sign in.");
-    role = { name: which, credential };
+    role = { name: which, credential, held };
     return credential;
   }
   async function signOut() {
     const r = role;
     role = null;
     if (!r) return;
-    await off(r.credential).catch(() => {});
-    if (r.name !== "billing") await store.releaseCredential?.(r.credential, agent.id).catch(() => {});
+    // The browser host proves the sign-out or fails; tried twice.
+    const out = await off(r.credential).then(() => true, () => off(r.credential).then(() => true, () => false));
+    await r.held?.free(out);
   }
   const dms = async (step, args = {}, which = "billing") => {
     if (role && role.name !== which) await signOut();

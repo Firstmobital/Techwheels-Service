@@ -64,7 +64,7 @@ function world({ lists = () => ({ rows: [] }), url = `https://${HOST}/app?SWECmd
   const make = (o = {}) => Object.fromEntries(pvEstimateTools({ agent, cfg, store, task, clientFactory: () => client, wait: async () => {}, now: () => new Date("2026-12-28T06:00:00Z"), ...o }).map((t) => [t.name, t]));
   return { log, leases, store, make, steps: () => log.map((l) => l[0]) };
 }
-const signedOut = (w) => { const last = w.log.at(-1); return last[0] === "goto" && /SWECmd=Logoff/.test(last[1].url) && w.leases.at(-1) === 60; };
+const signedOut = (w) => { const last = w.log.at(-1); return last[0] === "goto" && /SWECmd=Logoff/.test(last[1].url); };
 
 test("only this employee gets the look-ups, and it gets no general browser", async () => {
   const w = world();
@@ -97,12 +97,7 @@ test("a look-up that breaks off gives what it has, and signs out", async () => {
   assert.ok(signedOut(w));
 });
 
-test("the login in use: waits, never fights, never signs in", async () => {
-  const w = world({ granted: [false] });
-  const r = await w.make().pv_part_prices.execute({ items: [{ part_no: "P100" }] });
-  assert.equal(r.is_error, true); assert.match(r.content, /Another AI employee/); assert.deepEqual(w.log, []);
-  const late = world({ granted: [false, false, true] });
-  assert.ok(!(await late.make().pv_part_prices.execute({ items: [{ part_no: "P100" }] })).is_error);
+test("the login in use by a person: never fights, never signs in twice", async () => {
   const person = world({ dialogs: ["You Exceed Max Concurrent Sessions"], url: `https://${HOST}/app?SWECmd=Start` });
   const p = await person.make().pv_part_prices.execute({ items: [{ part_no: "P100" }] });
   assert.match(p.content, /A person is signed in/);

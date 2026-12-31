@@ -10,4 +10,4 @@ SHA=$(git -C "$ROOT" rev-parse "$REF")
 git -C "$ROOT" archive --format=tar.gz -o "$TW_TMP/src.tgz" "$SHA"
 oci_cli os object put $TW_OS -bn "$TW_OCI_BUCKET" --name "ops/service-src-$SHA.tgz" --file "$TW_TMP/src.tgz" --force >/dev/null
 echo "uploaded ops/service-src-$SHA.tgz; deploying (this takes several minutes)"
-"$(dirname "$0")/run-script.sh" 1500 "$TW_DIR/remote/deploy-src.sh" "SHA=$SHA"
+"$(dirname "$0")/run-script.sh" 3000 "$TW_DIR/remote/deploy-src.sh" "SHA=$SHA"

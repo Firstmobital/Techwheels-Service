@@ -2,6 +2,7 @@
 //   node src/index.js
 // Claims tasks for the configured environments, runs them, keeps schedules,
 // workflows, events and continuous agents moving, and reports its health.
+import { endDmsSessions } from "./dmsSession.js";
 import { assertConfig, loadConfig } from "./config.js";
 import { createSupabaseStore } from "./store.js";
 import { channelReplier, runTask } from "./harness.js";
@@ -65,6 +66,7 @@ export function createServer(cfg, store, overrides = {}) {
     fetchImpl: overrides.fetchImpl,
     lookup: overrides.lookup,
     onChannelReply: channelReplier(store, cfg, { fetchImpl: overrides.fetchImpl, lookup: overrides.lookup }),
+    stopping: () => stopping,
     onProgress: (taskId) => { const r = running.get(taskId); if (r) r.progressAt = new Date().toISOString(); },
     onWorkflowStep: async (runId) => {
       const run = await store.getRun(runId);
@@ -227,18 +229,19 @@ export function createServer(cfg, store, overrides = {}) {
   const sweepOnce = () => Promise.all(sweeps.map((run) => run()));
 
   // whileAwake: poll only while awake. idleMs: a slower pace while asleep.
-  const every = (ms, name, fn, { whileAwake = false, idleMs = 0 } = {}) => {
+  const drainTimers = []; // keep running tasks alive in the database while the server stops
+  const every = (ms, name, fn, { whileAwake = false, idleMs = 0, whileStopping = false } = {}) => {
     let running = false;
     let lastRun = 0;
     const run = async () => {
-      if (running || stopping) return;
+      if (running || (stopping && !whileStopping)) return;
       lastRun = Date.now();
       running = true;
       try { await fn(); } catch (err) { stats.last_error = `${name}: ${String(err.message).slice(0, 300)}`; console.error(`[${name}]`, err.message); }
       finally { running = false; }
     };
     if (whileAwake) sweeps.push(run);
-    timers.push(setInterval(() => {
+    (whileStopping ? drainTimers : timers).push(setInterval(() => {
       if (!isAwake() && (whileAwake || Date.now() - lastRun < idleMs)) return;
       run();
     }, ms));
@@ -323,8 +326,8 @@ export function createServer(cfg, store, overrides = {}) {
       }
       await heartbeat();
       every(cfg.pollMs, "pump", pump, work);
-      every(cfg.heartbeatMs, "heartbeat", () => heartbeat(), { idleMs: (cfg.idleHeartbeatMs || 0) - 1000 });
-      every(cfg.taskHeartbeatMs || 30_000, "task heartbeat", () => taskHeartbeat());
+      every(cfg.heartbeatMs, "heartbeat", () => heartbeat(stopping ? "draining" : "online"), { idleMs: (cfg.idleHeartbeatMs || 0) - 1000, whileStopping: true });
+      every(cfg.taskHeartbeatMs || 30_000, "task heartbeat", () => taskHeartbeat(), { whileStopping: true });
       if (cfg.env?.AI_OS_SERVE_API_ACCOUNTS === "1") {
         every(5 * 60_000, "providers", whenEnabled(() => refreshProviderChecks()));
       }
@@ -365,11 +368,19 @@ export function createServer(cfg, store, overrides = {}) {
       stopping = true;
       timers.forEach(clearInterval);
       await wakeChannel?.stop().catch(() => {});
+      await heartbeat("draining").catch(() => {});
+      // Running tasks are finished, not cut off: a DMS step stopped half way leaves an unsaved row and an open session.
+      // Only after the drain time are they cancelled; their DMS session is then still signed out below.
+      const limit = Number(cfg.env?.AI_OS_DRAIN_SECONDS || 0) * 1000;
+      let timer;
+      if (active.size && limit > 0) await Promise.race([Promise.allSettled([...active]), new Promise((r) => { timer = setTimeout(r, limit); })]);
+      clearTimeout(timer);
       agentHost?.cancelAll();
       await agentHost?.publish("offline").catch(() => {});
       await switchRuntime?.stop().catch(() => {});
-      await heartbeat("draining").catch(() => {});
       await Promise.allSettled([...active]);
+      await endDmsSessions();
+      drainTimers.forEach(clearInterval);
       await heartbeat("offline").catch(() => {});
     },
   };

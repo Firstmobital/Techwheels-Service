@@ -212,6 +212,18 @@ export function createMemoryStore(seed = {}) {
       const l = s.leases[name];
       return { granted: l.agent_id === agentId, holder: l.agent_id, expiresAt: new Date(l.expires).toISOString() };
     },
+    // Mirrors ai_os_dms_lease / ai_os_dms_release / ai_os_dms_login_has_work.
+    async leaseDmsLogin(name, owner, agentId, taskId, seconds) {
+      const cur = s.dmsLeases?.[name];
+      if (cur && cur.owner !== owner && cur.expires > Date.now()) return { granted: false };
+      (s.dmsLeases ||= {})[name] = { owner, agentId, taskId, expires: Date.now() + seconds * 1000 };
+      return { granted: true };
+    },
+    async releaseDmsLogin(name, owner) { if (s.dmsLeases?.[name]?.owner === owner) delete s.dmsLeases[name]; },
+    async dmsLoginHasWork(name, except) {
+      return s.tasks.some((t) => t.id !== except && (t.status === "running" || (t.status === "queued" && (!t.not_before || Date.parse(t.not_before) <= Date.now())))
+        && s.agents.find((a) => a.id === t.agent_id)?.access?.browser?.login?.credential === name);
+    },
     async log(entry) { s.activity.push(entry); },
     async claimTasks(runner, envs, limit, hostId = null) {
       if (!s.settings.execution_enabled) return [];

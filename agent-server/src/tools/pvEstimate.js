@@ -115,19 +115,14 @@ export function pvEstimateTools({ agent, cfg, store, task, clientFactory = creat
     if (!client || !policy.loginCredential || !policy.startUrl) throw new Stop("The DMS browser is not set up for this employee.");
     const name = policy.loginCredential;
     const url = (cmd) => { const u = new URL(policy.startUrl); u.search = `?SWECmd=${cmd}`; return u.href; };
-    for (let i = 0; ; i++) {
-      const l = await store.leaseCredential(name, agent.id, task.id).catch(() => { throw new Stop("The DMS login could not be reserved."); });
-      if (l.granted) break;
-      if (i >= 24) throw new Stop("Another AI employee has been using the DMS login for 8 minutes. Do the rest and try this look-up once more.");
-      await wait(20_000);
-    }
+    // The login itself is reserved for this task by the runner (dmsSession.js).
     let signedIn = false;
     try {
       const cred = await store.credentialForAgent(name, agent.id).catch(() => { throw new Stop(`The login "${name}" is not given to this employee (AI OS → Browser & Credentials).`); });
-      await client.open(sessionId, { url: url("Logoff"), allowedHosts: policy.allowedHosts }); // a run that was cut off may still be signed in
       const since = new Date(Date.now() - 1000).toISOString();
-      await act({ action: "goto", url: url("Start") });
       signedIn = true;
+      const start = await act({ action: "goto", url: url("Start") }); // the browser host ends a session that was cut off
+      if (start.data?.signedIn) return await work(); // continues in the session of the task before
       const r = await act({ action: "login", username: cred.username, password: cred.secret, label: name, secretHosts: cred.allowed_hosts });
       await step({ step: "read" });
       const at = await client.status(sessionId);

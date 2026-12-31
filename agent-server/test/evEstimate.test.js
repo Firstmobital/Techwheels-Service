@@ -107,15 +107,10 @@ test("labour, paint and rate are read, only search fields are typed, and it sign
   assert.ok(typed.filter((x) => ["Job Code Desc", "Chassis No"].includes(x.name)).every((x) => x.q === true));
   assert.ok(dms.log.every((x) => ["goto", "login", "click", "fill"].includes(x.action)));
   assert.match(dms.log.at(-1).url, /SWECmd=Logoff$/);
-  assert.ok(leases.some((l) => l[0] === "c" && l[1] === "ev"));
+  assert.deepEqual(leases, []); // the runner reserves the login for the whole task (dmsSession.js)
 });
 
-test("login in use: nothing is opened; Session Warning: it stops and signs out", async () => {
-  const busy = fakeDms();
-  const a = await setup(busy, { granted: false }).tools.read_ev_labour.execute(ask({ jobs: ["rear bumper"] }));
-  assert.equal(a.is_error, true);
-  assert.match(a.content, /Another AI employee/);
-  assert.deepEqual(busy.log, []);
+test("Session Warning: it stops and signs out", async () => {
   const warned = fakeDms({ warning: true });
   const b = await setup(warned).tools.read_ev_labour.execute(ask({ jobs: ["rear bumper"] }));
   assert.match(b.content, /Session Warning/);

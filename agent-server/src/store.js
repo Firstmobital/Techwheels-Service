@@ -326,6 +326,22 @@ export function createSupabaseStore(cfg) {
       const row = Array.isArray(data) ? data[0] : data;
       return { granted: !!row?.lease_granted, holder: row?.lease_holder || null, expiresAt: row?.lease_expires_at || null };
     },
+    // One session per DMS login. The owner is the session itself (see dmsSession.js).
+    async leaseDmsLogin(name, owner, agentId, taskId, seconds) {
+      const { data, error } = await db.rpc("ai_os_dms_lease", { p_name: name, p_owner: owner, p_agent_id: agentId, p_task_id: taskId || null, p_seconds: seconds });
+      if (error) throw new Error(`DMS login lease: ${error.message}`);
+      return { granted: data === true };
+    },
+    async releaseDmsLogin(name, owner) {
+      const { error } = await db.rpc("ai_os_dms_release", { p_name: name, p_owner: owner });
+      if (error) throw new Error(`DMS login release: ${error.message}`);
+    },
+    // Is another task for this login due now (or already claimed and waiting for its turn)?
+    async dmsLoginHasWork(name, exceptTaskId) {
+      const { data, error } = await db.rpc("ai_os_dms_login_has_work", { p_name: name, p_except: exceptTaskId });
+      if (error) throw new Error(`DMS login work: ${error.message}`);
+      return data === true;
+    },
     async releaseCredential(name, agentId) {
       const { error } = await db.rpc("ai_os_credential_release", { p_name: name, p_agent_id: agentId });
       if (error) throw new Error(`credential release: ${error.message}`);

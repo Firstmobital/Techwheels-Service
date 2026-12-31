@@ -6,6 +6,7 @@
 // The DMS steps are fixed code: sign in, search Job Codes, read the rate list, sign out. The employee gets no
 // browser tools, so it can never open or change a job card. Typing is only done in a form the browser host has
 // proven to be in search mode; outside search mode these fields are read-only in the DMS.
+import { browserSessionId } from "../dmsBrowser.js";
 import { createBrowserClient, browserConfig } from "../browser/client.js";
 import { browserPolicy } from "./browser.js";
 import { estimateTask } from "./bodyshopEstimate.js";
@@ -104,7 +105,7 @@ export function evEstimateTools({ agent, cfg, store, task, clientFactory = creat
   const policy = browserPolicy(agent);
   if (!conf || !policy.allowedHosts.length || !policy.startUrl || !policy.loginCredential) return tools;
   const client = clientFactory(conf);
-  const id = agent.id;
+  const id = browserSessionId(agent); // the one browser of this login
   const act = (body) => client.act(id, { ...body, allowedHosts: policy.allowedHosts });
   const look = async () => {
     const p = readPage(await client.snapshot(id));
@@ -136,13 +137,13 @@ export function evEstimateTools({ agent, cfg, store, task, clientFactory = creat
   };
 
   async function signIn() {
-    const lease = store.leaseCredential ? await store.leaseCredential(policy.loginCredential, id, task.id) : { granted: true };
-    if (!lease.granted) throw new Stop("Another AI employee is using the DMS login now.");
+    // The login itself is reserved for this task by the runner (dmsSession.js).
     signedIn = true;
-    await act({ action: "goto", url: policy.startUrl });
+    const r = await act({ action: "goto", url: policy.startUrl });
+    if (r?.data?.signedIn) return; // continues in the session of the task before
     const p = await until((x) => x.els.some((e) => e.role === "password") || /\bhome\b/i.test(x.title), "its sign-in page");
     if (!p.els.some((e) => e.role === "password")) return;
-    const cred = await store.credentialForAgent(policy.loginCredential, id);
+    const cred = await store.credentialForAgent(policy.loginCredential, agent.id);
     if (!cred?.username || !cred?.secret) throw new Stop("The saved DMS login is incomplete.");
     await act({ action: "login", username: cred.username, password: cred.secret, label: policy.loginCredential, secretHosts: cred.allowed_hosts });
     await until((x) => /\bhome\b/i.test(x.title) && !x.els.some((e) => e.role === "password"), "the home page after sign-in. The login may have been refused");
@@ -162,7 +163,9 @@ export function evEstimateTools({ agent, cfg, store, task, clientFactory = creat
   // The factory colour of this chassis (Vehicles). Only the chassis number is typed, in a form proven to be a search form.
   async function factoryColour(chassis) {
     if (!/^[A-Z0-9]{17}$/.test(chassis)) return null;
-    await step((els) => els.find((e) => e.name === "Vehicles" && ["tab", "link", "menuitem"].includes(e.role)), { action: "click" }, "Vehicles");
+    const tab = (els) => els.find((e) => e.name === "Vehicles" && ["tab", "link", "menuitem"].includes(e.role));
+    if (!tab((await look()).els)) await step((els) => els.find((e) => e.name === "Site Map"), { action: "click" }, "Site Map"); // not on the home page: a session continued from another task
+    await step(tab, { action: "click" }, "Vehicles");
     await step(button("Vehicles:Query"), { action: "click" }, "Vehicles search");
     await until((p) => button("Vehicles:Go")(p.els), "the Vehicles search form");
     await step(box("Chassis No"), { action: "fill", text: chassis, requireQueryMode: true }, "Chassis No");
@@ -244,7 +247,6 @@ export function evEstimateTools({ agent, cfg, store, task, clientFactory = creat
         ];
         const batches = Math.ceil(asks.length / SEARCH_BATCH) || 0;
         for (let b = 0; b < asks.length; b += SEARCH_BATCH) {
-          if (b >= SEARCH_BATCH) await store.leaseCredential?.(policy.loginCredential, id, task.id, 120).catch(() => {});
           const slice = asks.slice(b, b + SEARCH_BATCH);
           for (const a of slice) {
             const r = await jobCodes(a, car.family);

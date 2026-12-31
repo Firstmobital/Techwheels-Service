@@ -88,6 +88,14 @@ if (isMain) {
   const port = Number(process.env.PORT || 7400);
   server.listen(port, "0.0.0.0", () => console.log(`[browser-host] listening on ${port}`));
   setInterval(() => pool.sweepIdle().catch(() => {}), 60_000).unref();
-  const stop = async () => { for (const s of pool.list()) await pool.close(s.id).catch(() => {}); process.exit(0); };
+  // Every DMS session is signed out before the server goes away (see stop_grace_period in the compose file).
+  let stopping = false;
+  const stop = async () => {
+    if (stopping) return;
+    stopping = true;
+    server.close();
+    await Promise.allSettled(pool.list().map((s) => pool.close(s.id)));
+    process.exit(0);
+  };
   process.on("SIGTERM", stop); process.on("SIGINT", stop);
 }
