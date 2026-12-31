@@ -225,6 +225,8 @@ async function openInvoice(page, { jc, number, total }) {
   return f;
 }
 
+const OWN_SHARE = "CUSTOMER SHARE LABOUR";
+
 const OPS = {
   // Opens the card of this car and reads everything the script decides on. Changes nothing.
   async open({ page }, { reg, jc }) {
@@ -268,10 +270,13 @@ const OPS = {
   },
 
   // One labour line with the whole amount; every other open line becomes "not required", or "Done" when its work was done.
-  async labour({ page }, { jc, code, amount, billing, finished = [], keep = [] }) {
+  async labour({ page }, { jc, code, amount, billing, finished = [], keep: others = [], customer = 0 }) {
     if (!/^[A-Z0-9]{4,12}$/i.test(String(code))) fail("The labour code is not valid.");
     if (!(Number(amount) >= 0) || Number(amount) > 1_000_000) fail("The labour amount is not valid.");
     if (!["INSURANCE", "PAID"].includes(billing)) fail("The billing type is not valid.");
+    if (!(Number(customer) >= 0) || Number(customer) > 1_000_000) fail("The customer's labour amount is not valid.");
+    // One bill, two payers: the customer's share is a second line of the same code, PAID, known by its remark.
+    const keep = customer > 0 ? [...others, { code, remarks: OWN_SHARE }] : others;
     await jobEntry(page, false);
     await mustBe(page, jc);
     if ((await totals(page)).status !== "Open") fail("The job card is not open any more.");
@@ -310,6 +315,22 @@ const OPS = {
       const other = await pinned(page, free(jobRow(page, j.TM_Job_Code_Picked)).filter({ hasNot: page.locator('td[id$="_l_Status"][title^="Cancel"]') }));
       await selectRow(page, other);
       await cellWrite(page, other, "Status", want);
+      await save(page);
+    }
+    if (customer > 0) {
+      const own = page.locator("tr.jqgrow:visible").filter({ has: page.locator(`td[id$="_l_TM_Remarks"][title="${OWN_SHARE}"]`) }).filter({ has: page.locator(`td[id$="_l_TM_Job_Code_Picked"][title="${quote(code)}"]`) });
+      if (!(await own.count())) {
+        await press(page, "Performed Jobs:New");
+        const fresh = await pinned(page, page.locator("tr.jqgrow:visible").filter({ has: page.locator('td[id$="_l_Defect_Num"]') }));
+        for (const [c, v] of [["Defect_Num", "ACR"], ["TM_Billing_Type", "PAID"], ["TM_Job_Code_Picked", code], ["TM_Remarks", OWN_SHARE]]) await cellWrite(page, fresh, c, v);
+        await save(page);
+      }
+      const r = await pinned(page, own);
+      await selectRow(page, r);
+      const is = (await jobs(page)).find((j) => j.TM_Job_Code_Picked === code && j.TM_Remarks === OWN_SHARE) || {};
+      if (is.Status !== "Done") await cellWrite(page, r, "Status", "Done");
+      if (is.TM_Billing_Type !== "PAID") await cellWrite(page, r, "TM_Billing_Type", "PAID");
+      if (rupees(is.TM_Extra_Charge) !== Number(customer)) await cellWrite(page, r, "TM_Extra_Charge", String(customer));
       await save(page);
     }
     await press(page, "Performed Jobs:Calculate Price-All Jobs", 90_000);

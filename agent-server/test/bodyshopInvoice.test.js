@@ -36,7 +36,8 @@ function world({ job = {}, dms = {}, refusals = [], rules = RULES, ledger = {} }
       d.jobs = d.jobs.map((j) => (j.TM_Job_Code_Picked === b.code ? j : { ...j, Status: (b.finished || []).includes(j.TM_Job_Code_Picked) ? "Done" : "Cancelled-NotRequired" }));
       const keep = (b.keep || []).map((k) => ({ TM_Job_Code_Picked: k.code, TM_Remarks: k.remarks, TM_Billing_Type: "PAID", Status: "Done", TM_Extra_Charge: "Rs.550.00" }));
       d.jobs = [...keep, ...d.jobs.filter((j) => j.TM_Job_Code_Picked !== b.code && !(b.keep || []).some((k) => k.code === j.TM_Job_Code_Picked)), { TM_Job_Code_Picked: b.code, TM_Billing_Type: b.billing, Status: "Done", TM_Extra_Charge: `Rs.${b.amount}.00` }];
-      d.labour = Math.round((b.amount + 550 * keep.length) * 1.18 * 100) / 100; d.job_entry = false; return { jobs: d.jobs, ...facts() };
+      if (b.customer) d.jobs.push({ TM_Job_Code_Picked: b.code, TM_Billing_Type: "PAID", Status: "Done", TM_Extra_Charge: `Rs.${b.customer}.00`, TM_Remarks: "CUSTOMER SHARE LABOUR" });
+      d.labour = Math.round((b.amount + (b.customer || 0) + 550 * keep.length) * 1.18 * 100) / 100; d.job_entry = false; return { jobs: d.jobs, ...facts() };
     },
     job_entry: (b) => { d.job_entry = b.on; return {}; },
     check_parts: () => facts(),
@@ -224,6 +225,7 @@ test("both labour amounts on one bill, when staff says so", async () => {
   const r = await w.run();
   assert.equal(r.status, "done", r.message);
   assert.equal(w.d.labour, 16225); // (13000 + 750) + 18%
+  assert.deepEqual(w.d.jobs.map((j) => [j.TM_Billing_Type, j.TM_Extra_Charge]), [["INSURANCE", "Rs.13000.00"], ["PAID", "Rs.750.00"]]);
 });
 
 test("check mode looks and changes nothing", async () => {

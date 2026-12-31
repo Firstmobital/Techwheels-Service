@@ -34,3 +34,10 @@ test("a line staff keeps is not touched; a cancelled line is used again under it
   assert.deepEqual(r.jobs.map((j) => [j.TM_Job_Code_Picked, j.TM_Billing_Type, /^cancel/i.test(j.Status), j.TM_Extra_Charge, j.TM_Remarks]), [
     ["OTFIT", "INSURANCE", false, "18000", "ACCIDENTAL LABOUR"], ["980016", "PAID", false, "Rs.550.00", "WHEEL ALIGNMENT"], ["980016", "PAID", true, "Rs.70.00", "OLD"]]);
 });
+
+test("one bill, two payers: the insurer's line and the customer's own PAID line", async () => {
+  await page.goto("about:blank");
+  await page.setContent(card([["980016", "INSURANCE", "Done", "Rs.13000.00", "100", "x"], ["980016", "PAID", "New", "Rs.0.00", "0", "CUSTOMER SHARE LABOUR"]]));
+  const r = await invoiceStep({ dialogs: [] }, page, { step: "labour", jc: JC, code: "980016", amount: 9000, billing: "INSURANCE", customer: 4000 });
+  assert.deepEqual(r.jobs.map((j) => [j.TM_Billing_Type, j.Status, j.TM_Extra_Charge]), [["INSURANCE", "Done", "9000"], ["PAID", "Done", "4000"]]);
+});

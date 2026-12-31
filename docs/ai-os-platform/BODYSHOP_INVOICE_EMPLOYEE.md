@@ -42,7 +42,7 @@ Waits and looks again by itself (`ai_os_wait_next`): Repair QC not done, parts e
 
 `final_labour_customer_amount` + `final_labour_insurance_amount` (before GST, 0 if none) = `reinspection_final_labour_amount`. Insurance cars: step 6 (web and
 app). Cash cars: step 7 (web). Older phone apps keep working: one amount goes to the payer.
-**Both above 0 on one car:** the car page asks "One bill or two?" (owner, 2026-12-31). One bill = the insurer gets both amounts together. Two bills are not
+**Both above 0 on one car:** the car page asks "One bill or two?" (owner, 2026-12-31). One bill = one invoice to the insurer with two labour lines: the insurance's share INSURANCE, the customer's share PAID. Two bills are not
 automated: a DMS job card has one bill-to. The script then changes nothing and asks staff to make both.
 
 ## Never twice, never wrong

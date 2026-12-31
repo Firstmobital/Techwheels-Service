@@ -4245,12 +4245,13 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
       }
       if (!insurance && theirs > 0) staff("This is a cash job, but there is labour from the insurance. Please correct one of them.");
       if (!insurance && !job.cash_enabled) staff("Cash jobs are not switched on for the AI yet. Please make this invoice yourself.");
-      const amount = oneBill ? theirs + own : insurance ? theirs : own;
+      const amount = insurance ? theirs : own;
+      const share = oneBill ? own : 0;
       const ins = insurance ? insurerFor(job.insurers, job.insurance_company) : null;
       if (insurance && !ins) staff(`The insurance company "${job.insurance_company || "(empty)"}" is not in the invoice list. Correct it on the car, or ask the admin to add it.`);
-      const setLabour = () => dms("labour", { jc: job.jc, code: job.labour_code, amount, billing: insurance ? "INSURANCE" : "PAID", finished: campaignDone() ? openCampaign() : [], keep: extras.map((j) => ({ code: j.TM_Job_Code_Picked, remarks: squash4(j.TM_Remarks) })) });
+      const setLabour = () => dms("labour", { jc: job.jc, code: job.labour_code, amount, billing: insurance ? "INSURANCE" : "PAID", finished: campaignDone() ? openCampaign() : [], keep: extras.map((j) => ({ code: j.TM_Job_Code_Picked, remarks: squash4(j.TM_Remarks) })), ...share ? { customer: share } : {} });
       let extras = [];
-      const labourTotal = () => (amount + extras.reduce((n, j) => n + charge(j), 0)) * 1.18;
+      const labourTotal = () => (amount + share + extras.reduce((n, j) => n + charge(j), 0)) * 1.18;
       await reopen();
       await note("open", `Job card is ${card.status}, total ${money(card.total ?? 0)}`);
       let number2 = card.invoices[0]?.Invoice_Number || null;
@@ -4275,15 +4276,16 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
         const paid = lines.filter((j) => !(/UPDATION/i.test(j.TM_Billing_Type) && /^done$/i.test(j.Status)));
         if (job.kind === "PV") {
           const main = paid.find((j) => j.TM_Job_Code_Picked === job.labour_code && near(charge(j), amount)) || paid.find((j) => j.TM_Job_Code_Picked === job.labour_code && j.TM_Billing_Type === (insurance ? "INSURANCE" : "PAID"));
-          const others = paid.filter((j) => j !== main && charge(j) > 0);
+          const others = paid.filter((j) => j !== main && charge(j) > 0 && !(share && j.TM_Job_Code_Picked === job.labour_code && j.TM_Billing_Type === "PAID"));
           if (others.length && live && card.status !== "Closed" && ![KEEP, REMOVE].includes(job.answers.other_labour)) {
             const q = otherLabour(others);
             staff(q.question, q);
           }
           if (job.answers.other_labour !== REMOVE) extras = others;
         }
-        const single = paid.filter((j) => !extras.includes(j));
-        const labourOk = single.length === 1 && single[0].TM_Job_Code_Picked === job.labour_code && near(charge(single[0]), amount) && single[0].TM_Billing_Type === (insurance ? "INSURANCE" : "PAID");
+        const mine = share ? paid.find((j) => j.TM_Job_Code_Picked === job.labour_code && j.TM_Billing_Type === "PAID" && near(charge(j), share)) : null;
+        const single = paid.filter((j) => !extras.includes(j) && j !== mine);
+        const labourOk = (!share || !!mine) && single.length === 1 && single[0].TM_Job_Code_Picked === job.labour_code && near(charge(single[0]), amount) && single[0].TM_Billing_Type === (insurance ? "INSURANCE" : "PAID");
         const customer = person(`${card.sr.first} ${card.sr.last}`) || person(card.bill.contact) || person(job.customer_name);
         if (!live) {
           return { status: "checked", message: [
@@ -4321,8 +4323,8 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
             if (openCampaign().length && !squash4(job.answers.campaign_reason)) staff(CAMPAIGN.question, CAMPAIGN);
             const r2 = await setLabour();
             const line = r2.jobs.filter((j) => !/^cancel/i.test(j.Status) && !/UPDATION/i.test(j.TM_Billing_Type));
-            if (line.length !== 1 + extras.length || !near(r2.labour, labourTotal())) throw new Halt("unknown", `The labour did not come out right in the DMS: ${money(r2.labour ?? 0)}.`, { step: "labour", messages: r2.messages || [] });
-            await note("labour", `Labour ${job.labour_code}: ${money(amount)} + GST = ${money(r2.labour)}`);
+            if (line.length !== 1 + extras.length + (share ? 1 : 0) || !near(r2.labour, labourTotal())) throw new Halt("unknown", `The labour did not come out right in the DMS: ${money(r2.labour ?? 0)}.`, { step: "labour", messages: r2.messages || [] });
+            await note("labour", `Labour ${job.labour_code}: ${money(amount)}${share ? ` insurance and ${money(share)} paid by the customer` : ""} + GST = ${money(r2.labour)}`);
           }
           if (job.logins.parts && !partsChecked && job.kind !== "PV") {
             await dms("check_parts", { jc: job.jc }, "parts");
