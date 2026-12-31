@@ -21,6 +21,35 @@ import {
   validateAccidentData,
 } from '../supabase/functions/_shared/claimIntimationSchema.ts'
 
+import type { ClaimIntimationAccidentData } from '../src/lib/api/claimIntimationForm.ts'
+import { claimIntimationProblems, savedPoliceCase, savedThirdParty, tmiByHandReasons } from '../src/lib/claimIntimationTmi.ts'
+import { CLAIM_FORM_MAPS, claimFormValues, findClaimFormMap, formDate } from '../supabase/functions/_shared/claimFormMaps.ts'
+
+// 0) Insurer's own claim forms
+assert.equal(formDate('2026-12-30'), '30/12/2026')
+assert.equal(formDate('02-01-2025'), '02/01/2025')
+assert.equal(formDate('5-Mar-2024'), '05/03/2024')
+assert.equal(formDate('12/2024'), '12/2024')
+assert.equal(await findClaimFormMap(new Uint8Array([1, 2, 3])), null, 'an unknown or changed form gets no positions')
+{
+  const values = (over: object) => claimFormValues({
+    application_no: 'CI-1', reg_no: 'RJ14AB1234', insurer_display_name: 'ACKO',
+    rc_data: { owner_name: 'Ramesh Sharma', class: 'Motor Car(Lmv)', present_address: 'Tonk Road' },
+    accident_data: buildEmptyAccidentData({ accident_time: '00:05', driver_name: 'Suresh', customer_mobile: '9876543210', ...over }),
+  })
+  const v = values({})
+  for (const map of Object.values(CLAIM_FORM_MAPS)) {
+    for (const item of map.items) assert.ok(item.key in v, `${map.insurer}: ${item.key} has no value`)
+  }
+  assert.deepEqual([v.accident_time12, v.is_am, v.is_pm], ['12:05', 'X', ''])
+  assert.deepEqual([values({ accident_time: '12:30' }).accident_time12, values({ accident_time: '12:30' }).is_pm], ['12:30', 'X'])
+  assert.deepEqual([values({ accident_time: '' }).is_am, values({ accident_time: '' }).is_pm], ['', ''])
+  assert.deepEqual([v.police_yes, v.police_no, v.third_party_no, v.is_own_damage], ['', '', '', ''], 'unanswered is not No')
+  assert.deepEqual([v.driver_name, v.driver_address, v.driver_mobile], ['SURESH', '', ''], 'owner details are not given for another driver')
+  assert.equal(values({ police_case: 'no', police_fir_no: '1/26' }).fir_no, '')
+  assert.equal(values({ driver_same_as_owner: true, driver_name: '' }).driver_mobile, '9876543210')
+}
+
 // 1) Registration normalization & formatting
 assert.equal(normalizeRegNo(' rj-14 ab 1234 '), 'RJ14AB1234')
 assert.equal(formatRegNo('rj14ab1234'), 'RJ-14-AB-1234')
@@ -165,6 +194,7 @@ assert.equal(fields.owner_name, 'RAHUL SHARMA')
 assert.equal(fields.driver_name, 'RAHUL SHARMA')
 assert.equal(fields.dl_no, 'RJ14 20180012345')
 assert.equal(fields.damaged_parts, 'Front Bumper, Bonnet / Hood')
+assert.equal(fields.accident_place, 'Tonk Road, Jaipur')
 assert.equal(fields.city, 'JAIPUR')
 assert.equal(fields.pincode, '302021')
 
@@ -178,5 +208,39 @@ assert.equal(resolveAcroFormFieldKey('DrivingLicenceNo'), 'dl_no')
 assert.equal(resolveAcroFormFieldKey('DateOfAccident'), 'accident_date')
 assert.equal(resolveAcroFormFieldKey('Place_of_Accident'), 'accident_place')
 assert.equal(resolveAcroFormFieldKey('CauseOfLoss'), 'cause_of_loss')
+
+// 6) TMI portal fields: checks before the PDF, and what the PDF shows
+const now = new Date('2026-12-31T12:00:00+05:30')
+const blank: ClaimIntimationAccidentData = {
+  ...buildEmptyAccidentData(), policy_type: '', accident_city: '', accident_state: '', accident_pincode: '', loss_type: '', vehicle_parked: '', damage_sides: [], third_party: '',
+  police_case: '', police_station: '', police_fir_date: '',
+}
+const tmi: ClaimIntimationAccidentData = {
+  ...blank, ...validAccident, policy_type: 'TMI', third_party: 'no', police_case: 'no', accident_place: 'Tonk Road', accident_city: 'Jaipur',
+  accident_state: 'Rajasthan', accident_pincode: '302018', loss_type: 'partial', vehicle_parked: 'no', damage_sides: ['front', 'front_left'],
+}
+assert.deepEqual(claimIntimationProblems(tmi, 'P1', now), [])
+assert.deepEqual(tmiByHandReasons(tmi, now), [])
+assert.equal(claimIntimationProblems(blank, '', now).length, 3)
+assert.deepEqual(claimIntimationProblems({ ...blank, policy_type: 'Non-TMI', third_party: 'no', police_case: 'no' }, '', now), [])
+for (const bad of [{ accident_time: '' }, { accident_city: ' ' }, { accident_state: '' }, { accident_pincode: '3020' }, { accident_pincode: '' }, { damage_sides: [] },
+  { cause_of_loss: 'hit' }, { cause_of_loss: 'word '.repeat(60) }, { accident_date: '2027-01-02' }, { accident_place: '12' }, { third_party: '' }, { police_case: '' }]) {
+  assert.equal(claimIntimationProblems({ ...tmi, ...bad }, 'P1', now).length, 1, JSON.stringify(bad))
+}
+assert.equal(claimIntimationProblems(tmi, ' ', now).length, 1)
+assert.equal(tmiByHandReasons({ ...tmi, loss_type: 'theft', third_party: 'yes', accident_date: '2026-01-01' }, now).length, 3)
+assert.equal(savedThirdParty({ third_party_injury: false }), '')
+assert.equal(savedThirdParty({ third_party_injury: true }), 'yes')
+assert.equal(savedThirdParty({ third_party_injury: false, third_party: 'no' }), 'no')
+const tmiFields = buildSemanticFieldValues({ application_no: 'CI-2', reg_no: 'RJ14AB1234', insurer_display_name: 'HDFC ERGO', rc_data: extracted, accident_data: tmi })
+assert.equal(tmiFields.accident_place, 'Tonk Road, Jaipur, Rajasthan, 302018')
+assert.equal(tmiFields.damaged_parts, 'Front Bumper, Bonnet / Hood; Side: front, front left')
+const policeText = (d: object) => buildSemanticFieldValues({ application_no: 'CI-2', reg_no: 'RJ14AB1234', insurer_display_name: '', rc_data: extracted, accident_data: { ...tmi, ...d } }).police_fir_no
+assert.equal(policeText({ police_reported: true, police_station: 'Sanganer', police_fir_no: '123/2026', police_fir_date: '2026-12-30' }), 'Sanganer, 123/2026, dated 30/12/2026')
+assert.equal(policeText({ police_reported: true, police_fir_no: 'Sanganer 123' }), 'Sanganer 123')
+assert.equal(policeText({ police_reported: false, police_fir_no: '123' }), '')
+assert.equal(savedPoliceCase({ police_reported: true }), 'yes')
+assert.equal(savedPoliceCase({ police_reported: false }), '')
+assert.equal(savedPoliceCase({ police_reported: false, police_case: 'no' }), 'no')
 
 console.log('PASS: Claim Intimation RC Auto-Fill & PDF mapping harness (all assertions passed).')

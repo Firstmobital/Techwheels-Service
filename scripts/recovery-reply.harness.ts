@@ -1,4 +1,4 @@
-/** npx tsx scripts/recovery-reply.harness.ts — checks how replies to payment reminders are read (DBL-0386), without the AI. */
+/** npx tsx scripts/recovery-reply.harness.ts — checks how replies to payment reminders are read (DBL-0396), without the AI. */
 import assert from 'node:assert/strict'
 import { bounced, cleanReply, newestPart, type ReplyJob } from '../supabase/functions/bodyshop-recovery-worker/reply.ts'
 

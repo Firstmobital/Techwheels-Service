@@ -211,6 +211,22 @@ async function partLines(page) {
   return [...seen.values()];
 }
 
+const invoiceFacts = async (page) => ({ number: await read(page, "Invoice No."), total: rupees(await read(page, "Total Invoice Amount")), irn: await read(page, "IRN"), status: await read(page, "IRN Status"), comments: await read(page, "IRN Comments") });
+async function openInvoice(page, { jc, number, total }) {
+  const no = need(number, "The invoice number", 40);
+  if ((await read(page, "Invoice No.")) !== no) {
+    await tab(page, "Job Card Invoice");
+    await mustBe(page, jc);
+    await page.locator("tr.jqgrow a:visible", { hasText: exact(no) }).first().click({ timeout: 15_000 });
+    await idle(page, 60_000);
+  }
+  const f = await invoiceFacts(page);
+  if (f.number !== no || f.total == null || Math.abs(f.total - Number(total)) > 0.5) fail("The open invoice is not the expected one. No IRN was asked for.");
+  return f;
+}
+
+const OWN_SHARE = "CUSTOMER SHARE LABOUR";
+
 const OPS = {
   // Opens the card of this car and reads everything the script decides on. Changes nothing.
   async open({ page }, { reg, jc }) {
@@ -218,26 +234,31 @@ const OPS = {
     if (!JC.test(String(jc))) fail("The job card number is not valid.");
     await closeDialogs(page);
     await findSr(page, reg);
-    const rows = page.locator("tr.jqgrow:visible");
-    let hit = null, sr = null;
-    for (let i = 0; i < (await rows.count()) && !hit; i++) {
-      const t = await rows.nth(i).evaluate((r) => [...r.cells].map((c) => c.title || c.innerText).join(" ¦ "));
-      if (t.toUpperCase().includes(String(jc).toUpperCase())) hit = rows.nth(i);
+    // The service requests of the car. EV shows the job card number in that list; PV only shows it in the box below, for the chosen request.
+    const rows = page.locator("tr.jqgrow:visible").filter({ has: page.locator('td[id$="_l_SR_Number"]') });
+    const link = page.locator("a:visible", { hasText: exact(jc) }).first();
+    const text = (r) => r.evaluate((e) => [...e.cells].map((c) => c.title || c.innerText).join(" ¦ ").toUpperCase());
+    const count = await rows.count();
+    let hit = null;
+    for (let i = 0; i < count && !hit; i++) if ((await text(rows.nth(i))).includes(String(jc).toUpperCase())) hit = await pinned(page, rows.nth(i));
+    if (hit) { await hit.locator("td").nth(1).click({ timeout: 15_000 }); await idle(page); }
+    for (let i = 0; i < count && !hit; i++) {
+      const row = await pinned(page, rows.nth(i));
+      if (count > 1) { await row.locator("td").nth(1).click({ timeout: 15_000 }); await page.waitForTimeout(500); await idle(page); }
+      if (await link.count()) hit = row;
     }
-    if (!hit) return { found: false, seen: [...new Set((await rows.allTextContents()).join(" ").match(/JC-[A-Za-z0-9]+-[A-Za-z0-9]+-\d{4}-\d+/g) || [])].slice(0, 8) };
-    const written = (await hit.evaluate((r) => [...r.cells].map((c) => c.title || c.innerText).join(" "))).split(/\s+/).find((w) => w.toUpperCase() === String(jc).toUpperCase()) || String(jc);
-    sr = await hit.evaluate((r) => {
+    if (!hit) return { found: false };
+    const sr = await hit.evaluate((r) => {
       const g = (re) => { const c = [...r.cells].find((x) => re.test(x.id)); return c ? (c.title || c.innerText).replace(/\s+/g, " ").trim() : ""; };
       return { number: ([...r.cells].map((c) => (c.title || c.innerText).trim()).find((t) => /^SR-/.test(t))) || "", insurer: g(/_l_Insurance_Co$/), first: g(/_l_Contact_First_Name$/), last: g(/_l_Contact_Last_Name$/) };
     });
-    await hit.locator("td").nth(1).click({ timeout: 15_000 });
-    await idle(page);
-    const link = page.locator("a:visible", { hasText: exact(jc) }).first();
-    // The PV DMS does not always show the job card as a link below the request: then it is looked up in the job card list.
-    if (await link.waitFor({ timeout: 10_000 }).then(() => true, () => false)) { await link.click({ timeout: 15_000 }); await idle(page, 60_000); } else await listCard(page, written);
-    if (!(await page.locator("[role=tab]:visible", { hasText: exact("Activity Quality Check") }).count())) fail(`The job card opened without its tabs. Tabs: ${(await page.locator("[role=tab]:visible").allInnerTexts()).map(squash).join(", ").slice(0, 400)}`);
-    await tab(page, "Activity Quality Check");
-    const qc = await rowsOf(page, "TM_Sub_Type", ["TM_Sub_Type", "Status", "Done"]);
+    await link.click({ timeout: 15_000 });
+    await idle(page, 60_000);
+    // The PV job card has no quality check page (seen 31 Dec 2026: the DMS bills without it).
+    const qcTab = await page.locator("[role=tab]:visible", { hasText: exact("Activity Quality Check") }).count();
+    if (!qcTab && !/-JP1-/i.test(jc)) fail("The job card opened without its quality check page.");
+    if (qcTab) await tab(page, "Activity Quality Check");
+    const qc = !qcTab ? null : await rowsOf(page, "TM_Sub_Type", ["TM_Sub_Type", "Status", "Done"]);
     await tab(page, "Job Card Invoice");
     await mustBe(page, jc);
     if (squash(await read(page, "Vehicle Reg No")).toUpperCase() !== reg) fail("The job card belongs to another car. Nothing was changed.");
@@ -249,15 +270,21 @@ const OPS = {
   },
 
   // One labour line with the whole amount; every other open line becomes "not required", or "Done" when its work was done.
-  async labour({ page }, { jc, code, amount, billing, finished = [] }) {
+  async labour({ page }, { jc, code, amount, billing, finished = [], keep: others = [], customer = 0 }) {
     if (!/^[A-Z0-9]{4,12}$/i.test(String(code))) fail("The labour code is not valid.");
     if (!(Number(amount) >= 0) || Number(amount) > 1_000_000) fail("The labour amount is not valid.");
     if (!["INSURANCE", "PAID"].includes(billing)) fail("The billing type is not valid.");
+    if (!(Number(customer) >= 0) || Number(customer) > 1_000_000) fail("The customer's labour amount is not valid.");
+    // One bill, two payers: the customer's share is a second line of the same code, PAID, known by its remark.
+    const keep = customer > 0 ? [...others, { code, remarks: OWN_SHARE }] : others;
     await jobEntry(page, false);
     await mustBe(page, jc);
     if ((await totals(page)).status !== "Open") fail("The job card is not open any more.");
+    // keep: other lines staff wants on the invoice, by code and remark. They are not touched.
+    const kept = (j) => keep.some((k) => k.code === j.TM_Job_Code_Picked && squash(k.remarks) === squash(j.TM_Remarks));
+    const free = (loc) => keep.reduce((l, k) => l.filter({ hasNot: page.locator(`xpath=.//td[contains(@id,"_l_TM_Remarks") and normalize-space(@title)=${JSON.stringify(squash(k.remarks).replace(/"/g, ""))} and ../td[contains(@id,"_l_TM_Job_Code_Picked") and @title=${JSON.stringify(String(k.code))}]]`) }), loc);
     let added = false;
-    if (!(await jobRow(page, code).count())) {
+    if (!(await free(jobRow(page, code)).count())) {
       await press(page, "Performed Jobs:New");
       const row = await pinned(page, page.locator("tr.jqgrow:visible").filter({ has: page.locator('td[id$="_l_Defect_Num"]') }));
       for (const [c, v] of [["Defect_Num", "ACR"], ["TM_Billing_Type", billing], ["TM_Job_Code_Picked", code], ["TM_Remarks", "ACCIDENTAL LABOUR"]]) await cellWrite(page, row, c, v);
@@ -265,8 +292,8 @@ const OPS = {
       added = true;
     }
     // The code may be there more than once: one line gets the whole amount, the others are not required.
-    const open = jobRow(page, code).filter({ hasNot: page.locator('td[id$="_l_Status"][title^="Cancel"]') });
-    const row = await pinned(page, (await open.count()) ? open : jobRow(page, code));
+    const open = free(jobRow(page, code)).filter({ hasNot: page.locator('td[id$="_l_Status"][title^="Cancel"]') });
+    const row = await pinned(page, (await open.count()) ? open : free(jobRow(page, code)));
     for (let i = (await open.count()) - 1; i > 0; i--) {
       const twin = await pinned(page, open.nth(i));
       await selectRow(page, twin);
@@ -275,18 +302,35 @@ const OPS = {
     }
     await selectRow(page, row);
     const now = await row.evaluate((r, cols) => Object.fromEntries(cols.map((c) => { const x = [...r.cells].find((e) => e.id.endsWith(`_l_${c}`)); return [c, (x?.querySelector("input,textarea")?.value ?? (x?.title || x?.innerText || "")).replace(/\s+/g, " ").trim()]; })), JOB);
+    if (/^cancel/i.test(now.Status) && now.TM_Remarks !== "ACCIDENTAL LABOUR") await cellWrite(page, row, "TM_Remarks", "ACCIDENTAL LABOUR"); // it said something else before
     if (now.Status !== "Done") await cellWrite(page, row, "Status", "Done");
     if (now.TM_Billing_Type !== billing) await cellWrite(page, row, "TM_Billing_Type", billing);
     if (billing === "INSURANCE" && rupees(now.TM_Depreciation_Percent) !== 100) await cellWrite(page, row, "TM_Depreciation_Percent", "100");
     if (rupees(now.TM_Extra_Charge) !== Number(amount)) await cellWrite(page, row, "TM_Extra_Charge", String(amount));
     await save(page);
     for (const j of await jobs(page)) {
-      if (j.TM_Job_Code_Picked === code || !j.TM_Job_Code_Picked || /^cancel/i.test(j.Status)) continue;
+      if (j.TM_Job_Code_Picked === code || !j.TM_Job_Code_Picked || kept(j) || /^cancel/i.test(j.Status)) continue;
       const want = finished.includes(j.TM_Job_Code_Picked) && /UPDATION/i.test(j.TM_Billing_Type) ? "Done" : "Cancelled-NotRequired";
       if (j.Status === want) continue;
-      const other = await pinned(page, jobRow(page, j.TM_Job_Code_Picked).filter({ hasNot: page.locator('td[id$="_l_Status"][title^="Cancel"]') }));
+      const other = await pinned(page, free(jobRow(page, j.TM_Job_Code_Picked)).filter({ hasNot: page.locator('td[id$="_l_Status"][title^="Cancel"]') }));
       await selectRow(page, other);
       await cellWrite(page, other, "Status", want);
+      await save(page);
+    }
+    if (customer > 0) {
+      const own = page.locator("tr.jqgrow:visible").filter({ has: page.locator(`td[id$="_l_TM_Remarks"][title="${OWN_SHARE}"]`) }).filter({ has: page.locator(`td[id$="_l_TM_Job_Code_Picked"][title="${quote(code)}"]`) });
+      if (!(await own.count())) {
+        await press(page, "Performed Jobs:New");
+        const fresh = await pinned(page, page.locator("tr.jqgrow:visible").filter({ has: page.locator('td[id$="_l_Defect_Num"]') }));
+        for (const [c, v] of [["Defect_Num", "ACR"], ["TM_Billing_Type", "PAID"], ["TM_Job_Code_Picked", code], ["TM_Remarks", OWN_SHARE]]) await cellWrite(page, fresh, c, v);
+        await save(page);
+      }
+      const r = await pinned(page, own);
+      await selectRow(page, r);
+      const is = (await jobs(page)).find((j) => j.TM_Job_Code_Picked === code && j.TM_Remarks === OWN_SHARE) || {};
+      if (is.Status !== "Done") await cellWrite(page, r, "Status", "Done");
+      if (is.TM_Billing_Type !== "PAID") await cellWrite(page, r, "TM_Billing_Type", "PAID");
+      if (rupees(is.TM_Extra_Charge) !== Number(customer)) await cellWrite(page, r, "TM_Extra_Charge", String(customer));
       await save(page);
     }
     await press(page, "Performed Jobs:Calculate Price-All Jobs", 90_000);
@@ -303,7 +347,23 @@ const OPS = {
     if (!["CREDIT", "CASH"].includes(payment)) fail("The payment type is not valid.");
     await tab(page, "More Info");
     await mustBe(page, jc);
+    // Billing Category "Individual" locks the account: it is set to "Account" first then.
+    if ((await read(page, "Account")) !== name && !(await field(page, "Account").isEditable())) {
+      await tab(page, "Performed Jobs");
+      if ((await field(page, "Billing Category").count()) && (await write(page, "Billing Category", "Account"))) await save(page);
+      await tab(page, "More Info");
+      await mustBe(page, jc);
+      if (!(await field(page, "Account").isEditable())) fail('The field "Account" is locked.');
+    }
     for (let i = 0; i < 3 && (await read(page, "Account")) !== name; i++) {
+      if (i) { // a refused pick leaves its window open, and that would block the next try
+        await closeDialogs(page);
+        await undo(page);
+        await tab(page, "Performed Jobs");
+        await tab(page, "More Info");
+        await mustBe(page, jc);
+        if ((await read(page, "Account")) === name) break;
+      }
       if (await read(page, "Contact Full Name")) { await write(page, "Contact Full Name", ""); await save(page); }
       await field(page, "Account").locator("xpath=following-sibling::span[1]").click({ timeout: 15_000 });
       const found = await pickQuery(page, "Name", `"${name}"`);
@@ -430,15 +490,30 @@ const OPS = {
     await tab(page, "Applicable Campaign");
     const cells = () => rowsOf(page, "TM_SR_Campaign_Status", ["TM_SR_Campaign_Reason", "TM_SR_Campaign_Status"]);
     const want = done === true ? "Done" : "Not Completed";
-    if (!(await cells()).some((r) => r.TM_SR_Campaign_Status === want)) {
-      await press(page, "Service Campaign Reason:New");
+    const why = done === true ? null : need(reason, "The reason", 80);
+    // A car may have several campaigns; each has its own list of reasons below it.
+    const list = page.locator("tr.jqgrow:visible").filter({ has: page.locator('td[id$="_l_TM_Campaign_Id"]') });
+    const choose = async (n) => { await list.nth(n).locator('td[id$="_l_TM_Campaign_Name"]').click({ timeout: 15_000 }); await page.waitForTimeout(1500); await idle(page); };
+    const count = await list.count();
+    if (!count) fail("The DMS shows no campaign on this service request.");
+    const ok = async () => (await cells()).some((r) => r.TM_SR_Campaign_Status === want);
+    for (let n = 0; n < count; n++) {
+      await choose(n);
+      if (await ok()) continue;
+      // An earlier answer is corrected in its own line, so that the DMS never holds two answers for one campaign.
+      if (!(await cells()).length) { await press(page, "Service Campaign Reason:New"); await page.waitForTimeout(1500); }
       const row = await pinned(page, page.locator("tr.jqgrow:visible").filter({ has: page.locator('td[id$="_l_TM_SR_Campaign_Status"]') }));
-      if (done !== true) await cellWrite(page, row, "TM_SR_Campaign_Reason", need(reason, "The reason", 80));
+      if (why) { await cellWrite(page, row, "TM_SR_Campaign_Reason", why); await page.waitForTimeout(1200); }
       await cellWrite(page, row, "TM_SR_Campaign_Status", want);
+      await page.waitForTimeout(1200);
       await save(page);
     }
-    const saved = await cells();
-    if (!saved.some((r) => r.TM_SR_Campaign_Status === want)) fail("The DMS did not keep the campaign status.");
+    // Seen again from the DMS, not from what was typed.
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await idle(page, 60_000);
+    await tab(page, "Applicable Campaign");
+    const saved = [];
+    for (let n = 0; n < count; n++) { await choose(n); if (!(await ok())) fail(`The DMS did not keep the status of campaign ${n + 1} of ${count}.`); saved.push(...(await cells())); }
     return { campaign: saved };
   },
 
@@ -446,13 +521,20 @@ const OPS = {
   async approve_line({ page }, { jc, code, comment }) {
     await jobEntry(page, false);
     await mustBe(page, jc);
-    const row = await pinned(page, jobRow(page, need(code, "The labour code", 12)));
-    await selectRow(page, row);
-    await cellWrite(page, row, "TM_Additional_JC_Comment", need(comment, "Who approved it"));
-    await cellWrite(page, row, "TM_Additional_JC_Status", "Approved");
-    await save(page);
-    const j = (await jobs(page)).find((x) => x.TM_Job_Code_Picked === code);
-    if (j?.TM_Additional_JC_Status !== "Approved") fail("The DMS did not keep the approval.");
+    // The code can be on two lines (insurance and customer share): only the lines the DMS asks about are answered.
+    const asked = jobRow(page, need(code, "The labour code", 12)).filter({ has: page.locator('td[id$="_l_TM_Additional_JC_Status"][title="Requested"]') });
+    const n = await asked.count();
+    if (!n) fail("No labour line waits for an approval.");
+    for (let i = 0; i < n && (await asked.count()); i++) {
+      const row = await pinned(page, asked);
+      await selectRow(page, row);
+      await cellWrite(page, row, "TM_Additional_JC_Comment", need(comment, "Who approved it"));
+      await cellWrite(page, row, "TM_Additional_JC_Status", "Approved");
+      await save(page);
+    }
+    const mine = (await jobs(page)).filter((x) => x.TM_Job_Code_Picked === code);
+    const j = mine.find((x) => x.TM_Additional_JC_Status === "Approved");
+    if (!j || mine.some((x) => x.TM_Additional_JC_Status === "Requested")) fail("The DMS did not keep the approval.");
     await jobEntry(page, true);
     return { job: j };
   },
@@ -479,7 +561,7 @@ const OPS = {
   },
 
   // Cannot be taken back here. Every value is proven first; an existing live invoice is returned instead of a second one.
-  async invoice({ page }, { jc, account, gstin, payment, total }) {
+  async invoice({ page }, { jc, account, contact, gstin, payment, total }) {
     await tab(page, "Job Card Invoice");
     await mustBe(page, jc);
     const before = live(await invoices(page));
@@ -490,7 +572,8 @@ const OPS = {
     await press(page, "Job Card Details:Validate Go Green Certificate").catch(() => {});
     await tab(page, "More Info");
     const b = await billTo(page);
-    if (account ? b.account !== account || b.gstin !== gstin : b.account || !b.contact) fail("The bill-to name or GSTIN is not as expected. No invoice was made.");
+    // Cash: the customer's own name, with whatever customer group the DMS keeps in Account, and no GSTIN.
+    if (contact ? b.contact !== contact || (b.account || "") !== (account || "") || b.gstin : !account || b.account !== account || b.gstin !== gstin) fail("The bill-to name or GSTIN is not as expected. No invoice was made.");
     if (b.payment !== payment) fail(`The payment type is ${b.payment}, not ${payment}. No invoice was made.`);
     await tab(page, "Job Card Invoice");
     await mustBe(page, jc);
@@ -499,22 +582,17 @@ const OPS = {
     return { existing: false, invoices: [] };
   },
 
-  async irn({ page }, { jc, number, total }) {
-    const no = need(number, "The invoice number", 40);
-    const facts = async () => ({ number: await read(page, "Invoice No."), total: rupees(await read(page, "Total Invoice Amount")), irn: await read(page, "IRN"), status: await read(page, "IRN Status"), comments: await read(page, "IRN Comments") });
-    if ((await read(page, "Invoice No.")) !== no) {
-      await tab(page, "Job Card Invoice");
-      await mustBe(page, jc);
-      await page.locator("tr.jqgrow a:visible", { hasText: exact(no) }).first().click({ timeout: 15_000 });
-      await idle(page, 60_000);
-    }
-    let f = await facts();
-    if (f.number !== no || f.total == null || Math.abs(f.total - Number(total)) > 0.5) fail("The open invoice is not the expected one. No IRN was asked for.");
+  async irn({ page }, args) {
+    const facts = () => invoiceFacts(page);
+    let f = await openInvoice(page, args);
     if (f.irn) return { existing: true, ...f };
     await press(page, "Invoices:Generate IRN", 120_000);
     for (let i = 0; i < 30 && !(f = await facts()).irn; i++) await page.waitForTimeout(1500);
     return { existing: false, ...f };
   },
+
+  // Opens the invoice and reads it. Asks for no IRN (a customer without GSTIN gets none).
+  async open_invoice({ page }, args) { return openInvoice(page, args); },
 
   // The printed invoice. The report window opens once per sign-in.
   async pdf(s, { number }) {
@@ -535,6 +613,7 @@ const OPS = {
     s.download = null;
     if (!bytes) fail("The DMS did not give the invoice PDF.");
     if (bytes.subarray(0, 5).toString("latin1") !== "%PDF-" || bytes.length > 5_000_000) fail("The file from the DMS is not a PDF invoice.");
+    if (bytes.length < 4000) fail("The invoice PDF from the DMS is an empty page.");
     return { pdf: bytes.toString("base64") };
   },
 

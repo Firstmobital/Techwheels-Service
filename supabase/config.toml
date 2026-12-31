@@ -85,7 +85,7 @@ verify_jwt = true
 [functions.bodyshop-recovery-email]
 verify_jwt = true
 
-# Called by the database without input; only sends reminders a signed-in user queued, and reads their replies (DBL-0386).
+# Called by the database without input; only sends reminders a signed-in user queued, and reads their replies (DBL-0396).
 [functions.bodyshop-recovery-worker]
 verify_jwt = false
 
@@ -94,6 +94,9 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.bodyshop-doc-read]
+verify_jwt = false
+
+[functions.bodyshop-paper-read]
 verify_jwt = false
 
 # Called by the database; only reads queued driver voice notes (DBL-0253).

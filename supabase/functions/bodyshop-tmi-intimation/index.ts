@@ -31,11 +31,16 @@ async function papers(sb: SupabaseClient, job: Job) {
   const pics = await sb.from('bodyshop_intake_vehicle_photos').select('file_name, content_type, storage_bucket, storage_path, drive_file_id, drive_url')
     .eq('repair_card_id', job.card_id).order('id').limit(8)
   if (pics.error) throw new Error(pics.error.message)
+  // since DBL-0392 cars are received without photos: the photos of the estimate show the damage
+  const more = pics.data?.length ? null : await sb.from('bodyshop_estimate_media').select('content_type, storage_bucket, storage_path')
+    .eq('repair_card_id', job.card_id).eq('kind', 'photo').eq('is_active', true).order('id').limit(8)
+  if (more?.error) throw new Error(more.error.message)
+  const photos = more ? (more.data ?? []).map((p) => ({ ...p, file_name: null, drive_file_id: null, drive_url: null })) : pics.data ?? []
   const want: { file: IntimationFile | undefined; label: string; part: Paper['part']; size: number }[] = [
     { file: f.documents.doc_claim_form, label: 'Claim form', part: 'form', size: 3000 },
     { file: f.documents.doc_dl, label: 'Driving licence', part: 'form', size: 1400 },
     { file: f.documents.doc_estimate, label: 'Repair estimate (first page)', part: 'car', size: 1600 },
-    ...(pics.data ?? []).map((p, i) => ({ file: { ...p, bytes: null }, label: `Car photo ${i + 1}`, part: 'car' as const, size: 1100 })),
+    ...photos.map((p, i) => ({ file: { ...p, bytes: null }, label: `Car photo ${i + 1}`, part: 'car' as const, size: 1100 })),
   ]
   const got = await Promise.all(want.map(async (w) => (w.file ? await picture(sb, w.file, w.size) : null)))
   if (!got[0]) {

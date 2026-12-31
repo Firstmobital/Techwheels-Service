@@ -1,4 +1,4 @@
--- DBL-0386: Insurance Company Outstanding: "Email insurers" sends one separate mail per overdue case, and the replies are read.
+-- DBL-0396: Insurance Company Outstanding: "Email insurers" sends one separate mail per overdue case, and the replies are read.
 --   1. bodyshop_recovery_mail_queue: one row per case. pg_cron calls the edge function bodyshop-recovery-worker, which sends a
 --      few mails a minute from bodyshop.techwheels@gmail.com (To: the insurer, CC: the surveyor). Every case is checked again
 --      just before its mail goes: a case paid or mailed meanwhile is skipped. A mail that may have gone is never sent twice.
@@ -9,7 +9,7 @@
 --   3. The case shows the first lines of the insurer's mail; staff answer it there (edge function bodyshop-recovery-email).
 -- Switches in insurance_recon_settings: recovery_bulk_mail (on/off, sending), recovery_reply_read (on/off, replies),
 --      recovery_mail_daily_cap (mails in 24 hours).
--- Safe to re-run. Rollback: supabase/sql_checks/rollback/bodyshop_recovery_bulk_mail_rollback_DBL_0386.sql
+-- Safe to re-run. Rollback: supabase/sql_checks/rollback/bodyshop_recovery_bulk_mail_rollback_DBL_0396.sql
 
 SET LOCAL lock_timeout = '10s';
 
@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS public.bodyshop_recovery_mail_queue (
   taken_at timestamptz,
   done_at timestamptz
 );
-COMMENT ON TABLE public.bodyshop_recovery_mail_queue IS 'Insurance payment reminders waiting to be sent, one mail per case. DBL-0386.';
+COMMENT ON TABLE public.bodyshop_recovery_mail_queue IS 'Insurance payment reminders waiting to be sent, one mail per case. DBL-0396.';
 CREATE UNIQUE INDEX IF NOT EXISTS bodyshop_recovery_mail_queue_open ON public.bodyshop_recovery_mail_queue (repair_card_id) WHERE status IN ('waiting', 'sending');
 CREATE INDEX IF NOT EXISTS bodyshop_recovery_mail_queue_recent ON public.bodyshop_recovery_mail_queue (queued_at DESC);
 
@@ -58,7 +58,7 @@ CREATE TABLE IF NOT EXISTS public.bodyshop_recovery_replies (
   error text,
   created_at timestamptz NOT NULL DEFAULT now()
 );
-COMMENT ON TABLE public.bodyshop_recovery_replies IS 'Replies to insurance payment reminders and what they say. attention = why a person has to look. DBL-0386.';
+COMMENT ON TABLE public.bodyshop_recovery_replies IS 'Replies to insurance payment reminders and what they say. attention = why a person has to look. DBL-0396.';
 CREATE INDEX IF NOT EXISTS bodyshop_recovery_replies_card ON public.bodyshop_recovery_replies (repair_card_id, received_at DESC);
 
 -- Read and written only through the functions below.

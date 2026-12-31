@@ -1,6 +1,7 @@
 /** Building blocks shared by the Payment Inbox screens. */
 import { useEffect, useState, type ReactNode } from 'react'
 import type { InboxFile } from '../../lib/api/paymentInbox'
+import { claimsText } from '../../lib/paymentDifference'
 import { inr } from './format'
 import { errorText } from './inboxFormat'
 import Portal from './Portal'
@@ -152,11 +153,12 @@ const fileKey = (f: InboxFile) => `${f.kind}-${f.id}`
 
 export function FilePicker(props: { fetcher: (search: string) => Promise<InboxFile[]>; initial: InboxFile | null; selected: InboxFile | null; onSelect: (f: InboxFile) => void }) {
   return (
-    <PickList {...props} idOf={fileKey} label="Search files" placeholder="Search car no., job card, customer, phone, invoice" emptyText="No likely file. Search above.">
+    <PickList {...props} idOf={fileKey} label="Search files" placeholder="Search car no., claim no., job card, customer, invoice" emptyText="No likely file. Search above.">
       {(f) => (
         <>
           <span style={{ flex: 1 }}>
             <FileCell file={f} />
+            {f.kind === 'bodyshop' && <div className="adk-muted">Claim {claimsText(f) || 'not written'}</div>}
             <Same reasons={f.reasons} />
           </span>
           <span style={{ ...right, fontSize: 12.5 }}>

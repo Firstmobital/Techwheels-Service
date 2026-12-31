@@ -1,4 +1,4 @@
--- Rollback of DBL-0386. Sent mails stay in bodyshop_surveyor_emails; payments already in the Payment Inbox stay there.
+-- Rollback of DBL-0396. Sent mails stay in bodyshop_surveyor_emails; payments already in the Payment Inbox stay there.
 SET LOCAL lock_timeout = '10s';
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN

@@ -70,6 +70,7 @@
     "ai-os:runner:bundle": "node scripts/aiOs/bundleRunner.mjs",
     "ai-os:runner:check": "node scripts/aiOs/bundleRunner.mjs --check",
     "test:tmi-claim-status-import": "tsx scripts/tmi-claim-status-import.harness.ts",
+    "test:receive-car": "npx tsx scripts/receive-car.harness.ts",
     "test:claim-intimation-rc": "npx tsx scripts/claim-intimation-rc.harness.ts"
   },
   "dependencies": {

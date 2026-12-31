@@ -1,6 +1,6 @@
 /** npx tsx scripts/payment-difference.harness.ts. Made-up figures. */
 import assert from 'node:assert/strict'
-import { difference, explains, ownPart, partWarning, restHere, splitsCsv, toHold } from '../src/lib/paymentDifference.ts'
+import { claimOnFile, difference, explains, ownPart, partWarning, restHere, splitsCsv, toHold } from '../src/lib/paymentDifference.ts'
 
 const show = (v: number) => `₹${v}`
 let n = 0
@@ -39,6 +39,13 @@ check('rest on the own file, with the TDS not booked yet', restHere({ rest: 1094
 check('rest of a GST payment', restHere({ rest: 2011, due: 13185, onlyGst: true, tds: null, utr: 'UTR0000002', lines }), { main: 0, gst: 2011, tds: 0 })
 check('file is fully paid: nothing filled in', restHere({ rest: 206.76, due: 0, onlyGst: false, tds: 96.24, utr: 'UTR0000001', lines }), { main: 0, gst: 0, tds: 0 })
 check('only as much as is due', restHere({ rest: 500, due: 300, onlyGst: false, tds: 50, utr: 'UTR0000003', lines }), { main: 300, gst: 0, tds: 0 })
+
+// Made-up claim numbers.
+const two = { claim_no: 'AB-1234/5678', other_claims: ['CL11112222'] }
+check('own claim no., written another way', claimOnFile('ab12345678', two), 'main')
+check('second claim no., with the /00001 of Universal Sompo', claimOnFile('CL11112222/00001', two), 'second')
+check('another loss of the same car', claimOnFile('AB12345679', two), null)
+check('a mail without a claim no.', claimOnFile(null, two), 'none')
 
 const csv = splitsCsv([{ split: 1, done_on: '2026-01-02', paid_on: null, utr: '=1+1', insurer: 'A "B"', role: 'part', reg_number: 'RJ99ZZ0001', job_card_no: null, main: 303, gst: 0, tds: 0, note: 'x, y', by: null }])
 check('csv', csv.split('\r\n')[1], '1,"2026-01-02","","\'=1+1","A ""B""","Other file","RJ99ZZ0001","",303,0,0,"x, y",""')

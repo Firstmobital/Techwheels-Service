@@ -18,6 +18,7 @@ import { AiInvoiceBox } from './AiInvoice'
 import { CarBasicsForm, CarDocsForm, CashLabourForm, ReinspectionForm } from './CarIntakeForms'
 import { BodyshopSettlementPanel } from '../../components/BodyshopSettlementPanel'
 import BodyshopDashboardFieldsPanel from '../../components/BodyshopDashboardFieldsPanel'
+import { CarClaimsFact } from './CarClaimsFact'
 import { CarSurveyForm } from './CarSurveyForm'
 
 const DOC_LABEL: Record<string, string> = {
@@ -98,6 +99,7 @@ export function CarSections({
         {insurance && (
           <div className="rtc-facts">
             <Fact label="Claim intimation no.">{c.claim_intimation_no || '—'}</Fact>
+            <CarClaimsFact cardId={c.id} claimNo={c.claim_intimation_no} />
             <Fact label="Claim intimated at">{c.claim_intimated_at ? fmtDateTime(c.claim_intimated_at) : '—'}</Fact>
             <div className="rtc-fact">
               Customer told their share
@@ -224,7 +226,7 @@ function PhotosSection({ data, onSaved }: { data: CarDetail; onSaved: () => void
       <div className="rtc-card__head">
         <h2>Photos &amp; documents</h2>
         <span className="rtc-muted">
-          {photos.length} car photo{photos.length === 1 ? '' : 's'} at receiving (need {minPhotos}) · After photos are ticked in step 5 before QC
+          {photos.length} car photo{photos.length === 1 ? '' : 's'} (need {minPhotos}, or an approved AI estimate) · After photos are ticked in step 5 before QC
         </span>
       </div>
       {data.card.overall_status === 'active' && (

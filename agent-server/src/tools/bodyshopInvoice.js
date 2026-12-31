@@ -45,6 +45,9 @@ export function findRule(rules, step, messages) {
 export const CAMPAIGN = { key: "campaign_reason", question: "Tata has an open campaign on this car. Why was it not done?", choices: ["Manpower not available", "Manpower absenteeism", "Part not available", "Rejected by customer", "Toughbook not available", "Campaign work is done"] };
 const ONE_BILL = "One bill to the insurance, for both amounts", TWO_BILLS = "Two separate bills";
 export const BOTH_LABOUR = { key: "both_labour", question: "There is labour from the insurance and from the customer. One bill or two?", choices: [ONE_BILL, TWO_BILLS] };
+const KEEP = "Keep it on the invoice", REMOVE = "Remove it";
+export const otherLabour = (lines) => ({ key: "other_labour", question: `The job card has other labour too: ${lines.map((j) => `${squash(j.TM_Remarks) || j.TM_Job_Code_Picked} ${money(charge(j))}`).join(", ")}. Keep it?`.slice(0, 400), choices: [KEEP, REMOVE] });
+const charge = (j) => Number(String(j.TM_Extra_Charge ?? "").replace(/^Rs\.?|,/g, "")) || 0;
 const fillIn = (v, answers) => (typeof v === "string" ? v.replace(/\{answer:([a-z0-9_]+)\}/g, (_, k) => answers[k] ?? "") : v);
 
 // What an AI-written rule may contain. The browser host checks the DMS actions again (browser-host/src/invoice.js).
@@ -71,7 +74,7 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
   const client = conf ? clientFactory({ ...conf, timeoutMs: 280_000 }) : null;
   const rpc = async (fn, args = {}) => {
     const { data, error } = await store.client.rpc(fn, { p_task_id: task.id, ...args });
-    if (error) throw new Error(`${fn}: ${error.message}`);
+    if (error) throw Object.assign(new Error(`${fn}: ${error.message}`), { tracker: true });
     return data;
   };
   let job = null; // what the database says about this car: card, settings, rules, insurers, answers
@@ -132,6 +135,7 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
     await r.held?.free(out);
   }
   const dms = async (step, args = {}, which = "billing") => {
+    if (which !== "billing" && job.logins[which] === policy.loginCredential) which = "billing"; // one login for all work
     if (role && role.name !== which) await signOut();
     const credential = await signIn(which);
     const r = await act(credential, { action: "siebel_invoice", step, ...args });
@@ -192,18 +196,21 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
       const insurance = job.payment_type === "insurance";
       const own = Number(job.labour_customer ?? 0), theirs = Number(job.labour_insurance ?? 0);
       if (insurance ? job.labour_insurance == null : job.labour_customer == null) staff(`Fill in the final labour amount from ${insurance ? "insurance" : "the customer"}.`);
-const oneBill = insurance && own > 0 && job.answers.both_labour === ONE_BILL;
+      const oneBill = insurance && own > 0 && job.answers.both_labour === ONE_BILL;
       if (insurance && own > 0 && !oneBill) {
         if (job.answers.both_labour !== TWO_BILLS) staff(BOTH_LABOUR.question, BOTH_LABOUR);
         staff("This car needs two separate bills. The script cannot make two bills yet: please make both yourself.");
       }
       if (!insurance && theirs > 0) staff("This is a cash job, but there is labour from the insurance. Please correct one of them.");
       if (!insurance && !job.cash_enabled) staff("Cash jobs are not switched on for the AI yet. Please make this invoice yourself.");
-      const amount = oneBill ? theirs + own : insurance ? theirs : own;
+      const amount = insurance ? theirs : own; // the line of the payer on the bill
+      const share = oneBill ? own : 0; // one bill, but the customer's labour is its own PAID line (owner, 31 Dec 2026)
       const ins = insurance ? insurerFor(job.insurers, job.insurance_company) : null;
       if (insurance && !ins) staff(`The insurance company "${job.insurance_company || "(empty)"}" is not in the invoice list. Correct it on the car, or ask the admin to add it.`);
 
-      const setLabour = () => dms("labour", { jc: job.jc, code: job.labour_code, amount, billing: insurance ? "INSURANCE" : "PAID", finished: campaignDone() ? openCampaign() : [] });
+      const setLabour = () => dms("labour", { jc: job.jc, code: job.labour_code, amount, billing: insurance ? "INSURANCE" : "PAID", finished: campaignDone() ? openCampaign() : [], keep: extras.map((j) => ({ code: j.TM_Job_Code_Picked, remarks: squash(j.TM_Remarks) })), ...(share ? { customer: share } : {}) });
+      let extras = []; // other labour staff wants on this invoice
+      const labourTotal = () => (amount + share + extras.reduce((n, j) => n + charge(j), 0)) * 1.18;
 
       // 2. The job card as it is now.
       await reopen();
@@ -211,9 +218,9 @@ const oneBill = insurance && own > 0 && job.answers.both_labour === ONE_BILL;
       let number = card.invoices[0]?.Invoice_Number || null;
       if (card.invoices.length > 1) staff(`The DMS has ${card.invoices.length} live invoices on this job card. Please check them.`);
       if (!number && card.other_invoice_rows) staff("The DMS shows an unfinished invoice on this job card. Please check it.");
-      const billOk = () => (insurance ? card.bill.gstin === ins.gstin && card.bill.payment === "CREDIT" && / C\/O \S/.test(card.bill.account || "") && insurerFor([ins], card.bill.account.split(" C/O ")[0]) === ins : !!card.bill.contact && !card.bill.account);
+      const billOk = () => (insurance ? card.bill.gstin === ins.gstin && card.bill.payment === "CREDIT" && / C\/O \S/.test(card.bill.account || "") && insurerFor([ins], card.bill.account.split(" C/O ")[0]) === ins : !!card.bill.contact && !/ C\/O /.test(card.bill.account || "") && !card.bill.gstin && card.bill.payment === "CASH");
       if (!number) {
-        const qcDone = card.qc.some((q) => q.TM_Sub_Type === "Repair QC" && q.Status === "Done");
+        const qcDone = card.qc === null || card.qc.some((q) => q.TM_Sub_Type === "Repair QC" && q.Status === "Done");
         if (!qcDone && live) later("Repair QC is not done in the DMS yet.");
         let partsChecked = false;
         if (!card.parts_entry && live) {
@@ -230,7 +237,16 @@ const oneBill = insurance && own > 0 && job.answers.both_labour === ONE_BILL;
         const lines = card.jobs.filter((j) => !/^cancel/i.test(j.Status));
         // a campaign line that is finished may stay beside the labour line
         const paid = lines.filter((j) => !(/UPDATION/i.test(j.TM_Billing_Type) && /^done$/i.test(j.Status)));
-        const labourOk = paid.length === 1 && paid[0].TM_Job_Code_Picked === job.labour_code && near(String(paid[0].TM_Extra_Charge).replace(/^Rs\.|,/g, ""), amount) && paid[0].TM_Billing_Type === (insurance ? "INSURANCE" : "PAID");
+        // PV: staff types other labour on the job card (e.g. wheel alignment) that is not in the Repair Tracker's amount. EV: one line only (owner's rule).
+        if (job.kind === "PV") {
+          const main = paid.find((j) => j.TM_Job_Code_Picked === job.labour_code && near(charge(j), amount)) || paid.find((j) => j.TM_Job_Code_Picked === job.labour_code && j.TM_Billing_Type === (insurance ? "INSURANCE" : "PAID"));
+          const others = paid.filter((j) => j !== main && charge(j) > 0 && !(share && j.TM_Job_Code_Picked === job.labour_code && j.TM_Billing_Type === "PAID"));
+          if (others.length && live && card.status !== "Closed" && ![KEEP, REMOVE].includes(job.answers.other_labour)) { const q = otherLabour(others); staff(q.question, q); }
+          if (job.answers.other_labour !== REMOVE) extras = others;
+        }
+        const mine = share ? paid.find((j) => j.TM_Job_Code_Picked === job.labour_code && j.TM_Billing_Type === "PAID" && near(charge(j), share)) : null;
+        const single = paid.filter((j) => !extras.includes(j) && j !== mine);
+        const labourOk = (!share || !!mine) && single.length === 1 && single[0].TM_Job_Code_Picked === job.labour_code && near(charge(single[0]), amount) && single[0].TM_Billing_Type === (insurance ? "INSURANCE" : "PAID");
         const customer = person(`${card.sr.first} ${card.sr.last}`) || person(card.bill.contact) || person(job.customer_name);
         if (!live) {
           return { status: "checked", message: [
@@ -250,11 +266,15 @@ const oneBill = insurance && own > 0 && job.answers.both_labour === ONE_BILL;
             await reopen();
           }
           if (!billOk()) {
-            if (!insurance) staff("The bill-to customer is missing on the job card. Please set it in the DMS.");
+            if (!insurance) staff("This is a cash job. On the job card the bill-to must be the customer, with payment type CASH and no GSTIN. Please correct it in the DMS (More Info), then press Try again.");
             if (!customer) staff("The customer's name is missing, so the bill-to account cannot be made.");
             const account = `${ins.account} C/O ${customer}`;
             const args = { jc: job.jc, account, gstin: ins.gstin, payment: "CREDIT" };
-            let r = await dms("bill_to", args);
+            // PV: the billing login may not change the account; the adviser's login does it before.
+            let r = await dms("bill_to", args).catch((err) => {
+              if (/"Account" is locked/i.test(err.message)) staff(`The bill-to is missing on the job card, and the billing login may not change it. In the DMS (More Info) set Account "${account}", Payment Type CREDIT and GSTIN ${ins.gstin}, then press Try again.`);
+              throw err;
+            });
             if (r.missing) {
               const phone = (String(job.phone || card.phones || "").replace(/\D/g, "").match(/[6-9]\d{9}$/) || [])[0];
               if (!phone) staff("The customer's phone number is missing, so the bill-to account cannot be made.");
@@ -269,16 +289,16 @@ const oneBill = insurance && own > 0 && job.answers.both_labour === ONE_BILL;
             if (openCampaign().length && !squash(job.answers.campaign_reason)) staff(CAMPAIGN.question, CAMPAIGN);
             const r = await setLabour();
             const line = r.jobs.filter((j) => !/^cancel/i.test(j.Status) && !/UPDATION/i.test(j.TM_Billing_Type));
-            if (line.length !== 1 || !near(r.labour, amount * 1.18)) throw new Halt("unknown", `The labour did not come out right in the DMS: ${money(r.labour ?? 0)}.`, { step: "labour", messages: r.messages || [] });
-            await note("labour", `Labour ${job.labour_code}: ${money(amount)} + GST = ${money(r.labour)}`);
+            if (line.length !== 1 + extras.length + (share ? 1 : 0) || !near(r.labour, labourTotal())) throw new Halt("unknown", `The labour did not come out right in the DMS: ${money(r.labour ?? 0)}.`, { step: "labour", messages: r.messages || [] });
+            await note("labour", `Labour ${job.labour_code}: ${money(amount)}${share ? ` insurance and ${money(share)} paid by the customer` : ""} + GST = ${money(r.labour)}`);
           }
-          if (job.logins.parts && !partsChecked) {
+          if (job.logins.parts && !partsChecked && job.kind !== "PV") {
             await dms("check_parts", { jc: job.jc }, "parts");
             await reopen();
           }
           await dms("job_entry", { jc: job.jc, on: true });
           await reopen();
-          if (!near(card.labour, amount * 1.18)) staff(`Labour in the DMS is ${money(card.labour ?? 0)}, but it should be ${money(amount * 1.18)}. Please check.`);
+          if (!near(card.labour, labourTotal())) staff(`Labour in the DMS is ${money(card.labour ?? 0)}, but it should be ${money(labourTotal())}. Please check.`);
           if (!(card.total > 0)) staff("The total of the job card is zero. Please check it in the DMS.");
           if (card.total > 200000 && insurance) await dms("pan", { jc: job.jc, pan: ins.pan });
 
@@ -301,6 +321,9 @@ const oneBill = insurance && own > 0 && job.answers.both_labour === ONE_BILL;
           await reopen();
         }
         if (!billOk()) staff("The bill-to on the closed job card is not as expected. Please check it in the DMS.");
+        // The card may have been closed by a person: what is on it must be what the Repair Tracker says.
+        if (!near(card.labour, labourTotal())) staff(`The job card is closed with labour ${money(Math.round((card.labour ?? 0) / 1.18 * 100) / 100)} + GST, but the Repair Tracker says ${money(Math.round(labourTotal() / 1.18 * 100) / 100)}. No invoice was made. Correct one of them, then press Try again.`);
+        if (!(card.total > 0)) staff("The total of the job card is zero. Please check it in the DMS.");
 
         // 5. The invoice: once per job card. The ledger remembers a click even if this server stops right after it.
         const subject = `invoice:${job.jc}`;
@@ -309,7 +332,7 @@ const oneBill = insurance && own > 0 && job.answers.both_labour === ONE_BILL;
         if (!txn) later("Another run is making this invoice.");
         let r;
         try {
-          r = await dms("invoice", { jc: job.jc, account: insurance ? card.bill.account : null, gstin: insurance ? ins.gstin : null, payment: insurance ? "CREDIT" : card.bill.payment, total: card.total });
+          r = await dms("invoice", { jc: job.jc, account: card.bill.account || null, contact: insurance ? null : card.bill.contact, gstin: insurance ? ins.gstin : null, payment: insurance ? "CREDIT" : card.bill.payment, total: card.total });
         } catch (err) {
           const sure = /no invoice was made|is not closed|another job card/i.test(err.message);
           await store.txnFinish(txn.id, sure ? "failed" : "unknown", { error: clip(err.message, 300) });
@@ -330,17 +353,19 @@ const oneBill = insurance && own > 0 && job.answers.both_labour === ONE_BILL;
       const total = card.total;
       const inv = card.invoices.find((x) => x.Invoice_Number === number) || {};
       let irn = null;
-      const look = async () => dms("irn", { jc: job.jc, number, total });
+      const look = async () => dms(insurance ? "irn" : "open_invoice", { jc: job.jc, number, total }); // no GSTIN on a cash bill, so no IRN
       if (insurance) {
         const r = await look();
         if (!r.irn) throw new Halt("unknown", `No IRN yet: ${squash(r.comments) || (r.messages || []).join(" / ") || "no message"}`, { step: "irn", messages: [r.comments, ...(r.messages || [])].filter(Boolean) });
         if (r.status && !/active/i.test(r.status)) staff(`The IRN of invoice ${number} is ${r.status}. Please check.`);
         irn = r.irn;
         await note("irn", `IRN ${r.existing ? "was already there" : "made"}`);
-      } else staff(`Invoice ${number} is made. Please upload its copy.`);
+      } else await look();
       let pdf = null;
       for (let i = 0; i < 2 && !pdf; i++) {
         try { pdf = (await dms("pdf", { number })).pdf; } catch (err) {
+          // A bill without an IRN (cash) can come out of this report as an empty page.
+          if (i && /empty page/i.test(err.message)) staff(`Invoice ${number} of ${money(total)} is made in the DMS, but the DMS gives an empty PDF for it. Please print it from the DMS, then save the invoice number and the copy on this car.`);
           if (i) throw err;
           await signOut(); // the DMS opens its report window once per sign-in
           await reopen();
@@ -359,6 +384,8 @@ const oneBill = insurance && own > 0 && job.answers.both_labour === ONE_BILL;
         if (err.kind === "unknown") return { status: "unknown", step: err.step, messages: err.messages || [], message: err.message, failed_rule: err.failed_rule || null };
         return { status: err.kind, message: err.message, question: err.question || null };
       }
+      // Our own database said no: that is no DMS message, so there is no rule to learn. Nothing is made twice: the next run finds the invoice.
+      if (err.tracker) return { status: TECHNICAL.test(err.message) ? "wait" : "staff", message: `The Repair Tracker did not save this: ${clip(err.message, 300)}` };
       return { status: "unknown", step: "any", messages: [squash(err.message)], message: squash(err.message), broken: true };
     }
   }

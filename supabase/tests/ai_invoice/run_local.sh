@@ -15,6 +15,8 @@ N=supabase/migrations/20261232080000_bodyshop_ai_invoice_tracker_facts_DBL_0381.
 run "$N"; run "$N"
 P=supabase/migrations/20261232094000_bodyshop_ai_invoice_pv_insurers_DBL_0384.sql
 run "$P"; run "$P"
+C=supabase/migrations/20261232150000_bodyshop_ai_invoice_cash_save_DBL_0388.sql
+run "$C"; run "$C"
 run supabase/tests/ai_invoice/10_ai_invoice.test.sql
 echo "ok  AI invoice"
 run supabase/sql_checks/rollback/bodyshop_ai_invoice_tracker_facts_rollback_DBL_0381.sql

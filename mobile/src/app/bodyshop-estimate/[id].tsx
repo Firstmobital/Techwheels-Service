@@ -35,8 +35,9 @@ import { STEP_NAMES, istDate, istTime, nextStep } from '../../lib/bodyshopSteps/
 import { BIG_ESTIMATE, amountInput, estimateLeft, formatRupees, needsCustomerOk, parseRupees } from '../../lib/bodyshopSteps/estimateApp'
 import { clockText, formatRegNumber, shortJobCard, stepPosition, type ChipTone } from '../../lib/bodyshopSteps/trackerApp'
 import { approveBlock, approveText, estimateView, mediaLeft, type AiEstimate, type EstimateLine } from '../../lib/bodyshopSteps/aiEstimate'
-import { approveEstimate, chooseEstimateWay, loadAiEstimate, printEstimate, reopenEstimate, saveEstimateLines } from '../../lib/api/bodyshopAiEstimate'
+import { approveEstimate, chooseEstimateWay, loadAiEstimate, makeEstimateAgain, printEstimate, reopenEstimate, saveEstimateLines } from '../../lib/api/bodyshopAiEstimate'
 import { ChooseWay, CollectMedia, LinesPanel, StaffPanel, WorkingPanel } from '../../components/bodyshopTracker/estimate/AiEstimatePanels'
+import { CarPhotosSection } from '../../components/bodyshopTracker/CarPhotosSection'
 import { Button, C, Pill, Section, TopBar, U } from '../../components/bodyshopTracker/ui'
 
 const PAYMENT_LABEL: Record<string, string> = { insurance: 'Insurance', cash: 'Cash', foc: 'FOC' }
@@ -128,6 +129,8 @@ export default function EstimateScreen() {
   const customerOk = !!c.customer_approved
   const left = estimateLeft({ amount: savedAmount, hasDoc: !!doc, pt, customerOk })
   const gateLeft = checklist.filter((i) => !i.done)
+  const photosItem = checklist.find((i) => i.key === 'receive_photos')
+  if (photosItem && !photosItem.done) left.unshift('take the car photos')
   const next = nextStep(2, pt)
   const pos = stepPosition(2, pt)
   const reg = formatRegNumber(c.reg_number)
@@ -245,6 +248,13 @@ export default function EstimateScreen() {
     Alert.alert('Change this estimate?', `It becomes a draft again and needs a new approval.${needOk ? ' The customer already got the old amount: tell them the new one.' : ''}`, [
       { text: 'Go back', style: 'cancel' },
       { text: 'Change it', onPress: () => void run('ai', 'Not changed', () => reopenEstimate(c.id)) },
+    ])
+  }
+
+  function askAgain() {
+    Alert.alert('New photos and video?', `The AI makes this estimate again.${savedAmount ? ` ${formatRupees(savedAmount)} is taken off the car` : ' This draft is dropped'}${atStep2 ? '.' : ' and the car goes back to step 2.'}`, [
+      { text: 'Go back', style: 'cancel' },
+      { text: 'Make it again', style: 'destructive', onPress: () => void run('ai', 'Not changed', () => makeEstimateAgain(c.id)) },
     ])
   }
 
@@ -404,9 +414,13 @@ export default function EstimateScreen() {
           {ai && (view === 'approved' || view === 'done') && ai.can_approve && Number(c.step ?? 1) <= 4 ? (
             <Button label="Change the estimate" disabled={busy !== null} onPress={askReopen} />
           ) : null}
+          {ai && (view === 'draft' || view === 'approved' || view === 'done') && ai.can_approve && c.overall_status === 'active' && Number(c.step ?? 1) >= 2 && Number(c.step ?? 1) <= 4 ? (
+            <Button label="📷 New photos: AI makes it again" disabled={busy !== null} onPress={askAgain} />
+          ) : null}
           {view === 'form' ? (
             <>
               {ai?.enabled && ai.can_edit && atStep2 && !savedAmount ? <Button label="Let the AI make it from photos and video" disabled={busy !== null} onPress={startAi} /> : null}
+              {photosItem ? <CarPhotosSection cardId={c.id} done={photosItem.done} onChanged={load} /> : null}
               {amountSection}
               {docSection}
               {approvalSection}

@@ -102,7 +102,7 @@ export async function listRecoveryEmailSummaries(cardIds: number[]): Promise<Map
   return out
 }
 
-// ── One mail per overdue case to all insurers, and their replies (DBL-0386) ──
+// ── One mail per overdue case to all insurers, and their replies (DBL-0396) ──
 
 export type RecoveryBulkRow = {
   repair_card_id: number

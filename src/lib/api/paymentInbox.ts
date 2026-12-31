@@ -23,6 +23,8 @@ export interface InboxFile {
   phone: string | null
   insurance_company?: string | null
   claim_no?: string | null
+  /** Second claim numbers of the same repair (DBL-0386). */
+  other_claims?: string[]
   step?: number | null
   invoice_number: string | null
   invoice_amount: number | null
@@ -54,6 +56,8 @@ export interface DoRow {
   old_job: { job_card_no: string | null; branch: string | null; closed_on: string | null; bill: number | null; customer_name: string | null } | null
   /** false: mail_at is the day the mail was added here, its own date was not saved. */
   mail_dated: boolean
+  /** Other files of the same car. */
+  car_files?: InboxFile[]
 }
 
 export interface DisbursementRow {
@@ -89,6 +93,8 @@ export interface DisbursementRow {
   parts?: { card_id: number; reg_number: string | null; job_card_no: string | null; amount: number; note: string | null }[]
   /** The payment shows as posted because its file is fully paid, but this much of it is on no file. */
   rest_amount?: number
+  /** Other files of the same car. */
+  car_files?: InboxFile[]
 }
 
 /** A UPI or card receipt that was typed on the desk. */
@@ -337,6 +343,27 @@ export const searchDoMails = (cardId: number, search: string) =>
 export const linkDoMail = (cardId: number, eventId: number) => call<FileDoMail>('payment_inbox_link_do_mail', { p_repair_card_id: cardId, p_event_id: eventId })
 
 export const unlinkDoMail = (cardId: number) => call<FileDoMail>('payment_inbox_unlink_do_mail', { p_repair_card_id: cardId })
+
+/** One claim no. of a car, from its files, the mails and the insurance portal list. */
+export interface CarClaim {
+  claim_no: string
+  insurer: string | null
+  first_mail: string | null
+  last_mail: string | null
+  mails: number
+  loss_date: string | null
+  files: { id: number; job_card_no: string | null; received_at: string | null; second: boolean }[]
+  do_amount: number | null
+  paid: number | null
+}
+
+/** second: one more claim of this repair. correct: the claim no. on the file was wrong. remove: take a second one off. */
+export type SaveClaimMode = 'second' | 'correct' | 'remove'
+
+export const carClaims = (reg: string) => call<CarClaim[]>('payment_inbox_car_claims', { p_reg: reg })
+
+export const saveInboxClaim = (cardId: number, claimNo: string, mode: SaveClaimMode) =>
+  call<InboxFile>('payment_inbox_save_claim', { p_repair_card_id: cardId, p_claim_no: claimNo, p_mode: mode })
 
 export const applyInboxDo = (row: DoRow, fileId: number, amount: number, replace: boolean) =>
   call<{ action_id: number }>('payment_inbox_apply_do', {

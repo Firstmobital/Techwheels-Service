@@ -1,5 +1,100 @@
 # Project Handbook Change Log
 
+## 2026-12-31 - Receive the car: licence and PAN card details are read from the photo
+
+- When a licence (front or back) or PAN card is added in Repair Tracker step 1 (web and phone), its details are read and filled in: licence no., valid till, date of birth, RTO, driver's name and address (not when the owner was driving), PAN. "Read" on a saved paper does it again.
+- Typed answers are never overwritten: a different value on the photo is shown with "Use this". A licence of someone else than the owner, with "Owner" as driver, gives a warning.
+- For a firm the company PAN card is read, not a person's PAN card. Cash and FOC cars have no such fields, so nothing is read.
+- New edge function `bodyshop-paper-read` (staff who may work on step 1 of the car; the paper is opened with their own access). The photo goes to OpenAI, as the approval copies already do. Nothing is saved by the function. No database change.
+- Go live order: edge function, then web and phone app.
+
+## 2026-12-31 (Bodyshop: "Receive the car" takes all claim details, DBL-0392)
+
+- What changed: step 1 of the Repair Tracker is one form on the web and five short parts in the phone app: car, accident, driver, odometer, finish. It covers what the Claim Intimation page asks, plus the driver, the other party, PAN and occupation. "Fetch details" fills owner, car and policy from the RC service. Every paper has Photo and Upload.
+- What changed: answers save by themselves. The database lists what is left; the car moves to step 2 only when nothing is left. Cash and FOC cars skip accident, driver and claim form.
+- What changed: the insurer's own claim form is printed from the car, with driver, other party, date of birth, PAN and occupation when they are known.
+- What changed: car photos are no longer asked in step 1. Step 2 needs them: photos of the estimate count, and an approved AI estimate is enough. In the phone app they are taken on the estimate screen.
+- Why: owner request.
+- Limits: the licence details are typed, not read from the photo. City and state come from the pincode only for known areas. Bank details are not asked.
+- Live since 2026-12-31: web, database (DBL-0392), edge functions `claim-intimation-form` (version 6) and `bodyshop-tmi-intimation` (version 7). The phone app update is published too (production channel); a phone that has not updated yet cannot fill the new step 1.
+- Note: `bodyshop-tmi-intimation` version 7 is the earlier live version (pincode look-up, branch `claude/inspiring-allen-65iecm`, not on `main`) plus the photo change of DBL-0392. Do not deploy this function from `main` before that branch is merged.
+- Data/schema change: Yes (DBL-0392).
+
+## 2026-12-31 (Claim Intimation: Tata AIG's own claim form is filled)
+
+- Same as the first 5 insurers: only Tata AIG's own form is printed, filled. Its map is in `claimFormMaps.ts`. The payee name and email are printed; PAN and bank details stay blank.
+- Edge function `claim-intimation-form` must be deployed for this. No database change.
+
+## 2026-12-31 (Bodyshop: wrong invoice amounts corrected from DMS, DBL-0391)
+
+- What changed: every repair file was compared with the DMS accident invoice export. Five files had a wrong invoice amount (typed wrong, zero, or the invoice of another car) and now have their DMS invoice.
+- Why: owner request.
+- What changed: four files with the right amount but a wrong invoice date got the DMS date.
+- What changed: the DO of one of them was corrected to what the insurer paid (owner decision).
+- Limits: payments were not changed. Invoices of 30 and 31 December are not in the export.
+- Data/schema change: Yes (DBL-0391).
+
+## 2026-12-31 (Claim Intimation: the insurer's own claim form is filled, first 5 insurers)
+
+- For ACKO, Bajaj General, Magma, New India and Universal Sompo the PDF is only the insurer's own form with the details printed in their places; our own schedule page is no longer added. Other insurers are unchanged until their form has positions.
+- Positions are in `supabase/functions/_shared/claimFormMaps.ts`, one map per exact PDF file (SHA-256). A replaced blank form gets no map and falls back to the old way, so it needs a new map.
+- Bank details, PAN, date of birth, purpose of use, details of another driver and all discharge vouchers stay blank.
+- Edge function `claim-intimation-form` must be deployed for this. No database change.
+
+## 2026-12-31 (Claim Intimation page: the fields the TMI portal asks for)
+
+- What changed: the web page now asks for policy type (TMI / Non-TMI), city, state and pincode of the accident, type of loss, whether the vehicle was parked, the damaged side, and a clear Yes / No for injury or third party, and a clear Yes / No for police with police station, FIR / GD no. and date. For TMI cars these, the accident time and the policy no. are needed before the PDF is made. The PDF shows the full accident place and the damaged side.
+- Why: owner request. The page did not have everything that the TMI portal needs.
+- Limits: a draft can be saved incomplete. The page still does not file on the TMI portal. The mobile apps are not changed.
+- Impacted files: `src/pages/ClaimIntimationPage.tsx`, `src/lib/claimIntimationTmi.ts`, `src/lib/api/claimIntimationForm.ts`, `supabase/functions/_shared/claimIntimationSchema.ts`, `scripts/claim-intimation-rc.harness.ts`.
+- Data/schema change: No. Deploy the edge function `claim-intimation-form` before the web page, else the PDF leaves out the city, state, pincode, damaged side and police details.
+
+## 2026-12-31 (Bodyshop: missing invoices of old repairs filled from DMS, DBL-0387)
+
+- What changed: 389 old repair files got invoice no., date and amount from the DMS accident invoice export. Cancelled invoices and credit notes were left out. The insurance outstanding of these files now has an age in Bodyshop Recovery.
+- What changed: for these old files bill minus DO is not shown as customer due, on the server and in the Accounts and Recovery screens.
+- Why: owner request.
+- Limits: what the customers of the old files paid is not in the app. The screen part needs a deploy.
+- Data/schema change: Yes (DBL-0387).
+
+## 2026-12-31 (Payment Inbox: a car with several losses shows all its claims, DBL-0386)
+
+- What changed: when a mail's car has a file but the claim no. is another one, the DO and payment lists show the claim no. on the file and the other files of the car. The DO and payment windows list every claim no. of the car with date, DO, money paid and file.
+- What changed: the claim no. of the mail can be saved there as a second claim, or replace a wrong claim no. A second claim can be taken off again. The DO window offers the sum of both DOs. The file lists show claim numbers, and the search finds second claims. The car page shows second claims and other claims of the car.
+- Why: owner request.
+- Limits: a claim no. belongs to one file only. The screens need a deploy; the database part is live. The TMI portal list counts only after it is uploaded on its import page (the table is empty now).
+- Data/schema change: Yes (DBL-0386).
+
+## 2026-12-31 (Payment Inbox: every old repair has a file, DBL-0385)
+
+- What changed: the 55 "old repair" delivery orders got a repair file made from their DMS job, with the policy no. and customer name of the insurance portal list where it has them. 12 more delivery orders without a file were found the same way. 64 payments were posted.
+- What changed: one repair with two insurance claims is one file; its DO is the sum of both.
+- Why: owner request.
+- Limits: 25 delivery orders still have no file, because no DMS job was found for them. 30 of the new files have a DO but no payment mail in the inbox.
+- Data/schema change: Yes (DBL-0385).
+
+## 2026-12-31 (Payment Inbox: forwarded mails show their real date and all their claims, DBL-0384)
+
+- What changed: a mail that was forwarded later shows the date of the insurer's own mail. A mail with several delivery orders is read claim by claim; before, it was one row without claim no., car no. and amount. A DO mail without a car no. takes it from another mail of the same claim.
+- What changed: 75 old files without a DO amount got the amount paid as DO, and 85 payments were posted on 63 of them.
+- Why: owner request.
+- Limits: the mail window still says when the mail was received. When no mail names the car, the car no. stays blank. 26 old files keep no DO, because a part of their payment is not in the inbox.
+- Data/schema change: Yes (DBL-0384).
+
+## 2026-12-31 (Payment Inbox: files for cars repaired before the app, DBL-0383)
+
+- What changed: 323 repair files were made for old accident jobs from DMS whose insurer payment mails are in the inbox. Payments that show "No file" went from 762 to 158. 341 payments that fit their DO exactly were posted. A repair can now have a second claim no. (Tata AIG and IFFCO pay under another number), which the Payment Inbox reads.
+- Why: owner request, fewer open entries in Payment Inbox.
+- Limits: a file is made only when claim, car, dates and amount point to one job that has no file; a car with several claims gets one file per job. The files are delivered, no customer message was sent, and the invoice amount is left blank so that no old customer due appears (the DMS bill is in `bodyshop_old_job_files`). 101 of the files have no DO mail, so their payments are not posted. Claims whose mails do not name the car still have no file.
+- Data/schema change: Yes (DBL-0383).
+
+## 2026-12-31 (Payment Inbox: more insurer payments find their repair card, DBL-0382)
+
+- What changed: claim no., policy no. or insurer corrected on 132 repair cards, from the TMI portal Claim Status export and the insurers' own payment mails. Universal Sompo payments now match although their mails leave out the `/00001` of the claim no.
+- Why: owner request. Blank or mistyped claim numbers kept insurer payments off their files.
+- Limits: no car numbers were changed. One wrong DO was removed (card 1253). Two payments were moved at the owner's request: card 1219 to 1610 and card 1253 to 1219. The old values are in `bodyshop_card_claim_corrections`, so the change can be undone. Payment Inbox's 6 am posting can now post payments that match a corrected card.
+- Data/schema change: Yes (DBL-0382).
+
 ## 2026-12-30 (Payment Inbox: the rest of a payment is filled in on its own file)
 
 - What changed: with "Post the other ₹…", when the insurer still owes money on the payment's own file, the box fills in the rest of the payment and the TDS that is not booked yet. Before, the fields were empty and the box said that the file would get more than its DO.

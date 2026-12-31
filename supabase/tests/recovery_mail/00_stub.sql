@@ -1,4 +1,4 @@
--- Only what DBL-0386 touches, with the columns and rules of production.
+-- Only what DBL-0396 touches, with the columns and rules of production.
 DO $$ BEGIN CREATE ROLE anon; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN CREATE ROLE authenticated; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN CREATE ROLE service_role; EXCEPTION WHEN duplicate_object THEN NULL; END $$;

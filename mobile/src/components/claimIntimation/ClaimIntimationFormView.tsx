@@ -12,7 +12,7 @@ import {
   View,
 } from 'react-native'
 import * as FileSystem from 'expo-file-system/legacy'
-import * as Sharing from 'expo-sharing'
+import { openOrSharePdf } from '../../lib/openOrSharePdf'
 import { Icon } from '../ui/Icon'
 import { VoiceNoteRecorder } from '../driver/VoiceNotes'
 import {
@@ -64,31 +64,6 @@ const EDITABLE_RC_FIELDS: Array<{ key: string; label: string; multiline?: boolea
   { key: 'reg_authority', label: 'RTO Authority' },
   { key: 'present_address', label: 'Present Address', multiline: true },
 ]
-
-async function openOrSharePdf(url: string, fileName: string) {
-  if (Platform.OS === 'web') {
-    await Linking.openURL(url)
-    return
-  }
-  try {
-    const safe = fileName.replace(/[^a-zA-Z0-9._-]+/g, '_')
-    const target = `${FileSystem.cacheDirectory ?? ''}${safe}`
-    if (target) {
-      const dl = await FileSystem.downloadAsync(url, target)
-      if (dl.status === 200 && (await Sharing.isAvailableAsync())) {
-        await Sharing.shareAsync(dl.uri, {
-          mimeType: 'application/pdf',
-          dialogTitle: 'Share or Print Claim Form PDF',
-          UTI: 'com.adobe.pdf',
-        })
-        return
-      }
-    }
-  } catch {
-    // Fallback to opening signed PDF directly in browser/viewer
-  }
-  await Linking.openURL(url)
-}
 
 export function ClaimIntimationFormView({
   auth,

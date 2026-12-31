@@ -75,6 +75,11 @@ export async function reopenEstimate(cardId: number): Promise<void> {
   await call('bodyshop_ai_estimate_reopen', { p_card_id: cardId })
 }
 
+/** Back to the photos and video, so the AI makes the estimate again. The car goes back to step 2; the approved version stays in the history. */
+export async function makeEstimateAgain(cardId: number): Promise<void> {
+  await call('bodyshop_ai_estimate_make_again', { p_card_id: cardId })
+}
+
 /** Opens the phone's print screen with the estimate as it stands now. Nothing is approved or saved. */
 export async function printEstimate(cardId: number, rev: number): Promise<void> {
   const { data, error } = await supabase.functions.invoke('bodyshop-estimate-approve', { body: { card_id: cardId, rev, preview: true } })

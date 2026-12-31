@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# DBL-0386 on a throwaway LOCAL Postgres database. Never point this at production. Connection: the usual libpq variables.
+# DBL-0396 on a throwaway LOCAL Postgres database. Never point this at production. Connection: the usual libpq variables.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 DB=recovery_mail_test
@@ -14,10 +14,10 @@ def fn(path, name):
 print(fn('supabase/migrations/20261231710000_bodyshop_recovery_insurance_email_DBL_0342.sql', 'bodyshop_recovery_email_unsuitable'))
 print(fn('supabase/migrations/20261231720000_bodyshop_recovery_insurance_email_fixes_DBL_0342b.sql', 'bodyshop_recovery_email_finish'))
 PY
-M=supabase/migrations/20261232100000_bodyshop_recovery_bulk_mail_DBL_0386.sql
+M=supabase/migrations/20261232210000_bodyshop_recovery_bulk_mail_DBL_0396.sql
 run "$M"; run "$M" # safe to re-run
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/recovery_mail/10_recovery_mail.test.sql >/dev/null
 echo "ok  recovery mail"
-run supabase/sql_checks/rollback/bodyshop_recovery_bulk_mail_rollback_DBL_0386.sql
+run supabase/sql_checks/rollback/bodyshop_recovery_bulk_mail_rollback_DBL_0396.sql
 psql -d "$DB" -X -At -v ON_ERROR_STOP=1 -c "SELECT 1/(CASE WHEN (SELECT count(*) FROM pg_proc WHERE proname ~ 'recovery_(bulk|reply|replies|worker|mails|insurer|from|can)') = 0 THEN 1 ELSE 0 END)" >/dev/null
 echo "ok  rollback"

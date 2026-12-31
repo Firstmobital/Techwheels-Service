@@ -48,6 +48,20 @@ export type ClaimIntimationAccidentData = {
   customer_email: string
   workshop_branch: string
   remarks: string
+  /** Asked by the TMI portal; kept apart from accident_place. */
+  policy_type: '' | 'TMI' | 'Non-TMI'
+  accident_city: string
+  accident_state: string
+  accident_pincode: string
+  loss_type: '' | 'partial' | 'total' | 'theft'
+  vehicle_parked: '' | 'yes' | 'no'
+  damage_sides: string[]
+  /** '' = not answered yet. third_party_injury is kept the same for the mobile apps and the PDF. */
+  third_party: '' | 'yes' | 'no'
+  /** '' = not answered yet; police_reported is kept the same. The FIR / GD no. is police_fir_no. */
+  police_case: '' | 'yes' | 'no'
+  police_station: string
+  police_fir_date: string
 }
 
 export type ClaimIntimationSummaryRow = {
@@ -134,6 +148,17 @@ export function emptyAccidentData(): ClaimIntimationAccidentData {
     customer_email: '',
     workshop_branch: 'Sitapura',
     remarks: '',
+    policy_type: '',
+    accident_city: '',
+    accident_state: '',
+    accident_pincode: '',
+    loss_type: '',
+    vehicle_parked: '',
+    damage_sides: [],
+    third_party: '',
+    police_case: '',
+    police_station: '',
+    police_fir_date: '',
   }
 }
 
@@ -291,6 +316,11 @@ export async function generateClaimFormPdf(input: {
     action: 'generate_pdf',
     ...input,
   })
+}
+
+/** The saved application on the insurance company's form (nothing is sent or changed). */
+export async function printClaimForm(id: number): Promise<GeneratedPdfInfo> {
+  return (await invokeClaimFn<{ pdf: GeneratedPdfInfo }>({ action: 'generate_pdf', id })).pdf
 }
 
 export async function downloadClaimFormPdf(id: number): Promise<{ url: string; file_name: string | null; mode: string | null }> {

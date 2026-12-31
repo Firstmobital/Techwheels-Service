@@ -1,5 +1,5 @@
 /**
- * bodyshop-recovery-worker — sends queued insurance payment reminders, one mail per case, and reads the replies (DBL-0386).
+ * bodyshop-recovery-worker — sends queued insurance payment reminders, one mail per case, and reads the replies (DBL-0396).
  * Called by pg_cron without input. It only sends what bodyshop_recovery_bulk_queue() put in the queue for a signed-in user.
  */
 import { createClient } from 'npm:@supabase/supabase-js@2'

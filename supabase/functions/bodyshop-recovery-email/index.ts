@@ -1,6 +1,6 @@
 /**
  * bodyshop-recovery-email — insurance payment recovery follow-up from bodyshop.techwheels@gmail.com (DBL-0342).
- * { action: 'reply', card_id, reply_id, text, attach_invoice } answers an insurer's mail in its conversation (DBL-0386).
+ * { action: 'reply', card_id, reply_id, text, attach_invoice } answers an insurer's mail in its conversation (DBL-0396).
  * { action: 'send', card_id, to, cc, subject, html, text, preview_text, seen_last_sent, attach_invoice, confirm }
  */
 import { createClient } from 'npm:@supabase/supabase-js@2'

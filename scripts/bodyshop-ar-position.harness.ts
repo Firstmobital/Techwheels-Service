@@ -120,4 +120,16 @@ approx(tds.insurance_applied, 7000)
 approx(tds.tds_recognized, 500)
 approx(tds.insurance_cash_applied, 6500)
 
+// Customer share settled per server (old job, FOC): the bill above the DO is no customer due.
+const settled = deriveBodyshopArPosition({
+  invoice_amount: 10000,
+  do_amount: 7000,
+  do_status: 'received',
+  customer_settlement_kind: 'none',
+  customer_diff_amount: 0,
+})
+approx(settled.customer_due, 0)
+approx(settled.insurance_due, 7000)
+approx(settled.total_outstanding, 7000)
+
 console.log('bodyshop-ar-position.harness: ok')

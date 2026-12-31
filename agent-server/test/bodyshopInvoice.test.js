@@ -34,8 +34,10 @@ function world({ job = {}, dms = {}, refusals = [], rules = RULES, ledger = {} }
     account: (b) => { assert.match(b.phone, /^\d{10}$/); d.accounts.push(b.account); return { made: true }; },
     labour: (b) => {
       d.jobs = d.jobs.map((j) => (j.TM_Job_Code_Picked === b.code ? j : { ...j, Status: (b.finished || []).includes(j.TM_Job_Code_Picked) ? "Done" : "Cancelled-NotRequired" }));
-      d.jobs = [...d.jobs.filter((j) => j.TM_Job_Code_Picked !== b.code), { TM_Job_Code_Picked: b.code, TM_Billing_Type: b.billing, Status: "Done", TM_Extra_Charge: `Rs.${b.amount}.00` }];
-      d.labour = Math.round(b.amount * 1.18 * 100) / 100; d.job_entry = false; return { jobs: d.jobs, ...facts() };
+      const keep = (b.keep || []).map((k) => ({ TM_Job_Code_Picked: k.code, TM_Remarks: k.remarks, TM_Billing_Type: "PAID", Status: "Done", TM_Extra_Charge: "Rs.550.00" }));
+      d.jobs = [...keep, ...d.jobs.filter((j) => j.TM_Job_Code_Picked !== b.code && !(b.keep || []).some((k) => k.code === j.TM_Job_Code_Picked)), { TM_Job_Code_Picked: b.code, TM_Billing_Type: b.billing, Status: "Done", TM_Extra_Charge: `Rs.${b.amount}.00` }];
+      if (b.customer) d.jobs.push({ TM_Job_Code_Picked: b.code, TM_Billing_Type: "PAID", Status: "Done", TM_Extra_Charge: `Rs.${b.customer}.00`, TM_Remarks: "CUSTOMER SHARE LABOUR" });
+      d.labour = Math.round((b.amount + (b.customer || 0) + 550 * keep.length) * 1.18 * 100) / 100; d.job_entry = false; return { jobs: d.jobs, ...facts() };
     },
     job_entry: (b) => { d.job_entry = b.on; return {}; },
     check_parts: () => facts(),
@@ -46,6 +48,7 @@ function world({ job = {}, dms = {}, refusals = [], rules = RULES, ledger = {} }
     close: () => { const no = refusals.find((r) => !r.fixed(d)); if (no) return { closed: false, messages: [no.says] }; d.status = "Closed"; return { closed: true, ...facts() }; },
     invoice: (b) => { assert.equal(b.total, total()); assert.equal(b.account, d.account); d.made = (d.made || 0) + 1; d.invoices = [{ Invoice_Number: "EMBTAI2627099931", Invoice_Date: "30/12/2026", Status: "New" }]; return { existing: false, invoices: d.invoices }; },
     irn: (b) => { assert.equal(b.total, total()); const existing = !!d.irn; d.irn = d.irn || "a".repeat(64); return { existing, irn: d.irn, status: "Active", comments: "IRN Generated" }; },
+    open_invoice: (b) => { assert.equal(b.total, total()); return { irn: "" }; },
     pdf: () => ({ pdf: Buffer.from("%PDF-1.4 test").toString("base64") }),
     look: () => ({ fields: ["Key No = (empty)"], buttons: ["Performed Jobs:Refresh"], tabs: ["Performed Jobs"] }),
   };
@@ -167,10 +170,13 @@ test("it never bills what is not certain", async () => {
     [{ job: { labour_customer: 5000, answers: { both_labour: BOTH_LABOUR.choices[1] } } }, "staff", /two separate bills/],
     [{ job: { insurance_company: "Some New Insurer" } }, "staff", /not in the invoice list/],
     [{ job: { payment_type: "cash", labour_customer: 9000, labour_insurance: 0 } }, "staff", /Cash jobs/],
+    [{ job: { payment_type: "cash", cash_enabled: true, labour_customer: 9000, labour_insurance: 0 }, dms: { account: "ICICI C/O TEST ONE", contact: "" } }, "staff", /must be the customer/],
+    [{ job: { payment_type: "cash", cash_enabled: true, labour_customer: 9000, labour_insurance: 0 }, dms: { payment: "CREDIT" } }, "staff", /payment type CASH/],
     [{ dms: { qc: [] } }, "wait", /QC/],
     [{ dms: { parts_entry: false } }, "wait", /not marked as done/],
     [{ dms: { parts_entry: false }, job: { parts_entry_done: true } }, "wait", /Parts entry/],
     [{ dms: { parts_entry: false, open: ["BUMPER (Open)"] }, job: { parts_entry_done: true, logins: { parts: "p" } } }, "wait", /not issued.*BUMPER/],
+    [{ dms: { status: "Closed", labour: 17700, account: `${HDFC.account} C/O TEST ONE`, gstin: HDFC.gstin, payment: "CREDIT", contact: "" } }, "staff", /closed with labour Rs 15,000 .* says Rs 20,000/],
     [{ dms: { status: "Closed", labour: 23600, account: "ICICI C/O TEST ONE", gstin: "08AAACI7904G1ZN", payment: "CREDIT", contact: "" } }, "staff", /bill-to/],
   ];
   for (const [o, status, text] of cases) {
@@ -191,11 +197,35 @@ test("parts entry marked done in the Repair Tracker is ticked in the DMS by the 
   assert.equal(w.d.made, 1);
 });
 
+test("a cash car is billed to the customer, without IRN, and its copy is saved", async () => {
+  const w = world({ job: { payment_type: "cash", cash_enabled: true, insurance_company: "", labour_customer: 9000, labour_insurance: 0 }, dms: { account: "MSME" } });
+  const r = await w.run();
+  assert.equal(r.status, "done", r.message);
+  assert.equal(w.d.made, 1);
+  assert.equal(w.d.jobs.at(-1).TM_Billing_Type, "PAID");
+  assert.ok(!w.log.includes("irn") && !w.log.includes("bill_to"));
+  assert.equal(w.files.length, 1);
+});
+
+test("PV: other labour typed on the job card is asked about, then kept or removed; no quality check page is needed", async () => {
+  const make = (answers) => world({ job: { kind: "PV", labour_code: "OTFIT", answers }, dms: { qc: null, jobs: [{ TM_Job_Code_Picked: "980016", TM_Remarks: "WHEEL ALIGNMENT", TM_Billing_Type: "PAID", Status: "Done", TM_Extra_Charge: "Rs.550.00" }] } });
+  let w = make({}), r = await w.run();
+  assert.equal(r.status, "staff");
+  assert.match(r.message, /WHEEL ALIGNMENT Rs 550/);
+  w = make({ other_labour: "Keep it on the invoice" }); r = await w.run();
+  assert.equal(r.status, "done", r.message);
+  assert.equal(w.d.labour, 24249); // (20000 + 550) + 18%
+  w = make({ other_labour: "Remove it" }); r = await w.run();
+  assert.equal(r.status, "done", r.message);
+  assert.equal(w.d.labour, 23600);
+});
+
 test("both labour amounts on one bill, when staff says so", async () => {
   const w = world({ job: { labour_insurance: 13000, labour_customer: 750, answers: { both_labour: BOTH_LABOUR.choices[0] } } });
   const r = await w.run();
   assert.equal(r.status, "done", r.message);
   assert.equal(w.d.labour, 16225); // (13000 + 750) + 18%
+  assert.deepEqual(w.d.jobs.map((j) => [j.TM_Billing_Type, j.TM_Extra_Charge]), [["INSURANCE", "Rs.13000.00"], ["PAID", "Rs.750.00"]]);
 });
 
 test("check mode looks and changes nothing", async () => {

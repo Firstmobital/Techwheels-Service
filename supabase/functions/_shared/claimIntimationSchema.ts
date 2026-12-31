@@ -112,6 +112,33 @@ export type ClaimIntimationAccidentData = {
   customer_email: string
   workshop_branch: string
   remarks: string
+  // Web page only (TMI portal fields); older applications and the mobile apps do not send them.
+  policy_type?: string
+  accident_city?: string
+  accident_state?: string
+  accident_pincode?: string
+  loss_type?: string
+  vehicle_parked?: string
+  damage_sides?: string[]
+  third_party?: string
+  police_case?: string
+  police_station?: string
+  police_fir_date?: string
+  // Asked in "Receive the car" (Repair Tracker step 1), DBL-0392; checked by the database (bodyshop_receive_left).
+  driver_type?: string
+  driver_relation?: string
+  driver_mobile?: string
+  driver_address?: string
+  driver_dob?: string
+  dl_issuing_rto?: string
+  persons_in_car?: string
+  vehicle_use?: string
+  customer_pan?: string
+  customer_occupation?: string
+  tp_vehicle_no?: string
+  tp_name?: string
+  tp_mobile?: string
+  tp_injured?: string
 }
 
 export type ClaimIntimationFormPayload = {
@@ -318,6 +345,17 @@ export function buildSemanticFieldValues(payload: ClaimIntimationFormPayload): R
   const damagedText = Array.isArray(acc.damaged_parts) && acc.damaged_parts.length
     ? acc.damaged_parts.join(', ')
     : ''
+  const firDate = cleanText(acc.police_fir_date).split('-').reverse().join('/')
+  const policeText = acc.police_reported
+    ? [cleanText(acc.police_station), cleanText(acc.police_fir_no), firDate && `dated ${firDate}`].filter(Boolean).join(', ')
+    : ''
+  const sidesText = Array.isArray(acc.damage_sides)
+    ? acc.damage_sides.map((s) => cleanText(s).replace(/_/g, ' ')).filter(Boolean).join(', ')
+    : ''
+  // the place as typed, plus city, state and pincode where the place does not already name them
+  const accidentPlace = [acc.accident_place, acc.accident_city, acc.accident_state, acc.accident_pincode]
+    .map(cleanText)
+    .reduce((all, part) => (!part || all.toLowerCase().includes(part.toLowerCase()) ? all : all ? `${all}, ${part}` : part), '')
   const nowIst = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10).split('-').reverse().join('/')
 
   return {
@@ -368,18 +406,18 @@ export function buildSemanticFieldValues(payload: ClaimIntimationFormPayload): R
     financer: cleanText(rc.rc_financer),
     is_commercial: rc.is_commercial === true ? 'Commercial' : 'Private',
     driver_name: driverName,
-    driver_relation: acc.driver_same_as_owner ? 'Self (Insured / Owner)' : 'Authorized Driver',
+    driver_relation: acc.driver_same_as_owner ? 'Self (Insured / Owner)' : (cleanText(acc.driver_relation) || 'Authorized Driver'),
     dl_no: cleanText(acc.dl_no).toUpperCase(),
     dl_valid_till: cleanText(acc.dl_valid_till),
     accident_date: cleanText(acc.accident_date),
     accident_time: cleanText(acc.accident_time),
     accident_datetime: accDateTime,
-    accident_place: cleanText(acc.accident_place),
+    accident_place: accidentPlace,
     cause_of_loss: cleanText(acc.cause_of_loss),
-    damaged_parts: damagedText,
+    damaged_parts: [damagedText, sidesText && `Side: ${sidesText}`].filter(Boolean).join('; '),
     odometer_km: cleanText(acc.odometer_km),
     police_reported: acc.police_reported ? 'Yes' : 'No',
-    police_fir_no: cleanText(acc.police_fir_no),
+    police_fir_no: policeText,
     third_party_injury: acc.third_party_injury ? 'Yes' : 'No',
     workshop_name: workshopName,
     workshop_branch: branch,

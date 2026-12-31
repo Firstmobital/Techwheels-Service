@@ -42,7 +42,7 @@ Waits and looks again by itself (`ai_os_wait_next`): Repair QC not done, parts e
 
 `final_labour_customer_amount` + `final_labour_insurance_amount` (before GST, 0 if none) = `reinspection_final_labour_amount`. Insurance cars: step 6 (web and
 app). Cash cars: step 7 (web). Older phone apps keep working: one amount goes to the payer.
-**Both above 0 on one car:** the car page asks "One bill or two?" (owner, 2026-12-31). One bill = the insurer gets both amounts together. Two bills are not
+**Both above 0 on one car:** the car page asks "One bill or two?" (owner, 2026-12-31). One bill = one invoice to the insurer with two labour lines: the insurance's share INSURANCE, the customer's share PAID. Two bills are not
 automated: a DMS job card has one bill-to. The script then changes nothing and asks staff to make both.
 
 ## Never twice, never wrong
@@ -63,6 +63,14 @@ automated: a DMS job card has one bill-to. The script then changes nothing and a
 EV uses the login the other EV employees use already (changed after the migration, 2026-12-30): one name per DMS user, so that the lease keeps two
 employees from using one user at the same time. Never save the same DMS user under a second name.
 
+One login may do the work of another position (`invoice_logins`): PV uses `tata-pv-dms-billing` also as service manager. The parts login stays, because only
+it can tick the parts entry.
+
+PV job card (seen 31 Dec 2026): the job card number is not in the service request list but in the box below it; there is no quality check page and the DMS bills
+without it; invoice, IRN, report and account form are as in EV. Other labour with a typed amount (e.g. wheel alignment) is asked about on the car: keep or remove.
+
+Campaign "Done" (seen 31 Dec 2026): the DMS takes it only when the campaign job is done and its parts are shipped on the job card. Else only "Not Completed" with a reason.
+
 Best its own users: a login that a person uses at the same time gives a Session Warning, and the script waits.
 
 ## Go live (each step needs the owner's go-ahead)
@@ -79,7 +87,8 @@ The AI account must be signed in even though it is seldom used: the task queue o
 
 ## Not done yet
 
-- Cash cars (`cash_enabled = false`), both labour amounts on one car, insurers not in the list (e.g. Go Digit, Future Generali).
+- Two separate bills for one car; insurers not in the list.
+- Cash cars (`cash_enabled`): billed to the customer on the job card, payment CASH, no GSTIN, so no IRN. The bill-to is never changed: if it is not so, staff corrects it.
 - The claim form is not read again: the insurer is taken from the Repair Tracker, where a person checked it.
 - The app shows the two labour amounts, but not yet the "AI invoice" box or the labour of cash cars.
 
