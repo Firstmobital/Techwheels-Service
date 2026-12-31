@@ -24,7 +24,7 @@ import { clip } from "../adapters/transcript.js";
 import { frameUntrusted } from "../untrusted.js";
 import { createBrowserClient, browserConfig } from "../browser/client.js";
 import { browserSessionId, dmsLoginCredential } from "../dmsBrowser.js";
-import { managedDms, noteEdit } from "../dmsLogin.js";
+import { managedDms, noteClick, noteEdit } from "../dmsLogin.js";
 import { liveAuthorization, checkAuthorisedEdit, workflowPolicy } from "./liveAuth.js";
 
 // A page is not screenshotted while it shows a password field or an editable
@@ -441,6 +441,7 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
         const dialogTexts = dialogTextsFor(d?.name, policy.acceptDialogs);
         let r;
         try {
+          noteClick(task?.id, d?.name);
           if (kind || /(:New\b|:Submit\b|:Update\b|New Job Card)/i.test(d?.name || "")) noteEdit(task?.id);
           r = await client.act(id, { action: "click", ref: String(ref), double: !!double, acceptDialog: !!accept_dialog, ...(dialogTexts.length ? { dialogTexts } : {}), allowedHosts: policy.allowedHosts });
         } catch (err) {

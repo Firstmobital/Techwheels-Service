@@ -4,7 +4,7 @@ import "./scopedTables.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { runTask } from "../src/harness.js";
-import { endDmsSessions, forgetRefused } from "../src/dmsLogin.js";
+import { endDmsSessions, endedCleanly, forgetRefused, noteClick, noteEdit } from "../src/dmsLogin.js";
 import { createMemoryStore, makeAgent } from "./memoryStore.js";
 
 const HOST = "carsdms.example";
@@ -235,4 +235,16 @@ test("server stop: a running task is finished, not cut off, and its DMS session 
   await stopped;
   assert.equal(w.one(t.id).status, "completed");
   free(w);
+});
+
+test("a search is not a change: the next task goes on in the session; a real change before it still counts", () => {
+  const ok = (id) => endedCleanly({ id, status: "completed", output: "CHECK DONE" });
+  noteClick("s1", "Service Requests:Query"); noteEdit("s1"); noteClick("s1", "Service Requests:Go");
+  assert.equal(ok("s1"), true);
+  noteEdit("s2"); noteClick("s2", "Service Requests:Query"); noteEdit("s2"); noteClick("s2", "Service Requests:Go");
+  assert.equal(ok("s2"), false, "typed before the search");
+  noteClick("s3", "Service Requests:Query"); noteClick("s3", "Service Requests:New"); noteEdit("s3"); noteClick("s3", "Service Requests:Go");
+  assert.equal(ok("s3"), false, "a new row is a change");
+  noteClick("s4", "Service Requests:Query"); noteClick("s4", "Service Requests:Go"); noteEdit("s4");
+  assert.equal(ok("s4"), false, "typed after the search");
 });
