@@ -2,14 +2,18 @@
 // interactive elements with data-twref="<frame>-<n>" and returns a compact
 // description of each, plus the frame's visible text. Password values are
 // never returned.
-export function snapshotFrame(frameIndex) {
+// full: nothing is left out (every element, value, choice and all text). Only the
+// name of a box around other controls is cut, and marked "…": its text is in the
+// page text anyway.
+export function snapshotFrame({ frameIndex, full = false }) {
   const SEL = [
     "a[href]", "button", "input:not([type=hidden])", "select", "textarea",
     "[role=button]", "[role=link]", "[role=tab]", "[role=menuitem]", "[role=option]",
     "[role=checkbox]", "[role=combobox]", "[role=gridcell]", "[role=treeitem]",
     "[onclick]", "[contenteditable=true]", "[tabindex]:not([tabindex='-1'])",
   ].join(",");
-  const clean = (s, n = 80) => String(s || "").replace(/\s+/g, " ").trim().slice(0, n);
+  const clean = (s, n = 80) => { const t = String(s || "").replace(/\s+/g, " ").trim(); return full ? t : t.slice(0, n); };
+  const nameOf = (el) => { const t = clean(el.innerText); return full && t.length > 80 && el.querySelector(SEL) ? `${t.slice(0, 80)}…` : t; };
   const visible = (el) => {
     const r = el.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) return false;
@@ -36,13 +40,13 @@ export function snapshotFrame(frameIndex) {
   const out = [];
   let n = 0;
   for (const el of document.querySelectorAll(SEL)) {
-    if (out.length >= 400) break;
+    if (!full && out.length >= 400) break;
     if (el.closest(".chosen-container") || (!visible(el) && !drawn(el))) continue;
     const ref = `${frameIndex}-${++n}`;
     el.setAttribute("data-twref", ref);
     const tag = el.tagName.toLowerCase();
     const role = el.getAttribute("role") || (tag === "a" ? "link" : tag === "select" ? "select" : tag === "textarea" ? "textbox" : tag === "input" ? (el.type || "text") : tag);
-    let name = clean(labelOf(el)) || (tag === "select" ? "" : clean(el.innerText)) || clean(el.getAttribute("name") || el.id, 40);
+    let name = clean(labelOf(el)) || (tag === "select" ? "" : nameOf(el)) || clean(el.getAttribute("name") || el.id, 40);
     if (el.type === "radio" && el.name && name !== el.name) name = `${name} (${clean(el.name, 40)})`; // "Yes" alone does not say which question
     let value = "";
     if (tag === "input" || tag === "textarea") value = el.type === "password" ? (el.value ? "••••" : "") : clean(el.value, 60);
@@ -50,8 +54,9 @@ export function snapshotFrame(frameIndex) {
     const flags = [el.disabled ? "disabled" : "", el.readOnly ? "readonly" : "", el.checked ? "checked" : "", document.activeElement === el ? "focused" : ""].filter(Boolean).join(",");
     let choices = "";
     if (tag === "select") {
+      const most = full ? Infinity : 40;
       const all = Array.from(el.options, (o) => clean(o.text)).filter(Boolean);
-      choices = ` choices: ${all.slice(0, 40).map((t) => JSON.stringify(t)).join(", ") || "(none)"}${all.length > 40 ? ` and ${all.length - 40} more` : ""}`;
+      choices = ` choices: ${all.slice(0, most).map((t) => JSON.stringify(t)).join(", ") || "(none)"}${all.length > most ? ` and ${all.length - most} more` : ""}`;
     }
     out.push(`[${ref}] ${role} "${name}"${value ? ` value="${value}"` : ""}${flags ? ` (${flags})` : ""}${choices}`);
   }

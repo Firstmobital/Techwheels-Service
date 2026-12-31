@@ -1,5 +1,22 @@
 # Project Handbook Change Log
 
+## 2026-12-31 (AI OS: no artificial limits for employees on our own AI servers, DBL-0394)
+
+- What changed: for provider "Self-Hosted AI / Ollama" there is no limit on turns, tool calls, task time, answer time, answer length, instructions, knowledge or page text. Context follows the model. A task stops only when cancelled, when it goes round in circles, or for a real fault, and says which.
+- Why: owner policy. The server is ours, so a slow and complete run is better than a fast and cut one.
+- Same policy in Sales: the policy, the adapter and their test are the same files in TECHWHEELS-WEB. The shared AI gateway there gets a real "no limit" mode (`x-tw-timeout-ms: none`) and passes answers on while they are written.
+- Status: the shared gateway and the database change are live since 2026-12-31. The new runners and web pages are not deployed yet, so the old time limits still apply. Order: `docs/ai-os-platform/SELF_HOSTED_AI.md`, "Update both CRMs together". Other providers are unchanged.
+- Impacted files: `agent-server/src/selfHostedPolicy.js`, `harness.js`, `adapters/selfHosted.js`, `browser-host/src/snapshot.js`, AI OS forms, `docs/ai-os-platform/SELF_HOSTED_AI.md`.
+- Data/schema change: Yes, applied 2026-12-31 (DBL-0394).
+
+## 2026-12-31 (Insurance Company Outstanding: one button mails every overdue case, replies on the case, DBL-0396)
+
+- "Email insurance companies" asks above 30 or above 45 days and sends one separate mail per case to the insurer, surveyor in CC, from bodyshop.techwheels@gmail.com. The mail says the payment has not been received in our bank account; the single-case email uses the same words.
+- Limits: 200 mails in 24 hours (setting `recovery_mail_daily_cap`), no second mail for a case within 7 days. Cases without an insurer email are listed and left out.
+- Replies are read by the new edge function `bodyshop-recovery-worker`. The first 5 lines show on the case, where staff can answer. A confirmed payment goes to the Payment Inbox as payment advice; its own rules post it.
+- Off switches in `insurance_recon_settings`: `recovery_bulk_mail`, `recovery_reply_read`.
+- Data/schema change: Yes (DBL-0396).
+
 ## 2026-12-31 (Bodyshop: "Receive the car" asks less, claim mail from step 1, DBL-0395)
 
 - Fix: the mobile number shown from the repair card was marked wrong ("10 digits, starting with 6, 7, 8 or 9") until it was typed again. It now counts, and it is saved for the claim form.

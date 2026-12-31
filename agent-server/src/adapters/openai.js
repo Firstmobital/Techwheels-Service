@@ -37,7 +37,7 @@ export function createOpenAIAdapter({ apiKey, fetchImpl = fetch, baseUrl = "http
     },
     async complete({ model, system, transcript, tools, maxTokens = 16000, signal, responseSchema }) {
       if (!apiKey) throw new ProviderError("This OpenAI account has no API key");
-      const body = { model, messages: toOpenAIMessages(system, transcript), max_completion_tokens: maxTokens };
+      const body = { model, messages: toOpenAIMessages(system, transcript), ...(maxTokens ? { max_completion_tokens: maxTokens } : {}) }; // null: no limit (our own servers)
       if (tools.length) body.tools = tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.input_schema } }));
       if (responseSchema) body.response_format = { type: "json_schema", json_schema: { name: "answer", schema: responseSchema } };
       const res = await fetchImpl(`${baseUrl}/chat/completions`, {

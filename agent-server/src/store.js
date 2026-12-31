@@ -16,7 +16,7 @@ export function monthStartIst(now = new Date()) {
   return new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), 1) - 330 * 60_000);
 }
 
-const INFERENCE_COLS = "id, runtime, label, host_id, auth_method, status, status_detail, credential_revision, is_default, last_signed_in_at, endpoint_url, server_kind, max_concurrency, request_timeout_seconds, max_retries, context_tokens, server_info";
+const INFERENCE_COLS = "id, runtime, label, host_id, auth_method, status, status_detail, credential_revision, is_default, last_signed_in_at, endpoint_url, server_kind, max_concurrency, request_timeout_seconds, max_retries, context_tokens, context_auto, server_info";
 
 export function createSupabaseStore(cfg) {
   const db = createClient(cfg.supabaseUrl, cfg.serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -123,11 +123,13 @@ export function createSupabaseStore(cfg) {
         { onConflict: "connector_id,agent_id" }), "save engine cursor");
     },
 
+    // limit null: all of it (employees on our own servers).
     async contextKnowledge(agent, limit = 12) {
-      const rows = check(await db.from("ai_os_knowledge").select("id,scope,department,agent_id,kind,title,content,pinned,updated_at")
+      const q = db.from("ai_os_knowledge").select("id,scope,department,agent_id,kind,title,content,pinned,updated_at")
         .eq("archived", false)
         .or(`scope.eq.global,and(scope.eq.department,department.eq.${agent.department}),and(scope.eq.agent,agent_id.eq.${agent.id})`)
-        .order("pinned", { ascending: false }).order("updated_at", { ascending: false }).limit(limit), "knowledge");
+        .order("pinned", { ascending: false }).order("updated_at", { ascending: false });
+      const rows = check(await (limit ? q.limit(limit) : q), "knowledge");
       return rows || [];
     },
     async searchKnowledge(agent, query, limit = 8) {

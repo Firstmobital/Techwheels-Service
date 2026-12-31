@@ -121,7 +121,7 @@ export function createInferenceHost({ cfg, store, edge, client, runOptions }) {
   async function cloud(req, why) {
     const ec = req.agent.engine_config || {};
     const { adapter, account } = await edge.resolve({ ...req.agent, provider: "OpenAI API", provider_account_id: ec.fallback_account_id }, "openai_api");
-    const res = await adapter.complete({ ...req, model: ec.fallback_model, responseSchema: ec.response_schema });
+    const res = await adapter.complete({ ...req, maxTokens: req.maxTokens || 16000, model: ec.fallback_model, responseSchema: ec.response_schema });
     if (why) await store.log({ actor_type: "runner", actor_agent: req.agent.id, action: "inference.cloud_fallback", entity_type: "task", entity_id: req.task?.id, summary: `Used ${ec.fallback_model} instead: ${why}`.slice(0, 480) });
     return { ...res, provider: `OpenAI API (${account.label})`, provider_account_id: account.id, route: "cloud" };
   }

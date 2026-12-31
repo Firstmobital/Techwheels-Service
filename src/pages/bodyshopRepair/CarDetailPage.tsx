@@ -42,6 +42,7 @@ import { QuickAction } from './CarQuickActions'
 import { hasQuickAction } from './carQuickKeys'
 import { DAMAGE_TONES, damageTone, fmtDate, fmtDateTime, fmtRelativeDay, fromIstInput, inr, titleCase, toIstInput } from './carFormat'
 import { CarSections } from './CarSections'
+import { CaseRecoveryReplies } from '../../components/BodyshopRecoveryReplies'
 import { OtherPapers, ReceiveCarForm } from './ReceiveCarForm'
 import { useCarDetail, type CarDetail } from './useCarDetail'
 import { useTrackerAccess } from './useTrackerAccess'
@@ -422,6 +423,7 @@ export default function CarDetailPage() {
           </aside>
 
           <div className="rtc-col">
+            <CaseRecoveryReplies cardId={card.id} className="rtc-card" />
             {receiving && (
               <ReceiveCarForm
                 key={card.id}

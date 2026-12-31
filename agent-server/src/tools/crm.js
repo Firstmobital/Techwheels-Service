@@ -108,7 +108,7 @@ export function planCrmQuery(agent, input = {}) {
   };
 }
 
-export async function runCrmQuery(client, plan) {
+export async function runCrmQuery(client, plan, fit = clip) {
   const embed = plan.branch?.embed ? `,${branchEmbed(plan.branch.embed)}` : "";
   let select;
   let opts;
@@ -131,7 +131,7 @@ export async function runCrmQuery(client, plan) {
     return JSON.stringify({ table: plan.table, group_by: plan.groupBy, groups, scanned: data?.length || 0, complete: (data?.length || 0) < MAX_GROUP_SCAN });
   }
   const rows = (data || []).map((r) => { if (plan.branch?.embed) delete r[plan.branch.embed.relation]; return r; });
-  return clip(JSON.stringify({ table: plan.table, rows, returned: rows.length }), 30000);
+  return fit(JSON.stringify({ table: plan.table, rows, returned: rows.length }), 30000);
 }
 
 // ── Deterministic audits (public.ai_os_runner_audit) ─────────────────────────

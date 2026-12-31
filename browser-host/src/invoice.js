@@ -347,13 +347,12 @@ const OPS = {
     if (!["CREDIT", "CASH"].includes(payment)) fail("The payment type is not valid.");
     await tab(page, "More Info");
     await mustBe(page, jc);
-    // Billing Category "Individual" locks the account: it is set to "Account" first then.
-    if ((await read(page, "Account")) !== name && !(await field(page, "Account").isEditable())) {
+    // The box may be read-only while its pick list still opens: only its OK button tells if this login may change it.
+    if ((await read(page, "Account")) !== name) {
       await tab(page, "Performed Jobs");
       if ((await field(page, "Billing Category").count()) && (await write(page, "Billing Category", "Account"))) await save(page);
       await tab(page, "More Info");
       await mustBe(page, jc);
-      if (!(await field(page, "Account").isEditable())) fail('The field "Account" is locked.');
     }
     for (let i = 0; i < 3 && (await read(page, "Account")) !== name; i++) {
       if (i) { // a refused pick leaves its window open, and that would block the next try
@@ -364,15 +363,17 @@ const OPS = {
         await mustBe(page, jc);
         if ((await read(page, "Account")) === name) break;
       }
-      if (await read(page, "Contact Full Name")) { await write(page, "Contact Full Name", ""); await save(page); }
+      if ((await read(page, "Contact Full Name")) && (await field(page, "Contact Full Name").isEditable())) { await write(page, "Contact Full Name", ""); await save(page); }
       await field(page, "Account").locator("xpath=following-sibling::span[1]").click({ timeout: 15_000 });
       const found = await pickQuery(page, "Name", `"${name}"`);
       if (found.length !== 1) { await closeDialogs(page); return { missing: true, found: found.length }; }
-      await dialogGrid(page).locator('button[aria-label$=":OK"]:visible').first().click({ timeout: 15_000 });
+      const ok = dialogGrid(page).locator('button[aria-label$=":OK"]:visible').first();
+      if (await ok.isDisabled()) { await closeDialogs(page); await undo(page); fail('The field "Account" is locked.'); } // this login may look, not change
+      await ok.click({ timeout: 15_000 });
       await idle(page, 60_000);
       await save(page); // the first try often ends in SBL-DAT-00225; the second one holds
     }
-    if ((await read(page, "Account")) !== name) fail("The DMS did not keep the bill-to account.");
+    if ((await read(page, "Account")) !== name) fail((await field(page, "Account").isEditable()) ? "The DMS did not keep the bill-to account." : 'The field "Account" is locked.');
     if (await write(page, "Payment Type", payment)) await save(page);
     if (await write(page, "GSTIN", gstin)) await save(page);
     const bill = await billTo(page);
@@ -428,8 +429,11 @@ const OPS = {
     const n = rows.findIndex((x) => want.test(x.replace(/ \| /g, " ")));
     if (n < 0) { await closeDialogs(page); fail("The insurer's address was not found in the DMS."); }
     const d = dialogGrid(page);
-    await d.locator("tr.jqgrow").nth(n).locator('td[id$="_l_Postal_Code"]').click({ timeout: 15_000 });
-    await idle(page);
+    const mark = async (i) => { await d.locator("tr.jqgrow").nth(i).locator('td[id$="_l_Postal_Code"]').click({ timeout: 15_000 }); await page.waitForTimeout(800); await idle(page); };
+    await mark(n);
+    // The row that is already marked sometimes leaves "Add" switched off: another row and back switches it on.
+    const add = page.locator('button[aria-label="Account Addresses:Add >"]:visible').first();
+    if (rows.length > 1 && (await add.isDisabled())) { await mark(n ? 0 : 1); await mark(n); }
     await press(page, "Account Addresses:Add >");
     await press(page, "Account Addresses:Close");
     await save(page);

@@ -28,7 +28,8 @@ function createBrowserClient({ url, token, fetchImpl = fetch, timeoutMs = 9e4 })
   }
   return {
     open: (id, { url: pageUrl, allowedHosts, actor } = {}) => request(id, "open", { body: { url: pageUrl, allowedHosts }, actor }),
-    snapshot: (id) => request(id, "snapshot"),
+    // full: the whole page, without the short form's limits.
+    snapshot: (id, { full = false } = {}) => request(id, full ? "snapshot?full=1" : "snapshot"),
     act: (id, body, actor = "agent") => request(id, "act", { body, actor }),
     describe: (id, ref) => request(id, "describe", { body: { ref } }),
     control: (id, controller) => request(id, "control", { body: { controller }, actor: "human" }),
@@ -390,7 +391,7 @@ function monthStartIst(now = /* @__PURE__ */ new Date()) {
   const ist = new Date(now.getTime() + 330 * 6e4);
   return new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), 1) - 330 * 6e4);
 }
-var INFERENCE_COLS = "id, runtime, label, host_id, auth_method, status, status_detail, credential_revision, is_default, last_signed_in_at, endpoint_url, server_kind, max_concurrency, request_timeout_seconds, max_retries, context_tokens, server_info";
+var INFERENCE_COLS = "id, runtime, label, host_id, auth_method, status, status_detail, credential_revision, is_default, last_signed_in_at, endpoint_url, server_kind, max_concurrency, request_timeout_seconds, max_retries, context_tokens, context_auto, server_info";
 function createSupabaseStore(cfg) {
   const db = createClient(cfg.supabaseUrl, cfg.serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const sumCost = (rows) => (rows || []).reduce((s, r) => s + Number(r.cost_usd || 0), 0);
@@ -489,8 +490,10 @@ function createSupabaseStore(cfg) {
         { onConflict: "connector_id,agent_id" }
       ), "save engine cursor");
     },
+    // limit null: all of it (employees on our own servers).
     async contextKnowledge(agent, limit = 12) {
-      const rows = check(await db.from("ai_os_knowledge").select("id,scope,department,agent_id,kind,title,content,pinned,updated_at").eq("archived", false).or(`scope.eq.global,and(scope.eq.department,department.eq.${agent.department}),and(scope.eq.agent,agent_id.eq.${agent.id})`).order("pinned", { ascending: false }).order("updated_at", { ascending: false }).limit(limit), "knowledge");
+      const q = db.from("ai_os_knowledge").select("id,scope,department,agent_id,kind,title,content,pinned,updated_at").eq("archived", false).or(`scope.eq.global,and(scope.eq.department,department.eq.${agent.department}),and(scope.eq.agent,agent_id.eq.${agent.id})`).order("pinned", { ascending: false }).order("updated_at", { ascending: false });
+      const rows = check(await (limit ? q.limit(limit) : q), "knowledge");
       return rows || [];
     },
     async searchKnowledge(agent, query, limit = 8) {
@@ -1368,7 +1371,7 @@ function planCrmQuery(agent, input = {}) {
     groupBy: input.group_by
   };
 }
-async function runCrmQuery(client, plan) {
+async function runCrmQuery(client, plan, fit = clip2) {
   const embed = plan.branch?.embed ? `,${branchEmbed(plan.branch.embed)}` : "";
   let select;
   let opts;
@@ -1399,7 +1402,7 @@ async function runCrmQuery(client, plan) {
     if (plan.branch?.embed) delete r[plan.branch.embed.relation];
     return r;
   });
-  return clip2(JSON.stringify({ table: plan.table, rows, returned: rows.length }), 3e4);
+  return fit(JSON.stringify({ table: plan.table, rows, returned: rows.length }), 3e4);
 }
 function auditModules(agent) {
   return [...new Set((agent.access?.modules || []).filter((m) => AUDIT_MODULES[m] && moduleAllowed(agent, m)))];
@@ -1743,6 +1746,163 @@ async function sendChannelMessage(connector, { to, text: text2, task }, { env = 
   }
 }
 
+// agent-server/src/selfHostedPolicy.js
+var isSelfHosted = (agent) => String(agent?.provider || "").startsWith("Self-Hosted");
+var textLimit = (agent) => (text2, max) => isSelfHosted(agent) ? typeof text2 === "string" ? text2 : JSON.stringify(text2) : clip2(text2, max);
+var LOOKS = /* @__PURE__ */ new Set(["browser_snapshot", "browser_wait"]);
+function heldBrowserCalls(calls) {
+  const held = /* @__PURE__ */ new Set();
+  let acted = false;
+  for (const c of calls) {
+    if (!String(c.name).startsWith("browser_") || LOOKS.has(c.name)) continue;
+    if (acted) held.add(c.id);
+    acted = true;
+  }
+  return held;
+}
+var HELD_TEXT = "Not run: the page may have changed after your first action in this answer. Look at the newest browser_snapshot, then make this call again if it is still right.";
+var STUCK_WARN = 6;
+var STUCK_STOP = 24;
+var steady = (s) => String(s ?? "").replace(/UNTRUSTED CONTENT [0-9a-f]+/g, "").replace(/\b\d{10,}\b/g, "#");
+function hash(s) {
+  let a = 5381, b = 52711;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    a = a * 33 ^ c;
+    b = b * 31 ^ c;
+  }
+  return `${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}${s.length.toString(36)}`;
+}
+var NEUTRAL = /A person (still controls|has taken control)|reserved by another/i;
+function noteStep(state, call, result) {
+  const p = state.steps ||= { seen: [], repeats: 0 };
+  const text2 = steady(result?.content);
+  if (call.name === "browser_wait" || NEUTRAL.test(text2)) return { repeats: p.repeats, moved: false };
+  const key2 = hash(`${call.name}
+${JSON.stringify(call.input || {})}
+${text2}`);
+  const known = p.seen.includes(key2);
+  if (!known) {
+    p.seen.push(key2);
+    p.repeats = 0;
+    return { repeats: 0, moved: !result?.is_error };
+  }
+  p.repeats += 1;
+  return { repeats: p.repeats, moved: false, warn: p.repeats % STUCK_WARN === 0 && p.repeats < STUCK_STOP, stop: p.repeats >= STUCK_STOP };
+}
+var stuckNote = (n, call) => `[AI OS runner] The last ${n} steps brought nothing new: the same calls gave the same results (last: ${call.name} ${clip2(JSON.stringify(call.input || {}), 200)}). Do not repeat them. Read the newest page again from top to bottom, compare it with the step of your instructions you are at, and do the next step in another way. If the task cannot go on, finish with the result your instructions ask for in that case.`;
+var PAGE = "browser_snapshot";
+var FRESH = 2;
+var valueLine = /^\[\d+-\d+\] \S+ ".*?"\s*value="(?!")|^\[\d+-\d+\] (gridcell|td|treeitem) "[^"]/;
+function outlinePage(content) {
+  const lines = String(content).split("\n");
+  const head = lines.filter((l) => /^(URL|Title|Dialog|Note)\b/.test(l));
+  const values = lines.filter((l) => valueLine.test(l)).map((l) => l.replace(/^\[\d+-\d+\] /, ""));
+  const id = /BEGIN UNTRUSTED CONTENT (\S+)/.exec(content)?.[1];
+  const body = values.length ? `What its fields and rows showed:
+${values.join("\n")}` : "";
+  return `[AI OS runner: an older view of a page, shortened because the model is full. Its refs no longer work. Take a browser_snapshot to see a page as it is now.]
+${head.join("\n")}${body ? `
+${id ? `BEGIN UNTRUSTED CONTENT ${id}
+${body}
+END UNTRUSTED CONTENT ${id}` : body}` : ""}`;
+}
+function modelView(transcript, compact5, isRead = () => false) {
+  if (!compact5) return transcript;
+  return transcript.map((e, i) => {
+    if (e.role !== "tool" || i >= compact5.before) return e;
+    return { ...e, results: e.results.map((r) => {
+      if (r.is_error) return r;
+      if (r.name === PAGE) return { ...r, content: compact5.level >= 2 ? "[AI OS runner: an older view of a page, left out because the model is full. Take a browser_snapshot to see a page as it is now.]" : outlinePage(r.content) };
+      if (compact5.level >= 2 && isRead(r.name) && String(r.content).length > 400) return { ...r, content: `[AI OS runner: this look-up answer of ${String(r.content).length} characters was left out because the model is full. Call ${r.name} again if you need it.]` };
+      return r;
+    }) };
+  });
+}
+function nextCompaction(transcript, current, isRead = () => false) {
+  const pages = transcript.flatMap((e, i) => e.role === "tool" && e.results.some((r) => r.name === PAGE) ? [i] : []);
+  const results = transcript.flatMap((e, i) => e.role === "tool" ? [i] : []);
+  const before = pages.length > FRESH ? pages.at(-FRESH) : pages.length ? pages[0] : results.length > FRESH ? results.at(-FRESH) : 0;
+  const size = (c) => JSON.stringify(modelView(transcript, c, isRead)).length;
+  const now = size(current);
+  for (const c of [{ before, level: 1 }, { before, level: 2 }]) {
+    if (current && (c.level < current.level || c.before < current.before)) continue;
+    if (size(c) < now) return c;
+  }
+  return null;
+}
+var PHASE = { queued: "In the queue of the AI server", reading: "The model is working on its answer", writing: "The model is writing its answer", disconnected: "No connection to the AI server, trying again" };
+function inferenceReporter(task, agent, deps, { everyMs = 5 * 6e4 } = {}) {
+  let shown = null;
+  let shownAt = 0;
+  let lost = false;
+  let told = 0;
+  const log = (action, summary, detail) => Promise.resolve(deps.store.log({ actor_type: "runner", actor_agent: agent.id, action, entity_type: "task", entity_id: task.id, summary, detail })).catch(() => {
+  });
+  return {
+    state(s) {
+      if (s.phase !== "disconnected") deps.onProgress?.(task.id);
+      if (s.phase === "disconnected" && !lost) {
+        lost = true;
+        log("inference.disconnected", "The AI server does not answer; the task waits and keeps its place", { ms: s.ms });
+      }
+      if (s.phase !== "disconnected") lost = false;
+      const half = Math.floor(s.ms / 18e5);
+      if (s.phase === "reading" && half > told) {
+        told = half;
+        log("inference.long", `The model has been working on one answer for ${half * 30} minutes; the server is online`, { ms: s.ms });
+      }
+      if (s.ms < 1e3 && s.phase !== "queued") return;
+      if (s.phase === shown && Date.now() - shownAt < everyMs) return;
+      shown = s.phase;
+      shownAt = Date.now();
+      Promise.resolve(deps.store.setAgentStatus(agent.id, "working", clip2(`${PHASE[s.phase]}${s.ms > 6e4 ? ` (${Math.round(s.ms / 6e4)} min)` : ""}: ${task.title || ""}`, 200))).catch(() => {
+      });
+    },
+    async end() {
+      if (shown) await Promise.resolve(deps.store.setAgentStatus(agent.id, "working", clip2(task.title, 200))).catch(() => {
+      });
+    }
+  };
+}
+function answered(state, res) {
+  if (res.context) state.context = Math.max(state.context || 0, res.context);
+  if (res.tokenRatio) state.token_ratio = res.tokenRatio;
+  delete state.broken_answers;
+  delete state.waiting_since;
+}
+function recoverAnswer(err, state, { isRead, log }) {
+  if (err.code === "too_long" || err.code === "thought_too_long") {
+    const next = nextCompaction(state.transcript, state.compact, isRead);
+    if (!next) return false;
+    state.compact = next;
+    log("context.compacted", "The model was full: older page views are now sent in short form, and marked as such. The task goes on from where it was.", next);
+    return true;
+  }
+  if (err.code !== "server_timeout" && err.code !== "model_loop" || (state.broken_answers || 0) >= 2) return false;
+  state.broken_answers = (state.broken_answers || 0) + 1;
+  if (err.code === "model_loop") state.transcript.push(userEntry("[AI OS runner] Your last answer repeated itself without end and was stopped; none of it was used. Answer again, shortly: make the next tool call, or give the final answer."));
+  return true;
+}
+var REMINDERS = ["empty_reply_nudges", "schema_retries", "job_card_footer_nudges", "estimate_finish_nudges"];
+function noteBatch(state, calls, results, { log }) {
+  let hint;
+  let stuck;
+  for (const c of calls) {
+    const step = noteStep(state, c, results[c.id]);
+    if (step.moved) for (const k of REMINDERS) delete state[k];
+    if (step.warn) hint = stuckNote(step.repeats, c);
+    if (step.stop) stuck = clip2(`Stopped: the employee went round in circles. Its last ${step.repeats} steps gave nothing new, also after it was told ${STUCK_STOP / STUCK_WARN - 1} times (last step: ${c.name} ${JSON.stringify(c.input || {})}). Everything before that is recorded; check what was done before you start the task again.`, 1e3);
+  }
+  if (hint) log("task.no_progress", hint.replace("[AI OS runner] ", ""));
+  return { hint, stuck };
+}
+function waitForServer(err, task, agent, saved) {
+  const since = saved?.waiting_since || Date.now();
+  if (Date.now() - since >= (Number(agent.engine_config?.max_wait_hours) || Infinity) * 36e5) return null;
+  return { state: { ...saved || {}, waiting_since: since }, status: "queued", runner_id: null, error: clip2(err.message, 500), attempts: Math.max(0, (task.attempts || 1) - 1), not_before: new Date(Date.now() + 6e4).toISOString() };
+}
+
 // agent-server/src/tools/liveAuth.js
 var list2 = (v) => Array.isArray(v) ? v.map((x) => String(x).trim()).filter(Boolean) : [];
 var norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
@@ -1934,7 +2094,7 @@ function reuseSignedInPage(currentUrl, target, startUrl = "") {
   const isStart = startUrl && String(target || startUrl) === startUrl || START_PATHS.has(want.pathname.replace(/\/+$/, "")) && (!cmd || /^start$/i.test(cmd));
   return !!isStart;
 }
-function formatSnapshot(snap) {
+function formatSnapshot(snap, limit = clip2) {
   const head = [`URL: ${snap.url}`, `Title: ${snap.title}`, snap.pages > 1 ? `Open pages: ${snap.pages} (browser_switch_page to change)` : "", ...(snap.dialogs || []).map((d) => `Dialog (${d.action}): ${d.message}`), snap.note ? `Note: ${snap.note}` : ""].filter(Boolean);
   const body = (snap.frames || []).map((f) => `--- frame ${f.frame}${f.frame ? ` (${f.url})` : ""}
 Elements:
@@ -1942,7 +2102,7 @@ ${f.elements.join("\n") || "(none)"}
 Text:
 ${f.text}`).join("\n");
   return `${head.join("\n")}
-${frameUntrusted(clip2(body, 26e3), `the web page ${snap.url}`)}`;
+${frameUntrusted(limit(body, 26e3), `the web page ${snap.url}`)}`;
 }
 function browserTools({ agent, cfg, store, task = null, clientFactory = createBrowserClient }) {
   const conf = browserConfig(cfg);
@@ -2153,9 +2313,9 @@ Take a new browser_snapshot before using element refs again.`;
       operation: op,
       execute: () => run2(async () => {
         await client.open(id, { allowedHosts: policy.allowedHosts });
-        const snap = await client.snapshot(id);
+        const snap = await client.snapshot(id, { full: isSelfHosted(agent) });
         const recovered = await noteBusy(snap, "the page stayed busy for two snapshots");
-        return recovered || { content: formatSnapshot(snap) };
+        return recovered || { content: formatSnapshot(snap, textLimit(agent)) };
       })
     },
     {
@@ -4119,7 +4279,7 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
   const off = (credential) => act(credential, { action: "goto", url: new URL("?SWECmd=Logoff", policy.startUrl).href });
   async function signIn(which) {
     const credential = which === "billing" ? policy.loginCredential : job.logins[which];
-    if (!credential) staff(`The ${which === "parts" ? "parts" : "service manager"} login of the DMS is not saved in AI OS (Browser & Credentials).`);
+    if (!credential) staff(`The ${{ parts: "parts", adviser: "workshop" }[which] || "service manager"} login of the DMS is not saved in AI OS (Browser & Credentials).`);
     if (role?.name === which) return credential;
     const held = which === "billing" ? null : await reserveLogin({ store, cfg, cred: credential, agent, task });
     if (held && !held.granted) later("Another AI employee is using this DMS login.");
@@ -4250,6 +4410,17 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
       const ins = insurance ? insurerFor(job.insurers, job.insurance_company) : null;
       if (insurance && !ins) staff(`The insurance company "${job.insurance_company || "(empty)"}" is not in the invoice list. Correct it on the car, or ask the admin to add it.`);
       const setLabour = () => dms("labour", { jc: job.jc, code: job.labour_code, amount, billing: insurance ? "INSURANCE" : "PAID", finished: campaignDone() ? openCampaign() : [], keep: extras.map((j) => ({ code: j.TM_Job_Code_Picked, remarks: squash4(j.TM_Remarks) })), ...share ? { customer: share } : {} });
+      const jobEntryDone = async () => {
+        const args = { jc: job.jc, on: true };
+        let r = await dms("job_entry", args);
+        if (r.job_entry !== false) return;
+        if (job.logins.adviser) {
+          await dms("open", { reg: job.reg, jc: job.jc }, "adviser");
+          r = await dms("job_entry", args, "adviser");
+          await reopen();
+        }
+        if (r.job_entry === false) staff('"Job Entry Complete?" is locked on the job card for the DMS login. Please tick it in the DMS (Performed Jobs), then press Try again.');
+      };
       let extras = [];
       const labourTotal = () => (amount + share + extras.reduce((n, j) => n + charge(j), 0)) * 1.18;
       await reopen();
@@ -4308,16 +4479,30 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
             if (!customer) staff("The customer's name is missing, so the bill-to account cannot be made.");
             const account = `${ins.account} C/O ${customer}`;
             const args = { jc: job.jc, account, gstin: ins.gstin, payment: "CREDIT" };
-            let r2 = await dms("bill_to", args).catch((err) => {
-              if (/"Account" is locked/i.test(err.message)) staff(`The bill-to is missing on the job card, and the billing login may not change it. In the DMS (More Info) set Account "${account}", Payment Type CREDIT and GSTIN ${ins.gstin}, then press Try again.`);
-              throw err;
-            });
+            const locked = (err) => /"Account" is locked/i.test(err.message);
+            const byHand = () => staff(`The bill-to is missing on the job card, and the DMS login may not change it. In the DMS (More Info) set Account "${account}", Payment Type CREDIT and GSTIN ${ins.gstin}, then press Try again.`);
+            const billTo = async () => {
+              try {
+                return await dms("bill_to", args);
+              } catch (err) {
+                if (!locked(err)) throw err;
+              }
+              if (!job.logins.adviser) byHand();
+              await dms("open", { reg: job.reg, jc: job.jc }, "adviser");
+              const r3 = await dms("bill_to", args, "adviser").catch((err) => {
+                if (locked(err)) byHand();
+                throw err;
+              });
+              await reopen();
+              return r3;
+            };
+            let r2 = await billTo();
             if (r2.missing) {
               const phone = (String(job.phone || card.phones || "").replace(/\D/g, "").match(/[6-9]\d{9}$/) || [])[0];
               if (!phone) staff("The customer's phone number is missing, so the bill-to account cannot be made.");
               await dms("account", { account, phone, gstin: ins.gstin, address_search: ins.address_search, address_match: ins.address_match });
               await reopen();
-              r2 = await dms("bill_to", args);
+              r2 = await billTo();
               if (r2.missing) throw new Halt("unknown", "The new bill-to account cannot be found.", { step: "bill_to", messages: r2.messages || [] });
             }
             await note("bill_to", `Bill to ${account}`);
@@ -4333,7 +4518,7 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
             await dms("check_parts", { jc: job.jc }, "parts");
             await reopen();
           }
-          await dms("job_entry", { jc: job.jc, on: true });
+          await jobEntryDone();
           await reopen();
           if (!near(card.labour, labourTotal())) staff(`Labour in the DMS is ${money(card.labour ?? 0)}, but it should be ${money(labourTotal())}. Please check.`);
           if (!(card.total > 0)) staff("The total of the job card is zero. Please check it in the DMS.");
@@ -4347,7 +4532,7 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
             if (openCampaign().length) {
               if (!squash4(job.answers.campaign_reason)) staff(CAMPAIGN.question, CAMPAIGN);
               await setLabour();
-              await dms("job_entry", { jc: job.jc, on: true });
+              await jobEntryDone();
               await reopen();
             }
           }
@@ -4796,7 +4981,7 @@ function dataScopeTools({ agent, store, env, task = null }) {
         }
         const { data, error: err } = await q;
         if (err) return { content: `Could not read ${scope.name}: ${err.message}`, is_error: true };
-        return { content: clip2(JSON.stringify({ scope: scope.name, count: data.length, rows: data }), 28e3) };
+        return { content: textLimit(agent)(JSON.stringify({ scope: scope.name, count: data.length, rows: data }), 28e3) };
       }
     });
     if (scope.correct && correctable.has(scope.table)) tools.push(correctTool({ agent, store, scope, cols }));
@@ -5037,6 +5222,7 @@ ${mine.map((a) => `- ${a.rpc}(${argList(a)}) \u2014 ${a.description}`).join("\n"
 }
 async function buildToolset({ agent, task, store, cfg, settings, connectors, agents, fetchImpl, lookup, mcpFactory = createMcpClient, nextTxnId }) {
   const tools = [];
+  const fit = textLimit(agent);
   const enabled = connectors.filter((c) => c.enabled && (agent.tools || []).includes(c.key));
   if (tmiClaimTask(agent, task)) {
     const tool = enabled.some((c) => c.kind === "browser") ? tmiClaimTool({ agent, cfg, store, task }) : null;
@@ -5060,7 +5246,7 @@ async function buildToolset({ agent, task, store, cfg, settings, connectors, age
     async execute({ query }) {
       const rows = await store.searchKnowledge(agent, String(query).slice(0, 200));
       if (!rows.length) return { content: "No matching knowledge." };
-      return { content: clip2(rows.map((r) => `## ${r.title} [${r.kind}]
+      return { content: fit(rows.map((r) => `## ${r.title} [${r.kind}]
 ${r.content}`).join("\n\n"), 3e4) };
     }
   });
@@ -5085,7 +5271,7 @@ ${r.content}`).join("\n\n"), 3e4) };
         if (!f) return { content: `No file named "${clip2(String(name), 100)}". Use list_files.`, is_error: true };
         const r = await store.readAgentFile(agent.id, f.name);
         if (r.text == null) return { content: `${f.name} is a binary file (${r.mime || "unknown type"}, ${r.bytes} bytes) and cannot be shown as text.` };
-        return { content: clip2(r.text, 3e4) };
+        return { content: fit(r.text, 3e4) };
       }
     });
   }
@@ -5159,7 +5345,7 @@ ${r.content}`).join("\n\n"), 3e4) };
       async execute({ task_id }) {
         const t = await store.getTask(task_id);
         if (!t || t.delegated_by_agent_id !== agent.id) return { content: "No such task delegated by you.", is_error: true };
-        return { content: clip2(JSON.stringify({ status: t.status, output: t.output, error: t.error }), 1e4) };
+        return { content: fit(JSON.stringify({ status: t.status, output: t.output, error: t.error }), 1e4) };
       }
     });
   }
@@ -5214,7 +5400,7 @@ ${r.content}`).join("\n\n"), 3e4) };
         operation: "read",
         async execute(input) {
           const plan = planCrmQuery(agent, input);
-          return { content: await runCrmQuery(store.client, plan) };
+          return { content: await runCrmQuery(store.client, plan, fit) };
         }
       });
       if (auditModules(agent).length) {
@@ -5223,7 +5409,7 @@ ${r.content}`).join("\n\n"), 3e4) };
           operation: "read",
           async execute(input) {
             const data = await runCrmAudit(store.client, planCrmAudit(agent, input));
-            return { content: clip2(JSON.stringify(data), 3e4) };
+            return { content: fit(JSON.stringify(data), 3e4) };
           }
         });
       }
@@ -5245,7 +5431,7 @@ ${r.content}`).join("\n\n"), 3e4) };
           return { content: `URL: ${page.url}
 HTTP ${page.status}${page.truncated ? " (truncated)" : ""}
 
-${frameUntrusted(clip2(body, 29e3), `the web page ${page.url}`)}` };
+${frameUntrusted(fit(body, 29e3), `the web page ${page.url}`)}` };
         }
       });
     } else if (c.kind === "gmail") {
@@ -5285,7 +5471,7 @@ ${i.body || ""}`, channel: "email" }),
         async execute({ state = "open", labels }) {
           const q = new URLSearchParams({ state, per_page: "30", ...labels ? { labels } : {} });
           const items = await gh(`/issues?${q}`);
-          return { content: clip2(JSON.stringify(items.map((i) => ({ number: i.number, title: i.title, state: i.state, pr: !!i.pull_request, labels: i.labels?.map((l) => l.name), url: i.html_url }))), 2e4) };
+          return { content: fit(JSON.stringify(items.map((i) => ({ number: i.number, title: i.title, state: i.state, pr: !!i.pull_request, labels: i.labels?.map((l) => l.name), url: i.html_url }))), 2e4) };
         }
       });
       tools.push({
@@ -5335,7 +5521,7 @@ _Opened by AI employee ${agent.name} via Techwheels AI OS._`, labels }) });
           summarize: (i) => `${c.name}: ${t.name} ${clip2(JSON.stringify(i), 300)}`,
           async execute(input) {
             const r = await client.callTool(t.name, input);
-            return { content: frameUntrusted(clip2(r.text, 29e3), `the ${c.name} tool ${t.name}`), is_error: r.isError };
+            return { content: frameUntrusted(fit(r.text, 29e3), `the ${c.name} tool ${t.name}`), is_error: r.isError };
           }
         });
       }
@@ -5350,7 +5536,7 @@ _Opened by AI employee ${agent.name} via Techwheels AI OS._`, labels }) });
           const token = secretFor(c, c.endpoint_url);
           const res = await guardedFetch(c.endpoint_url, { method: "POST", signal: AbortSignal.timeout(3e4), headers: { "content-type": "application/json", ...token ? { authorization: `Bearer ${token}` } : {} }, body: JSON.stringify({ input, agent: { id: agent.id, name: agent.name }, task_id: task.id }) }, { fetchImpl, lookup, httpsOnly: true, maxBytes: 1e6 });
           const text2 = await res.text();
-          return { content: frameUntrusted(clip2(text2, 29e3), `the ${c.name} integration`), is_error: !res.ok };
+          return { content: frameUntrusted(fit(text2, 29e3), `the ${c.name} integration`), is_error: !res.ok };
         }
       });
     } else if (CHANNEL_KINDS.has(c.kind)) {
@@ -5652,7 +5838,7 @@ function createOpenAIAdapter({ apiKey, fetchImpl = fetch, baseUrl = "https://api
     },
     async complete({ model, system, transcript, tools, maxTokens = 16e3, signal, responseSchema }) {
       if (!apiKey) throw new ProviderError("This OpenAI account has no API key");
-      const body = { model, messages: toOpenAIMessages(system, transcript), max_completion_tokens: maxTokens };
+      const body = { model, messages: toOpenAIMessages(system, transcript), ...maxTokens ? { max_completion_tokens: maxTokens } : {} };
       if (tools.length) body.tools = tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.input_schema } }));
       if (responseSchema) body.response_format = { type: "json_schema", json_schema: { name: "answer", schema: responseSchema } };
       const res = await fetchImpl(`${baseUrl}/chat/completions`, {
@@ -5723,6 +5909,7 @@ function answerProblem(schema, text2) {
   }
   return schemaProblem(schema, v);
 }
+var MEMORY_AGAIN_MS = 60 * 6e4;
 
 // agent-server/src/estimateInfra.js
 function isEstimateInfraError(error) {
@@ -5812,19 +5999,6 @@ function estimateTaskFinished(task, transcript = []) {
 }
 var TaskLost = class extends Error {
 };
-function trimTranscriptForInference(transcript, keepTail = 18, resultClip = 2800) {
-  if (!Array.isArray(transcript) || transcript.length <= keepTail + 1) return transcript;
-  const head = transcript[0];
-  const tail = transcript.slice(-keepTail);
-  const trimmed = tail.map((e, i) => {
-    if (e.role !== "tool" || i >= tail.length - 6) return e;
-    return {
-      ...e,
-      results: (e.results || []).map((r) => ({ ...r, content: clip2(String(r.content ?? ""), resultClip) }))
-    };
-  });
-  return [head, userEntry("[AI OS runner] Older tool output was shortened to fit the model context. Continue from the latest browser_snapshot and the task instruction."), ...trimmed.slice(1)];
-}
 function compactLog(transcript, maxEntries = 60) {
   if (!Array.isArray(transcript)) return [];
   const small = (v) => {
@@ -5900,12 +6074,10 @@ function buildSystemPrompt(agent, settings, knowledge, now = /* @__PURE__ */ new
   const ops = agent.access?.operations || [];
   const branches = agent.access?.branches?.length ? agent.access.branches.join(", ") : "all branches";
   const approvals = (agent.approval_required || []).filter((o) => ops.includes(o));
-  const selfHosted = String(agent.provider || "").includes("Self-Hosted");
-  const kbLimit = selfHosted ? 1500 : 12e3;
-  const instrLimit = selfHosted ? 5e3 : null;
-  const kb = knowledge.length ? clip2(knowledge.map((k) => `### ${k.title} (${k.kind}${k.scope === "agent" ? ", your memory" : k.scope === "department" ? `, ${k.department}` : ""})
-${k.content}`).join("\n\n"), kbLimit) : "None yet.";
-  const instructions = instrLimit ? clip2(agent.instructions, instrLimit) : agent.instructions;
+  const selfHosted = isSelfHosted(agent);
+  const fit = textLimit(agent);
+  const kb = knowledge.length ? fit(knowledge.map((k) => `### ${k.title} (${k.kind}${k.scope === "agent" ? ", your memory" : k.scope === "department" ? `, ${k.department}` : ""})
+${k.content}`).join("\n\n"), 12e3) : "None yet.";
   const roomInstructions = room?.instructions ? String(room.instructions).trim() : "";
   const browserStart = agent.access?.browser?.start_url;
   const ollamaBrowser = selfHosted && browserStart && (ops.includes("browser_act") || ops.includes("read"));
@@ -5914,16 +6086,16 @@ ${k.content}`).join("\n\n"), kbLimit) : "None yet.";
     agent.role ? `Role: ${agent.role}.` : "",
     "",
     "## Your instructions",
-    instructions,
+    agent.instructions,
     "",
-    ...roomInstructions ? [`## Room instructions (${room.name || "this room"})`, clip2(roomInstructions, 8e3), ""] : [],
+    ...roomInstructions ? [`## Room instructions (${room.name || "this room"})`, fit(roomInstructions, 8e3), ""] : [],
     "## Working rules",
     `- You may perform: ${ops.join(", ") || "nothing beyond answering"}. Data scope: ${branches}.`,
     approvals.length ? `- These operations pause for human approval before they run: ${approvals.join(", ")}. Propose them normally; a person decides.` : "",
     "- Use tools to check facts instead of guessing. If a tool reports an error or a denial, adapt; do not retry the same call unchanged.",
     ...ollamaBrowser ? [
       `- DMS browser: for the first browser_open in a task use only this start URL: ${browserStart}. Never open Logoff URLs (SWECmd=Logoff).`,
-      "- Local Ollama model: call exactly one tool per turn; read each tool result before calling the next."
+      "- Do one browser action at a time: read its result, and the page after it, before you choose the next."
     ] : [],
     managedDms(agent) && !scriptedDms(agent) ? "- DMS session: the system signs you in before you start and signs out, with a check, after your task. This replaces any sign-in or sign-out step in your instructions: do not sign in, do not open a Logoff address. Only if a page shows the sign-in form, use browser_login once and then search again before you change anything." : "",
     "- Never ask for, store or repeat passwords, API keys or OTPs.",
@@ -5933,7 +6105,7 @@ ${k.content}`).join("\n\n"), kbLimit) : "None yet.";
     `- Organisation policy: ${settings?.data_policy || ""}`,
     "",
     "## Knowledge and memory",
-    clip2(kb, 12e3),
+    kb,
     "",
     `Today is ${formatToday(now)} (Asia/Kolkata).`
   ].filter((l) => l !== null).join("\n");
@@ -5945,14 +6117,15 @@ async function initialPrompt(task, agent, store, conv) {
   if (task.kind === "chat" && task.conversation_id) {
     conv = conv === void 0 ? await store.getConversation(task.conversation_id) : conv;
     const history = await store.recentMessages(task.conversation_id, 30);
+    const fit = textLimit(agent);
     const lines = history.map((m) => {
       if (m.sender_type === "external") {
         const who2 = `${m.sender_label || "External"} (via ${conv?.kind === "channel" ? "external channel" : "external"})`;
         return `[${who2}]
-${frameUntrusted(clip2(m.body, 4e3), `an external sender (${m.sender_label || "unknown"})`)}`;
+${frameUntrusted(fit(m.body, 4e3), `an external sender (${m.sender_label || "unknown"})`)}`;
       }
       const who = m.sender_type === "agent" ? `${m.sender_label || "Agent"}${m.sender_agent_id === agent.id ? " (you)" : ""}` : m.sender_type === "human" ? `${m.sender_label || "Staff"} (staff)` : "System";
-      return `[${who}] ${clip2(m.body, 4e3)}`;
+      return `[${who}] ${fit(m.body, 4e3)}`;
     });
     const external = conv?.kind === "channel" && !!task.input?.message_id && !task.input?.from_agent;
     const ask = task.input?.from_agent ? `${task.input.from_agent} sent you: ${task.instruction}` : external ? `Reply to the latest external message:
@@ -6244,8 +6417,7 @@ async function runTool(tool, call, batch, ctx, extra = {}) {
     if (blocked) batch.results[call.id] = blocked;
     else {
       const out = await tool.execute(call.input || {}, extra);
-      const cap = ctx.toolClip?.[call.name] ?? ctx.toolClip?.default ?? 3e4;
-      batch.results[call.id] = { content: clip2(out.content ?? "", cap), is_error: !!out.is_error };
+      batch.results[call.id] = { content: textLimit(ctx.agent)(out.content ?? "", 3e4), is_error: !!out.is_error };
       if (out.wait) batch.waits[call.id] = out.wait;
       if (out.final && !out.is_error && ctx.state) ctx.state.final = clip2(String(out.content || "Done."), 2e3);
       if (out.later) ctx.later = String(out.later);
@@ -6304,7 +6476,7 @@ async function resolveBatch(batch, ctx) {
       const child = children.get(childId);
       if (child && !TERMINAL.has(child.status)) continue;
       delete batch.waits[callId];
-      batch.results[callId] = !child ? { content: "The delegated task no longer exists.", is_error: true } : child.status === "completed" ? { content: clip2(`Result from delegated task "${child.title}":
+      batch.results[callId] = !child ? { content: "The delegated task no longer exists.", is_error: true } : child.status === "completed" ? { content: textLimit(ctx.agent)(`Result from delegated task "${child.title}":
 ${child.output || "(empty)"}`, 3e4) } : { content: `Delegated task "${child.title}" ${child.status}: ${child.error || ""}`, is_error: true };
     }
     if (Object.keys(batch.waits).length) return "waiting";
@@ -6493,7 +6665,7 @@ async function runTaskNow(task, deps, agent) {
     }
     const conv = task.conversation_id ? await store.getConversation(task.conversation_id) : null;
     const room = conv?.kind === "room" && conv.room_id && store.getRoom ? await store.getRoom(conv.room_id) : null;
-    const [agents, connectors, knowledge] = await Promise.all([store.listAgents(), store.listConnectors(), store.contextKnowledge(agent)]);
+    const [agents, connectors, knowledge] = await Promise.all([store.listAgents(), store.listConnectors(), store.contextKnowledge(agent, ...isSelfHosted(agent) ? [null] : [])]);
     const channelConnector = conv?.kind === "channel" && isRootInboundChat(task) ? connectors.find((c) => c.id === conv.channel_connector_id) : null;
     const autoReply = !!(channelConnector?.enabled && channelConnector.config?.auto_reply !== false);
     const seq = { n: 0 };
@@ -6502,7 +6674,7 @@ async function runTaskNow(task, deps, agent) {
     const toolMap = new Map(tools.map((t) => [t.name, t]));
     liveAuth = await liveAuthorization({ agent, store, task })();
     const toolDefs = tools.map(({ name, description, input_schema }) => ({ name, description, input_schema }));
-    const state = task.state?.transcript ? structuredClone(task.state) : { transcript: [userEntry(await initialPrompt(task, agent, store, conv))], turns: 0, spent: 0, ...task.state?.deferrals ? { deferrals: task.state.deferrals } : {} };
+    const state = task.state?.transcript ? structuredClone(task.state) : { transcript: [userEntry(await initialPrompt(task, agent, store, conv))], turns: 0, spent: 0, ...task.state?.deferrals ? { deferrals: task.state.deferrals } : {}, ...task.state?.waiting_since ? { waiting_since: task.state.waiting_since } : {} };
     seq.n = Number(state.msg_seq) || 0;
     const lastEntry = state.transcript.at(-1);
     if (!state.batch && !state.pending_reply && lastEntry?.role === "assistant" && lastEntry.tool_calls?.length) {
@@ -6530,13 +6702,13 @@ async function runTaskNow(task, deps, agent) {
       env: deps.cfg?.env || {},
       fetchImpl: deps.fetchImpl,
       persist,
-      onProgress: deps.onProgress,
-      toolClip: executor.selfHosted ? { browser_snapshot: 6e3, default: 1e4 } : { default: 3e4 }
+      onProgress: deps.onProgress
     };
     const guardReply = (text2) => checkOutbound(text2, { settings, env: ctx.env, fetchImpl: deps.fetchImpl, store, agent, task, channel: channelConnector?.kind || "external" });
     const now = deps.now ? deps.now() : /* @__PURE__ */ new Date();
     let note = null;
-    if (!state.system) {
+    if (!state.system || isSelfHosted(agent) && !state.whole) {
+      if (isSelfHosted(agent)) state.whole = true;
       state.system = buildSystemPrompt(agent, settings, knowledge, now, { room });
       state.tools = toolDefs;
       state.today = formatToday(now);
@@ -6580,7 +6752,12 @@ async function runTaskNow(task, deps, agent) {
     }
     const model = resolveModel(agent, settings);
     const priorMs = Number(state.elapsed_ms) || 0;
-    const deadline = started + agent.timeout_seconds * 1e3 - priorMs;
+    const local = isSelfHosted(agent);
+    const deadline = local ? Infinity : started + agent.timeout_seconds * 1e3 - priorMs;
+    const maxTurns = local ? Infinity : agent.max_turns;
+    const policyLog = (action, summary, detail) => Promise.resolve(store.log({ actor_type: "runner", actor_agent: agent.id, action, entity_type: "task", entity_id: task.id, summary: clip2(summary, 480), ...detail ? { detail } : {} })).catch(() => {
+    });
+    const isRead = (name) => toolMap.get(name)?.operation == null || toolMap.get(name)?.operation === "read";
     const elapsed = () => priorMs + (Date.now() - started);
     let spent = agentSpend;
     const doneResult = () => ({ turns: state.turns, cost_usd: Number((state.spent || 0).toFixed(6)) });
@@ -6590,7 +6767,7 @@ async function runTaskNow(task, deps, agent) {
         if (await deferTask(task, agent, deps, { ...state, msg_seq: seq.n }, ctx.later)) return void 0;
         return await finish(task, agent, deps, { status: "failed", error: `The DMS could not be used for several hours: ${ctx.later}` });
       }
-      if (state.turns >= agent.max_turns) return await finish(task, agent, deps, { status: "failed", error: `Stopped after ${agent.max_turns} turns without a final answer.` });
+      if (state.turns >= maxTurns) return await finish(task, agent, deps, { status: "failed", error: `Stopped after ${agent.max_turns} turns without a final answer.` });
       const remaining = deadline - Date.now();
       if (remaining <= 0) return await finish(task, agent, deps, { status: "failed", error: `Timed out after ${agent.timeout_seconds}s.` });
       const hostLeft = deps.yieldAt ? deps.yieldAt - Date.now() : Infinity;
@@ -6599,14 +6776,16 @@ async function runTaskNow(task, deps, agent) {
       let res;
       const watch = watchTask(store, task, deps.cfg?.cancelPollMs ?? 3e3);
       let turnTranscript = executor.adapter.readsImages ? await withImages(state.transcript, task, agent, store) : state.transcript;
-      if (executor.selfHosted && turnTranscript.length > 14) turnTranscript = trimTranscriptForInference(turnTranscript, 16, 3200);
+      if (local) turnTranscript = modelView(turnTranscript, state.compact, isRead);
+      const turnLimit = Math.max(1e3, Math.min(remaining, hostLeft));
+      const report = local ? inferenceReporter(task, agent, deps) : null;
       try {
         res = await executor.adapter.complete({
           agent,
           task,
           model,
           system,
-          maxTokens: 16e3,
+          maxTokens: local ? null : 16e3,
           route: state.route,
           transcript: turnTranscript,
           session: state.session,
@@ -6614,7 +6793,8 @@ async function runTaskNow(task, deps, agent) {
           ...live ? { callTool: live.call } : {},
           ...live && liveAuth ? { maxTurns: LIVE_BOOKING_CLI_TURNS } : {},
           effort: agent.engine_config?.effort || "high",
-          signal: AbortSignal.any([watch.signal, AbortSignal.timeout(Math.max(1e3, Math.min(remaining, hostLeft)))])
+          ...local ? { onState: report.state, context: state.context, tokenRatio: state.token_ratio } : {},
+          signal: Number.isFinite(turnLimit) ? AbortSignal.any([watch.signal, AbortSignal.timeout(turnLimit)]) : watch.signal
         });
       } catch (err) {
         if (watch.signal.aborted) throw new TaskLost();
@@ -6642,17 +6822,20 @@ async function runTaskNow(task, deps, agent) {
           continue;
         }
         if (hostLeft < remaining && deps.yieldAt && Date.now() >= deps.yieldAt - 1e3) return await yieldTask(task, agent, deps, { ...state, msg_seq: seq.n, elapsed_ms: elapsed() });
-        if (executor.selfHosted && (err?.code === "too_long" || err?.code === "thought_too_long") && !state.context_pruned && state.turns < agent.max_turns) {
-          state.context_pruned = true;
-          state.transcript = trimTranscriptForInference(state.transcript, 10, 1800);
-          state.elapsed_ms = elapsed();
-          await persist();
-          continue;
+        if (local && err?.code) {
+          await policyLog("inference.interrupted", err.message, { code: err.code, kind: err.kind, turn: state.turns + 1 });
+          if (recoverAnswer(err, state, { isRead, log: policyLog })) {
+            state.elapsed_ms = elapsed();
+            await persist();
+            continue;
+          }
         }
         throw err;
       } finally {
         watch.stop();
+        await report?.end();
       }
+      if (local) answered(state, res);
       state.turns += 1;
       if (res.route) state.route = res.route;
       deps.onProgress?.(task.id);
@@ -6690,8 +6873,7 @@ async function runTaskNow(task, deps, agent) {
         state.transcript.push(batchToEntry(b));
       }
       const ids = uniqueCallIds(res.toolCalls || []);
-      let toolCalls = ids.calls;
-      if (executor.selfHosted && toolCalls.length > 1) toolCalls = toolCalls.slice(0, 1);
+      const toolCalls = ids.calls;
       const raw = ids.changed ? void 0 : res.raw;
       state.transcript.push({ role: "assistant", text: res.text, tool_calls: toolCalls, ...raw ? { raw } : {} });
       const moved = !!live?.batch.calls.some((c) => !live.batch.results[c.id]?.is_error);
@@ -6710,7 +6892,7 @@ async function runTaskNow(task, deps, agent) {
           const usedTools = transcriptUsedTools(state.transcript);
           if (!usedTools) return await finish(task, agent, deps, { status: "failed", error: "The model returned an empty response." });
           const nudges = state.empty_reply_nudges || 0;
-          if (usedTools && nudges < EMPTY_REPLY_NUDGES && state.turns < agent.max_turns) {
+          if (usedTools && nudges < EMPTY_REPLY_NUDGES && state.turns < maxTurns) {
             state.empty_reply_nudges = nudges + 1;
             state.transcript.push(userEntry(schema ? "[AI OS runner] Your last message was empty. Use the tool results and reply only with JSON in the required format." : "[AI OS runner] Your last message was empty. Summarise what you learned from the tools and give the final answer required by the task instruction."));
             state.elapsed_ms = elapsed();
@@ -6721,7 +6903,7 @@ async function runTaskNow(task, deps, agent) {
         }
         if (schema && text2 && answerProblem(schema, text2)) {
           const nudges = state.schema_retries || 0;
-          if (nudges < 1 && state.turns < agent.max_turns) {
+          if (nudges < 1 && state.turns < maxTurns) {
             state.schema_retries = nudges + 1;
             state.transcript.push(userEntry(`[AI OS runner] ${answerProblem(schema, text2)} Give your final answer again, only as JSON in the required format.`));
             state.elapsed_ms = elapsed();
@@ -6731,7 +6913,7 @@ async function runTaskNow(task, deps, agent) {
           return await finish(task, agent, deps, { status: "failed", error: `The model did not answer in the required format: ${answerProblem(schema, text2)}` });
         }
         const jobCard = task.input?.reception_entry_id && /^ev-jc:|^pv-jc:/.test(String(task.input?.subject || ""));
-        if (!schema && jobCard && text2 && !/^RESULT:/m.test(text2) && state.turns < agent.max_turns) {
+        if (!schema && jobCard && text2 && !/^RESULT:/m.test(text2) && state.turns < maxTurns) {
           const nudges = moved ? 0 : state.job_card_footer_nudges || 0;
           if (nudges < 2) {
             state.job_card_footer_nudges = nudges + 1;
@@ -6741,13 +6923,13 @@ async function runTaskNow(task, deps, agent) {
             continue;
           }
         }
-        if (!schema && !estimateTaskFinished(task, state.transcript) && state.turns < agent.max_turns) {
+        if (!schema && !estimateTaskFinished(task, state.transcript) && state.turns < maxTurns) {
           const nudges = moved ? 0 : state.estimate_finish_nudges || 0;
           if (nudges < 3) {
             state.estimate_finish_nudges = nudges + 1;
             const used = estimateToolNames(state.transcript);
-            const hint = !used.size ? "Call read_estimate_car, then see_estimate_pictures for every photo and the full video, then the part and labour look-up tools, then save_estimate_draft once or estimate_needs_staff. Do not stop at planning or narration." : "You have not called save_estimate_draft or estimate_needs_staff yet. What you looked up is above: do not repeat it. Finish the estimate and call one of those tools now.";
-            state.transcript.push(userEntry(`[AI OS runner] This estimate task is not finished. ${hint}`));
+            const hint2 = !used.size ? "Call read_estimate_car, then see_estimate_pictures for every photo and the full video, then the part and labour look-up tools, then save_estimate_draft once or estimate_needs_staff. Do not stop at planning or narration." : "You have not called save_estimate_draft or estimate_needs_staff yet. What you looked up is above: do not repeat it. Finish the estimate and call one of those tools now.";
+            state.transcript.push(userEntry(`[AI OS runner] This estimate task is not finished. ${hint2}`));
             state.elapsed_ms = elapsed();
             await persist();
             continue;
@@ -6791,14 +6973,21 @@ async function runTaskNow(task, deps, agent) {
       }
       state.elapsed_ms = elapsed();
       await persist();
-      const batch = await processCalls(toolCalls, ctx);
+      const held = local ? heldBrowserCalls(toolCalls) : /* @__PURE__ */ new Set();
+      const batch = await processCalls(toolCalls.filter((c) => !held.has(c.id)), ctx);
+      if (held.size) {
+        batch.calls = toolCalls;
+        for (const id of held) batch.results[id] = { content: HELD_TEXT, is_error: true };
+      }
       if (Object.keys(batch.approvals).length || Object.keys(batch.waits).length) {
         state.batch = batch;
         state.elapsed_ms = elapsed();
         state.msg_seq = seq.n;
         return await pause(task, agent, deps, state, Object.keys(batch.approvals).length ? "awaiting_approval" : "waiting");
       }
-      state.transcript.push(batchToEntry(batch));
+      const { hint, stuck } = local ? noteBatch(state, toolCalls.filter((c) => !held.has(c.id)), batch.results, { log: policyLog }) : {};
+      state.transcript.push(batchToEntry(batch, hint));
+      if (stuck && !state.final) return await finish(task, agent, deps, { status: "failed", error: stuck });
       state.elapsed_ms = elapsed();
       await persist();
     }
@@ -6815,9 +7004,9 @@ async function runTaskNow(task, deps, agent) {
       return finish(task, agent, deps, { status: "failed", error: clip2(`${err.message}. The booking run stopped at its tool-step limit before it finished. Do not start it again blindly: its recorded progress shows which steps already happened.`, 1e3) });
     }
     if (err?.waitForServer) {
-      const hours = Number(agent.engine_config?.max_wait_hours) || 24;
-      if (Date.now() - new Date(task.created_at || Date.now()).getTime() < hours * 36e5) {
-        const ok = await store.updateTask(task.id, { status: "queued", runner_id: null, error: clip2(err.message, 500), attempts: Math.max(0, (task.attempts || 1) - 1), not_before: new Date(Date.now() + 6e4).toISOString() }, guard(task));
+      const wait = waitForServer(err, task, agent, (await store.getTask?.(task.id).catch(() => null))?.state || task.state);
+      if (wait) {
+        const ok = await store.updateTask(task.id, wait, guard(task));
         if (ok) await store.setAgentStatus(agent.id, "waiting", clip2(`Waiting for the server: ${err.message}`, 300));
         return;
       }
@@ -7247,8 +7436,8 @@ async function generateHostKey() {
 async function keyId2(jwk) {
   const key2 = await subtle().importKey("jwk", publicJwk(jwk), ECDH, true, []);
   const raw = new Uint8Array(await subtle().exportKey("raw", key2));
-  const hash = new Uint8Array(await subtle().digest("SHA-256", raw));
-  return Array.from(hash.slice(0, 8), (b) => b.toString(16).padStart(2, "0")).join("");
+  const hash2 = new Uint8Array(await subtle().digest("SHA-256", raw));
+  return Array.from(hash2.slice(0, 8), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 async function aesKey(shared, salt) {
   const ikm = await subtle().importKey("raw", shared, "HKDF", false, ["deriveKey"]);

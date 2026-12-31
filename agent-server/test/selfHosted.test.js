@@ -123,8 +123,8 @@ test("a model that only thinks is reported clearly, and JSON is announced in the
   let s = await setup(f);
   const t = await s.run();
   assert.equal(t.status, "failed");
-  assert.match(t.error, /spent its whole answer limit of 2048 tokens thinking/);
-  assert.equal(chats(f).length, 1);
+  assert.match(t.error, /filled its whole context of 40960 tokens with thinking/);
+  assert.deepEqual(chats(f).map((c) => c.options.num_ctx), [8192, 16384, 32768, 40960], "more room first, as far as the model goes");
   f = fakeOllama([{ content: '{"count":7,"model":"Nexon"}' }]);
   s = await setup(f, { agent: { engine_config: { response_schema: SCHEMA } } });
   await s.run();
@@ -140,14 +140,13 @@ test("schema checks", () => {
   assert.match(schemaProblem({ type: "array", items: { enum: ["a"] } }, ["b"]), /\[0\] must be one of a/);
 });
 
-test("thinking-capable models get think:false and more output budget when thinking is off", async () => {
+test("thinking-capable models get think:false and no answer limit when thinking is off", async () => {
   const f = fakeOllama([{ tool_calls: [{ function: { name: "stock_count", arguments: { model: "X" } } }] }, { content: "7 cars" }]);
   const { run } = await setup(f, { agent: { model: "qwen3-vl:4b", tools: ["crm"], engine_config: { thinking: false } } });
   await run();
   const [first] = chats(f);
   assert.equal(first.think, false);
-  assert.ok(first.options.num_predict >= 1024);
-  assert.ok(first.options.num_predict <= 8192);
+  assert.equal(first.options.num_predict, -1);
 });
 
 test("pictures go to vision models only, and are not saved in the task", async () => {
@@ -170,7 +169,9 @@ test("clear refusals: missing model, no tool support, prompt too long", async ()
   s = await setup(f, { agent: { tools: ["crm"] } });
   assert.match((await s.run()).error, /cannot use tools/);
   s = await setup(fakeOllama());
-  assert.match((await s.run({ instruction: "x".repeat(40_000) })).error, /needs about \d+ tokens, but the server is set to 8192/);
+  assert.equal((await s.run({ instruction: "x".repeat(40_000) })).status, "completed", "the server's old 8,192 setting is no limit");
+  s = await setup(fakeOllama());
+  assert.match((await s.run({ instruction: "x".repeat(400_000) })).error, /needs about \d+ tokens and qwen3:8b can hold 40960/);
   assert.ok(estimateTokens([{ role: "user", content: "स्टॉक में कितनी गाड़ियाँ हैं" }]) > estimateTokens([{ role: "user", content: "a".repeat(29) }]));
 });
 
@@ -205,11 +206,14 @@ test("losing the PC in the middle keeps the progress and never repeats a tool", 
   assert.equal(s.store._s.activity.filter((x) => x.action === "tool.called").length, 1);
 });
 
-test("waiting has an end", async () => {
+test("waiting has an end only when the employee has one, counted from when the server went away", async () => {
   const f = fakeOllama();
   const s = await setup(f, { agent: { engine_config: { max_wait_hours: 1 } } });
   f.down = "server_offline";
-  const t = await s.run({ created_at: new Date(Date.now() - 2 * 3600_000).toISOString() });
+  let t = await s.run({ created_at: new Date(Date.now() - 2 * 3600_000).toISOString() });
+  assert.equal(t.status, "queued", "an old task is not a reason: the server has only just gone");
+  t.state.waiting_since = Date.now() - 2 * 3600_000; t.not_before = null;
+  t = await s.run({ again: true });
   assert.equal(t.status, "failed");
   assert.match(t.error, /is offline/);
 });
@@ -248,12 +252,13 @@ test("cloud fallback never takes over a task that has begun", async () => {
   assert.equal(s.cloud.calls.length, 0);
 });
 
-test("a slow answer is not repeated", async () => {
+test("a gateway that ends the same answer three times is reported as what it is", async () => {
   const f = fakeOllama();
   const s = await setup(f);
   f.down = "server_timeout";
   assert.match((await s.run()).error, /did not finish in time/);
-  assert.equal(chats(f).length, 1);
+  assert.equal(chats(f).length, 3);
+  assert.deepEqual(s.store._s.activity.filter((x) => x.action === "inference.interrupted").map((x) => x.detail.kind), ["gateway_limit", "gateway_limit", "gateway_limit"]);
 });
 
 test("check, test and switch off from AI Providers", async () => {

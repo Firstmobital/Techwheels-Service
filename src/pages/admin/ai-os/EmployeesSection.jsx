@@ -366,8 +366,9 @@ function AgentEditor({ agent, onClose, onSaved }) {
         </Field>
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Monthly budget (USD)"><Input type="number" min={0} step="1" disabled={secDisabled} value={draft.monthly_budget_usd} onChange={(e) => set({ monthly_budget_usd: e.target.value })} /></Field>
-          <Field label="Timeout per task (s)"><Input type="number" min={10} max={3600} disabled={disabled} value={draft.timeout_seconds} onChange={(e) => set({ timeout_seconds: Number(e.target.value) })} /></Field>
-          <Field label="Max turns per task"><Input type="number" min={1} max={50} disabled={disabled} value={draft.max_turns} onChange={(e) => set({ max_turns: Number(e.target.value) })} /></Field>
+          {!local && <><Field label="Timeout per task (s)"><Input type="number" min={10} max={3600} disabled={disabled} value={draft.timeout_seconds} onChange={(e) => set({ timeout_seconds: Number(e.target.value) })} /></Field>
+          <Field label="Max turns per task"><Input type="number" min={1} max={50} disabled={disabled} value={draft.max_turns} onChange={(e) => set({ max_turns: Number(e.target.value) })} /></Field></>}
+          {local && <p className="text-sm text-slate-600 sm:col-span-2">Our own AI server: no limit on time, turns or tokens. A task stops only when a person cancels it, when it goes round in circles, or when the server or the model really fails.</p>}
         </div>
         {agent && <div>
           <h4 className="mb-2 text-sm font-semibold">Audit history</h4>

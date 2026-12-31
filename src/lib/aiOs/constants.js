@@ -231,10 +231,11 @@ export function validateAgentBasics(draft) {
   if (!DEPARTMENTS.includes(draft?.department)) errors.push("Choose a department.");
   if (!PROVIDER_NAMES.includes(draft?.provider)) errors.push("Choose an AI provider.");
   if (!EXECUTION_MODES[draft?.execution_mode]) errors.push("Choose an execution mode.");
+  const limited = draft?.provider !== SELF_HOSTED; // our own servers have no turn or time limit
   const timeout = Number(draft?.timeout_seconds);
-  if (!Number.isInteger(timeout) || timeout < 10 || timeout > 3600) errors.push("Timeout must be 10–3600 seconds.");
+  if (limited && (!Number.isInteger(timeout) || timeout < 10 || timeout > 3600)) errors.push("Timeout must be 10–3600 seconds.");
   const turns = Number(draft?.max_turns);
-  if (!Number.isInteger(turns) || turns < 1 || turns > 50) errors.push("Max turns must be 1–50.");
+  if (limited && (!Number.isInteger(turns) || turns < 1 || turns > 50)) errors.push("Max turns must be 1–50.");
   if (draft?.execution_mode === "continuous") {
     const every = Number(draft?.trigger_config?.interval_minutes);
     if (!Number.isInteger(every) || every < 5) errors.push("Continuous agents need an interval of at least 5 minutes.");

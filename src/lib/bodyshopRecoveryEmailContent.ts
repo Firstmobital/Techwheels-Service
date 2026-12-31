@@ -56,9 +56,9 @@ export function buildRecoveryFollowUpEmail(p: RecoveryFollowUpParticulars): {
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222;">
 <p>Dear Team,</p>
 <p>Greetings from Techwheels.</p>
-<p>We request you to kindly update us on the pending insurance claim payment for the following case:</p>
+<p>As per our records, we have not received the insurance claim payment for the following case in our bank account:</p>
 <table style="border-collapse:collapse;margin:12px 0;max-width:640px;">${tableHtml}</table>
-<p>Kindly arrange to release the outstanding payment at the earliest.</p>
+<p>Kindly confirm the status of this payment and arrange to release the outstanding amount at the earliest.</p>
 <p>If payment has already been processed, please share the payment date, UTR number and settlement details for our reconciliation.</p>
 <p>Regards,<br/>Accounts &amp; Bodyshop Team<br/>Techwheels</p>
 </div>`
@@ -67,11 +67,11 @@ export function buildRecoveryFollowUpEmail(p: RecoveryFollowUpParticulars): {
 
 Greetings from Techwheels.
 
-We request you to kindly update us on the pending insurance claim payment for the following case:
+As per our records, we have not received the insurance claim payment for the following case in our bank account:
 
 ${tableText}
 
-Kindly arrange to release the outstanding payment at the earliest.
+Kindly confirm the status of this payment and arrange to release the outstanding amount at the earliest.
 
 If payment has already been processed, please share the payment date, UTR number and settlement details for our reconciliation.
 

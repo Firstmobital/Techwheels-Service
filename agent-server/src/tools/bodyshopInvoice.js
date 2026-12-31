@@ -96,7 +96,7 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
   // Siebel allows one session per login. Another login gets its own browser and is signed out right after its step.
   async function signIn(which) {
     const credential = which === "billing" ? policy.loginCredential : job.logins[which];
-    if (!credential) staff(`The ${which === "parts" ? "parts" : "service manager"} login of the DMS is not saved in AI OS (Browser & Credentials).`);
+    if (!credential) staff(`The ${{ parts: "parts", adviser: "workshop" }[which] || "service manager"} login of the DMS is not saved in AI OS (Browser & Credentials).`);
     if (role?.name === which) return credential;
     // The billing login is reserved for the whole task by the runner; the other two only while they are used.
     const held = which === "billing" ? null : await reserveLogin({ store, cfg, cred: credential, agent, task });
@@ -209,6 +209,18 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
       if (insurance && !ins) staff(`The insurance company "${job.insurance_company || "(empty)"}" is not in the invoice list. Correct it on the car, or ask the admin to add it.`);
 
       const setLabour = () => dms("labour", { jc: job.jc, code: job.labour_code, amount, billing: insurance ? "INSURANCE" : "PAID", finished: campaignDone() ? openCampaign() : [], keep: extras.map((j) => ({ code: j.TM_Job_Code_Picked, remarks: squash(j.TM_Remarks) })), ...(share ? { customer: share } : {}) });
+      // PV: "Job Entry Complete?" is locked for the billing login; the workshop login ticks it then.
+      const jobEntryDone = async () => {
+        const args = { jc: job.jc, on: true };
+        let r = await dms("job_entry", args);
+        if (r.job_entry !== false) return;
+        if (job.logins.adviser) {
+          await dms("open", { reg: job.reg, jc: job.jc }, "adviser");
+          r = await dms("job_entry", args, "adviser");
+          await reopen();
+        }
+        if (r.job_entry === false) staff("\"Job Entry Complete?\" is locked on the job card for the DMS login. Please tick it in the DMS (Performed Jobs), then press Try again.");
+      };
       let extras = []; // other labour staff wants on this invoice
       const labourTotal = () => (amount + share + extras.reduce((n, j) => n + charge(j), 0)) * 1.18;
 
@@ -270,17 +282,24 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
             if (!customer) staff("The customer's name is missing, so the bill-to account cannot be made.");
             const account = `${ins.account} C/O ${customer}`;
             const args = { jc: job.jc, account, gstin: ins.gstin, payment: "CREDIT" };
-            // PV: the billing login may not change the account; the adviser's login does it before.
-            let r = await dms("bill_to", args).catch((err) => {
-              if (/"Account" is locked/i.test(err.message)) staff(`The bill-to is missing on the job card, and the billing login may not change it. In the DMS (More Info) set Account "${account}", Payment Type CREDIT and GSTIN ${ins.gstin}, then press Try again.`);
-              throw err;
-            });
+            // PV: the billing login may not change the account. The workshop login (role "adviser") does only this step then.
+            const locked = (err) => /"Account" is locked/i.test(err.message);
+            const byHand = () => staff(`The bill-to is missing on the job card, and the DMS login may not change it. In the DMS (More Info) set Account "${account}", Payment Type CREDIT and GSTIN ${ins.gstin}, then press Try again.`);
+            const billTo = async () => {
+              try { return await dms("bill_to", args); } catch (err) { if (!locked(err)) throw err; }
+              if (!job.logins.adviser) byHand();
+              await dms("open", { reg: job.reg, jc: job.jc }, "adviser");
+              const r = await dms("bill_to", args, "adviser").catch((err) => { if (locked(err)) byHand(); throw err; });
+              await reopen();
+              return r;
+            };
+            let r = await billTo();
             if (r.missing) {
               const phone = (String(job.phone || card.phones || "").replace(/\D/g, "").match(/[6-9]\d{9}$/) || [])[0];
               if (!phone) staff("The customer's phone number is missing, so the bill-to account cannot be made.");
               await dms("account", { account, phone, gstin: ins.gstin, address_search: ins.address_search, address_match: ins.address_match });
               await reopen();
-              r = await dms("bill_to", args);
+              r = await billTo();
               if (r.missing) throw new Halt("unknown", "The new bill-to account cannot be found.", { step: "bill_to", messages: r.messages || [] });
             }
             await note("bill_to", `Bill to ${account}`);
@@ -296,7 +315,7 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
             await dms("check_parts", { jc: job.jc }, "parts");
             await reopen();
           }
-          await dms("job_entry", { jc: job.jc, on: true });
+          await jobEntryDone();
           await reopen();
           if (!near(card.labour, labourTotal())) staff(`Labour in the DMS is ${money(card.labour ?? 0)}, but it should be ${money(labourTotal())}. Please check.`);
           if (!(card.total > 0)) staff("The total of the job card is zero. Please check it in the DMS.");
@@ -312,7 +331,7 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
             if (openCampaign().length) { // a fetched campaign line has to be settled before the card closes
               if (!squash(job.answers.campaign_reason)) staff(CAMPAIGN.question, CAMPAIGN);
               await setLabour();
-              await dms("job_entry", { jc: job.jc, on: true });
+              await jobEntryDone();
               await reopen();
             }
           }
