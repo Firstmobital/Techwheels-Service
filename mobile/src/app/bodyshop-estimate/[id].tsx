@@ -37,6 +37,7 @@ import { clockText, formatRegNumber, shortJobCard, stepPosition, type ChipTone }
 import { approveBlock, approveText, estimateView, mediaLeft, type AiEstimate, type EstimateLine } from '../../lib/bodyshopSteps/aiEstimate'
 import { approveEstimate, chooseEstimateWay, loadAiEstimate, makeEstimateAgain, printEstimate, reopenEstimate, saveEstimateLines } from '../../lib/api/bodyshopAiEstimate'
 import { ChooseWay, CollectMedia, LinesPanel, StaffPanel, WorkingPanel } from '../../components/bodyshopTracker/estimate/AiEstimatePanels'
+import { OtherPapers } from '../../components/bodyshopTracker/receive/OtherPapers'
 import { CarPhotosSection } from '../../components/bodyshopTracker/CarPhotosSection'
 import { Button, C, Pill, Section, TopBar, U } from '../../components/bodyshopTracker/ui'
 
@@ -426,6 +427,7 @@ export default function EstimateScreen() {
               {approvalSection}
             </>
           ) : null}
+          {Number(c.step ?? 1) >= 2 ? <OtherPapers cardId={c.id} /> : null}
         </ScrollView>
 
         {ai && (view === 'draft' || view === 'approved') ? (

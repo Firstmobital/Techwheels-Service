@@ -46,6 +46,16 @@ assert.equal(await findClaimFormMap(new Uint8Array([1, 2, 3])), null, 'an unknow
   assert.deepEqual([values({ accident_time: '' }).is_am, values({ accident_time: '' }).is_pm], ['', ''])
   assert.deepEqual([v.police_yes, v.police_no, v.third_party_no, v.is_own_damage], ['', '', '', ''], 'unanswered is not No')
   assert.deepEqual([v.driver_name, v.driver_address, v.driver_mobile], ['SURESH', '', ''], 'owner details are not given for another driver')
+  // several types of loss, from "Receive the car" (loss_type and third_party as the database derives them)
+  const ticks = (loss_types: string[], loss_type: string, third_party: string) => {
+    const x = values({ loss_types, loss_type, third_party, third_party_injury: third_party === 'yes' })
+    return [x.is_own_damage, x.is_theft, x.tp_injury, x.third_party_yes, x.third_party_no].map((y) => y || '-').join('')
+  }
+  assert.equal(ticks(['own_damage', 'third_party', 'body_injury'], 'partial', 'yes'), 'X-XX-')
+  assert.equal(ticks(['property'], '', 'yes'), '---X-')
+  assert.equal(ticks(['theft'], 'theft', 'no'), '-X--X')
+  assert.equal(ticks(['theft', 'own_damage'], 'theft', 'no'), 'XX--X')
+  assert.equal(ticks(['body_injury'], '', ''), '--X--')
   assert.equal(values({ police_case: 'no', police_fir_no: '1/26' }).fir_no, '')
   assert.equal(values({ driver_same_as_owner: true, driver_name: '' }).driver_mobile, '9876543210')
 }

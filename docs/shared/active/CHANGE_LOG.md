@@ -9,6 +9,26 @@
 - Impacted files: `agent-server/src/selfHostedPolicy.js`, `harness.js`, `adapters/selfHosted.js`, `browser-host/src/snapshot.js`, AI OS forms, `docs/ai-os-platform/SELF_HOSTED_AI.md`.
 - Data/schema change: Yes, applied 2026-12-31 (DBL-0394).
 
+## 2026-12-31 (Insurance Company Outstanding: one button mails every overdue case, replies on the case, DBL-0396)
+
+- "Email insurance companies" asks above 30 or above 45 days and sends one separate mail per case to the insurer, surveyor in CC, from bodyshop.techwheels@gmail.com. The mail says the payment has not been received in our bank account; the single-case email uses the same words.
+- Limits: 200 mails in 24 hours (setting `recovery_mail_daily_cap`), no second mail for a case within 7 days. Cases without an insurer email are listed and left out.
+- Replies are read by the new edge function `bodyshop-recovery-worker`. The first 5 lines show on the case, where staff can answer. A confirmed payment goes to the Payment Inbox as payment advice; its own rules post it.
+- Off switches in `insurance_recon_settings`: `recovery_bulk_mail`, `recovery_reply_read`.
+- Data/schema change: Yes (DBL-0396).
+
+## 2026-12-31 (Bodyshop: "Receive the car" asks less, claim mail from step 1, DBL-0395)
+
+- Fix: the mobile number shown from the repair card was marked wrong ("10 digits, starting with 6, 7, 8 or 9") until it was typed again. It now counts, and it is saved for the claim form.
+- What changed: email is optional. "What is damaged", "Was the car parked" and "Injury or other party" (with the other car, name, mobile and who is hurt) are no longer asked.
+- What changed: "Type of loss" is needed and takes several answers: own damage, 3rd party, body injury, property, repair, total loss, theft. The ticks on the insurers' forms follow from it (`loss_types`; `loss_type` and `third_party` are derived in the database).
+- What changed: the other papers (Aadhaar, PAN, towing bill, affidavit, firm papers) are asked in step 2 only, web and phone. The PAN number is read there.
+- What changed: for a Non-TMI policy the last part has the claim mail to the insurance company (DBL-0302), filled with the answers. New screen in the phone app. At step 1 the mail goes without an estimate. It is not needed to move the car on.
+- Limits: on the printed forms the lines for the other party, and the damage box of New India, stay blank for writing by hand.
+- Why: owner request.
+- Go live order: database, edge functions `claim-intimation-form` and `bodyshop-claim-intimation`, web, phone app. A phone app that is not updated yet keeps working.
+- Data/schema change: Yes (DBL-0395).
+
 ## 2026-12-31 - Receive the car: licence and PAN card details are read from the photo
 
 - When a licence (front or back) or PAN card is added in Repair Tracker step 1 (web and phone), its details are read and filled in: licence no., valid till, date of birth, RTO, driver's name and address (not when the owner was driving), PAN. "Read" on a saved paper does it again.

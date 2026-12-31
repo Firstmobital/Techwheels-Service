@@ -1,5 +1,5 @@
 // "Receive the car" (Repair Tracker step 1): one form for the car, the accident, the driver, the odometer and the signed
-// claim form (DBL-0392). Answers save by themselves; the database says what is left, and only then the car can move on.
+// claim form (DBL-0392, DBL-0395). Answers save by themselves; the database says what is left, and only then the car can move on.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { RepairCard } from '../../lib/api/bodyshopRepair'
 import { setPaymentTypeAndGroup } from '../../lib/api/bodyshopSteps'
@@ -14,6 +14,7 @@ import {
   type PaperResult, type ReceiveDetails, type ReceiveDoc, type ReceiveField, type ReceiveInfo, type ReceivePart, type ReceivePolicy, type SaverState,
 } from '../../lib/bodyshopSteps/receiveCar'
 import { fmtDateTime } from './carFormat'
+import { ClaimIntimationBox } from './ClaimIntimation'
 import { VoiceTextButton } from './VoiceTextButton'
 
 /** Reading a licence or PAN card photo: under way, failed, or what came out. */
@@ -216,7 +217,7 @@ export function ReceiveCarForm(p: Props) {
           <section className="rtc-card" id="receive-accident">
             {partHead('accident', 'Accident')}
             {fields(ACCIDENT_FIELDS, (f) => f.key === 'cause_of_loss' && (
-              <VoiceTextButton parts={(answers.damaged_parts as string[] | undefined) ?? []} place={text(answers.accident_place)} onText={(t) => change(f, t)} />
+              <VoiceTextButton parts={[]} place={text(answers.accident_place)} onText={(t) => change(f, t)} />
             ))}
           </section>
         )}
@@ -233,9 +234,7 @@ export function ReceiveCarForm(p: Props) {
         <section className="rtc-card" id="receive-odometer">
           {partHead('odometer', 'Odometer')}
           {fields(ODOMETER_FIELDS)}
-          <p className="rtc-muted">Car photos are not needed here. They come from the estimate (Step 2).</p>
-          <h3 className="rrc-sub">Other papers <span className="rtc-muted">(if the customer has them now; Aadhaar and PAN are needed before the car goes to the floor)</span></h3>
-          {docs(OTHER_DOCS)}
+          <p className="rtc-muted">Car photos are not needed here. They come from the estimate (Step 2). Aadhaar, PAN and other papers are asked in Step 2 too.</p>
         </section>
 
         <section className="rtc-card" id="receive-finish">
@@ -255,6 +254,12 @@ export function ReceiveCarForm(p: Props) {
               </div>
               <div className="rrc-step"><b>2. The customer signs it. Take a photo or upload it.</b></div>
               {docs([{ key: 'doc_claim_form', label: 'Signed claim form', when: 'always', needed: 'always' }])}
+              {card.insurance_type === 'Non-TMI' && (
+                <>
+                  <div className="rrc-step"><b>3. Send the claim mail to {info.policy.company || 'the insurance company'}</b> <span className="rtc-muted">(not needed to move the car on; it can also be sent later)</span></div>
+                  <ClaimIntimationBox card={card} onSaved={p.onReload} before={save.flush} />
+                </>
+              )}
             </>
           )}
           <div className="rrc-step">
@@ -283,6 +288,60 @@ export function ReceiveCarForm(p: Props) {
         </button>
         {p.onHold && <span className="rtc-muted">End the hold first.</span>}
       </aside>
+    </div>
+  )
+}
+
+/** Step 2: Aadhaar, PAN and the other papers. Nothing here stops the estimate. */
+export function OtherPapers({ card, documents, insurance, firm, onReload }: { card: RepairCard; documents: CardDocumentRow[]; insurance: boolean; firm: boolean; onReload: () => void }) {
+  const [info, setInfo] = useState<ReceiveInfo | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [msg, setMsg] = useState<{ at: string; ok: boolean; text: string } | null>(null)
+  const [papers, setPapers] = useState<Record<string, PaperState>>({})
+  useEffect(() => {
+    let off = false
+    void getReceive(card.id).then((r) => { if (!off) setInfo(r) }).catch(() => undefined)
+    return () => { off = true }
+  }, [card.id])
+  const act = async (at: string, fn: () => Promise<unknown>, ok: string) => {
+    setBusy(at)
+    setMsg(null)
+    try {
+      await fn()
+      setMsg({ at, ok: true, text: ok })
+      onReload()
+      return true
+    } catch (e) {
+      setMsg({ at, ok: false, text: e instanceof Error ? e.message : 'Could not save.' })
+      return false
+    } finally {
+      setBusy(null)
+    }
+  }
+  /** The PAN number on the photo is saved with the claim details. */
+  const read = async (key: string, use?: ReceiveDetails) => {
+    setPapers((x) => ({ ...x, [key]: 'reading' }))
+    let next: PaperState
+    try {
+      const now = await getReceive(card.id)
+      const got = use ? { fill: use, differ: {}, text: 'Changed to what the photo says.', warn: null } : paperAnswers(key, await readPaper(card.id, key), now.details, text(now.rc.owner_name))
+      if (Object.keys(got.fill).length) await saveReceive(card.id, { details: got.fill })
+      next = got
+    } catch (e) {
+      next = { error: e instanceof Error ? e.message : 'The photo could not be read.' }
+    }
+    setPapers((x) => ({ ...x, [key]: next }))
+  }
+  return (
+    <div className="rrc-other" id="other-papers">
+      <h3>Other papers <span className="rtc-muted">(Aadhaar and PAN are needed before the car goes to the floor)</span></h3>
+      <ul className="rrc-docs">
+        {shownDocs(OTHER_DOCS, insurance, firm, info?.details ?? {}).map((d) => (
+          <DocRow key={d.key} card={card} doc={d} file={documents.find((x) => x.doc_key === d.key) ?? null} busy={busy !== null} uploading={busy === d.key} act={act}
+            note={msg?.at === d.key && <span className={msg.ok ? 'rtc-ok' : 'rtc-late'} role={msg.ok ? 'status' : 'alert'}>{msg.text}</span>}
+            paper={papers[d.key]} onRead={isReadPaper(d.key, insurance, firm) ? () => void read(d.key) : undefined} onUse={(patch) => void read(d.key, patch)} />
+        ))}
+      </ul>
     </div>
   )
 }
@@ -321,7 +380,7 @@ function FieldInput({ field: f, value, left, seen, onChange, onLeave, beside }: 
     const list = Array.isArray(value) ? value : []
     return (
       <div className={wide.trim()}>
-        <Choice many label={f.label} options={f.options ?? []} value={list} left={left} onPick={(x) => onChange(list.includes(x) ? list.filter((y) => y !== x) : [...list, x])} />
+        <Choice many label={f.label} options={f.options ?? []} value={list} left={left} note={f.hint && <span className="rtc-muted">{f.hint}</span>} onPick={(x) => onChange(list.includes(x) ? list.filter((y) => y !== x) : [...list, x])} />
       </div>
     )
   }
