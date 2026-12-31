@@ -20,7 +20,7 @@ ${applet("Add", `<input aria-label="Registration No."><button aria-label="Add:Go
 <script>draw()</script></body>`;
 
 let browser, page;
-before(async () => { browser = await chromium.launch(); page = await browser.newPage(); });
+before(async () => { browser = await chromium.launch({ executablePath: process.env.BROWSER_EXECUTABLE }); page = await browser.newPage(); });
 after(async () => { await browser.close(); });
 const show = async (o) => { await page.goto("about:blank"); await page.setContent(page1(o)); };
 const pressed = () => page.evaluate(() => pressed);
@@ -72,4 +72,11 @@ test("rows, pages, and nothing else", async () => {
   await assert.rejects(siebelStep(page, { step: "next", list: "Prices" }), /no next page/);
   for (const step of ["click", "save", "constructor", undefined]) await assert.rejects(siebelStep(page, { step }), /Unknown step/);
   await assert.rejects(siebelStep(page, { step: "read", read: [{ list: "Prices", columns: ['x"]'] }] }), /Unknown column/);
+});
+
+test("right after the sign-in the screen tabs are waited for", async () => {
+  await page.goto("about:blank");
+  await page.setContent(`<div id="s_sctrl_tabScreen"></div><script>var at="";setTimeout(()=>{s_sctrl_tabScreen.innerHTML='<li role="tab" onclick="at=1">Service Request</li>'},1500)</script>`);
+  await siebelStep(page, { step: "screen", name: "Service Request" });
+  assert.equal(await page.evaluate(() => at), 1);
 });
