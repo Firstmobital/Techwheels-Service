@@ -2952,6 +2952,16 @@ function refitGaps(lines) {
   for (const l of parts) if (jobs.has(same(l.fitted_by))) used.set(same(l.fitted_by), [...used.get(same(l.fitted_by)) ?? [], l.description]);
   return { none: none.map((l) => l.description), shared: [...used.values()].filter((x) => x.length > 1) };
 }
+var letters = (x) => String(x ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+function leftOut(run2, lines) {
+  const texts = lines.filter((l) => l.kind === "labour" || l.kind === "paint").map((l) => letters(`${l.labour_code ?? ""} ${l.description}`));
+  const numbers = new Set(lines.map((l) => letters(l.part_no)));
+  const jobs = [...run2.looked ?? []].filter((job) => {
+    const words = String(job).split(/[^A-Za-z0-9]+/).filter(Boolean).map(letters);
+    return !texts.some((t) => words.every((w) => t.includes(w)));
+  });
+  return [...jobs, ...[...run2.priced ?? []].filter(([no]) => !numbers.has(letters(no))).map(([no, name]) => `${name || "part"} ${no}`)];
+}
 var estimateTask = (task) => /^\d+$/.test(String(task?.input?.bodyshop_estimate_id ?? ""));
 async function withFile(bytes, ext, work) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "estimate-"));
@@ -3139,6 +3149,11 @@ ${labels.map((l, i) => `${i + 1}. ${l}`).join("\n")}` : "", ...problems].filter(
         const gaps = refitGaps(lines);
         if (gaps.none.length) return { content: `Not saved. These parts have no remove and refit labour: ${gaps.none.join("; ")}. Look up the job of each, add its labour line (no exact job: a nearby rate, else an empty rate) and name it in fitted_by.`, is_error: true };
         if (gaps.shared.length) return { content: `Not saved. These parts share one labour line: ${gaps.shared.map((x) => x.join(" + ")).join("; ")}. Give each part its own remove and refit line, with the job of that part alone.`, is_error: true };
+        const open3 = run2.leftOutAsked ? [] : leftOut(run2, lines);
+        if (open3.length) {
+          run2.leftOutAsked = true;
+          return { content: `Not saved yet. You looked these up, but they are in no line: ${open3.slice(0, 60).join("; ")}. Go through them one by one: add each that is damaged or may be damaged behind it, with its part and its labour. Leave out only what has no link to the damage, or is there under another name. Every job named in your note must be a line. Then save the complete list again.`, is_error: true };
+        }
         return answer(await rpc("bodyshop_ai_estimate_save_draft", { p_lines: lines, p_note: note }), (x) => `Saved as a draft. Total with GST: Rs. ${x.totals.total} (of this Rs. ${x.totals.possible_total} to confirm on dismantling). Lines without a rate: ${x.totals.missing_rates}. A person checks it now. End your turn.`);
       }
     },
@@ -3522,6 +3537,7 @@ ${out.join("\n\n")}` };
             if (clock2() > end) break;
             const r = await jobCodes({ code: a.code(), desc: a.desc }, car.family);
             const rows = r.rows.filter(a.keep);
+            if (rows.length) (run2.looked ||= /* @__PURE__ */ new Set()).add(a.label.replace(/^paint /i, ""));
             known.jobs.set(key(a.label), `${a.label}:
 ${rows.map((x) => JSON.stringify(isAmount(x) ? { job_code: x.code, name: x.desc, amount: x.billing, sac: x.sac } : { job_code: x.code, name: x.desc, hours: x.billing, sac: x.sac })).join("\n") || "no job code found"}${r.more ? "\n(there are more rows: search with more words if the right one is missing)" : ""}`);
           }
@@ -3820,8 +3836,8 @@ function pvEstimateTools({ agent, cfg, store, task, clientFactory = createBrowse
     for (let i = 0; queues.some((q) => q[i]); i++) for (const q of queues) if (q[i]) out.add(q[i]);
     return [...out];
   }
-  async function pastCars(letters, days, want) {
-    const start = chassis.slice(0, letters), since = new Date(now().getTime() - days * 864e5).toISOString();
+  async function pastCars(letters2, days, want) {
+    const start = chassis.slice(0, letters2), since = new Date(now().getTime() - days * 864e5).toISOString();
     const rows = await list4(store.client.from("job_card_closed_data").select("id,chassis_number,closed_date_time").eq("sr_type", "Accident").like("chassis_number", `${start}%`).gte("closed_date_time", since).order("closed_date_time", { ascending: false }).range(0, 199), "job cards");
     return [...new Set(rows.map((r) => chassisOf(r.chassis_number)).filter((c) => c && c !== chassis))].slice(0, want + 5).map((c) => srFields(days + 90, c));
   }
@@ -3883,6 +3899,7 @@ ${out.map((x) => JSON.stringify(x)).join("\n")}` };
             const fields = { Part__: i.part_no.toUpperCase(), ...i.word ? { Part_Description: `*${i.word.toUpperCase()}*` } : {} };
             const r = (await step({ step: "query", list: PRICES.list, fields, read: [PRICES] }))[0];
             const rows = i.part_no.endsWith("*") ? r.rows : r.rows.filter((x) => x.Part__ === i.part_no.toUpperCase());
+            if (rows.length === 1 && !i.part_no.endsWith("*")) (run2.priced ||= /* @__PURE__ */ new Map()).set(i.part_no.toUpperCase(), rows[0].Part_Description);
             prices.set(name(i), rows.length ? `${i.part_no}${i.word ? ` ${i.word}` : ""}:${r.more ? " (first 10 only, search more narrowly)" : ""}
 ${rows.map((x) => JSON.stringify(priceLine(x, today))).join("\n")}` : `${i.part_no}${i.word ? ` ${i.word}` : ""}: not in the price list`);
           }
@@ -3936,6 +3953,7 @@ ${rows.map((x) => JSON.stringify(priceLine(x, today))).join("\n")}` : `${i.part_
               r = (await step({ step: "next", list: TATA.list, read: [TATA] }))[0];
             }
             tata.set(a.label, { model, rows, more: r.more });
+            if (rows.length && a.label !== LEVEL) (run2.looked ||= /* @__PURE__ */ new Set()).add(a.label.replace(/^paint (.*) \(\w+\)$/, "$1"));
           }
         }).catch((err) => {
           if (!asks.some((a) => tata.has(a.label))) throw err;
@@ -4014,6 +4032,9 @@ function findRule(rules, step, messages) {
   return rules.filter((r) => (r.step === step || r.step === "any") && text2.includes(norm3(r.message))).sort((a, b) => norm3(b.message).length - norm3(a.message).length)[0] || null;
 }
 var CAMPAIGN = { key: "campaign_reason", question: "Tata has an open campaign on this car. Why was it not done?", choices: ["Manpower not available", "Manpower absenteeism", "Part not available", "Rejected by customer", "Toughbook not available", "Campaign work is done"] };
+var ONE_BILL = "One bill to the insurance, for both amounts";
+var TWO_BILLS = "Two separate bills";
+var BOTH_LABOUR = { key: "both_labour", question: "There is labour from the insurance and from the customer. One bill or two?", choices: [ONE_BILL, TWO_BILLS] };
 var fillIn = (v, answers) => typeof v === "string" ? v.replace(/\{answer:([a-z0-9_]+)\}/g, (_, k) => answers[k] ?? "") : v;
 var DMS_OPS = ["open_tab", "set_field", "click", "save", "reload", "wait"];
 var NEVER = /account|contact|gstin|\bpan\b|payment|amt|amount|price|discount|insur|labour|parts|billing|approv|invoice|irn|^status$/i;
@@ -4162,7 +4183,7 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
   let card = null;
   async function reopen() {
     card = await dms("open", { reg: job.reg, jc: job.jc });
-    if (!card.found) later("This job card was not found in the DMS for this car.");
+    if (!card.found) later(`This job card was not found in the DMS for this car.${card.seen?.length ? ` The DMS shows for it: ${card.seen.join(", ")}.` : ""}`);
     job.sr = card.sr.number;
     job.jc = card.jc;
     return card;
@@ -4178,10 +4199,14 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
       const insurance = job.payment_type === "insurance";
       const own = Number(job.labour_customer ?? 0), theirs = Number(job.labour_insurance ?? 0);
       if (insurance ? job.labour_insurance == null : job.labour_customer == null) staff(`Fill in the final labour amount from ${insurance ? "insurance" : "the customer"}.`);
-      if (insurance && own > 0) staff("There is labour from the customer and from the insurance, so this car needs two separate bills. The script cannot make two bills yet: please make both yourself.");
+      const oneBill = insurance && own > 0 && job.answers.both_labour === ONE_BILL;
+      if (insurance && own > 0 && !oneBill) {
+        if (job.answers.both_labour !== TWO_BILLS) staff(BOTH_LABOUR.question, BOTH_LABOUR);
+        staff("This car needs two separate bills. The script cannot make two bills yet: please make both yourself.");
+      }
       if (!insurance && theirs > 0) staff("This is a cash job, but there is labour from the insurance. Please correct one of them.");
       if (!insurance && !job.cash_enabled) staff("Cash jobs are not switched on for the AI yet. Please make this invoice yourself.");
-      const amount = insurance ? theirs : own;
+      const amount = oneBill ? theirs + own : insurance ? theirs : own;
       const ins = insurance ? insurerFor(job.insurers, job.insurance_company) : null;
       if (insurance && !ins) staff(`The insurance company "${job.insurance_company || "(empty)"}" is not in the invoice list. Correct it on the car, or ask the admin to add it.`);
       const setLabour = () => dms("labour", { jc: job.jc, code: job.labour_code, amount, billing: insurance ? "INSURANCE" : "PAID", finished: campaignDone() ? openCampaign() : [] });

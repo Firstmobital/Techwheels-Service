@@ -51,6 +51,15 @@ export function refitGaps(lines) {
   return { none: none.map((l) => l.description), shared: [...used.values()].filter((x) => x.length > 1) };
 }
 
+// What was looked up in this run (run.looked: names of jobs, run.priced: part no. -> name) and is in no line.
+const letters = (x) => String(x ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+export function leftOut(run, lines) {
+  const texts = lines.filter((l) => l.kind === "labour" || l.kind === "paint").map((l) => letters(`${l.labour_code ?? ""} ${l.description}`));
+  const numbers = new Set(lines.map((l) => letters(l.part_no)));
+  const jobs = [...(run.looked ?? [])].filter((job) => { const words = String(job).split(/[^A-Za-z0-9]+/).filter(Boolean).map(letters); return !texts.some((t) => words.every((w) => t.includes(w))); });
+  return [...jobs, ...[...(run.priced ?? [])].filter(([no]) => !numbers.has(letters(no))).map(([no, name]) => `${name || "part"} ${no}`)];
+}
+
 export const estimateTask = (task) => /^\d+$/.test(String(task?.input?.bodyshop_estimate_id ?? ""));
 
 async function withFile(bytes, ext, work) {
@@ -223,6 +232,12 @@ export function bodyshopEstimateTools({ store, task, run = {} }) {
         const gaps = refitGaps(lines);
         if (gaps.none.length) return { content: `Not saved. These parts have no remove and refit labour: ${gaps.none.join("; ")}. Look up the job of each, add its labour line (no exact job: a nearby rate, else an empty rate) and name it in fitted_by.`, is_error: true };
         if (gaps.shared.length) return { content: `Not saved. These parts share one labour line: ${gaps.shared.map((x) => x.join(" + ")).join("; ")}. Give each part its own remove and refit line, with the job of that part alone.`, is_error: true };
+        // Asked once: a provider may look up a job, name it in the note and still forget its line.
+        const open = run.leftOutAsked ? [] : leftOut(run, lines);
+        if (open.length) {
+          run.leftOutAsked = true;
+          return { content: `Not saved yet. You looked these up, but they are in no line: ${open.slice(0, 60).join("; ")}. Go through them one by one: add each that is damaged or may be damaged behind it, with its part and its labour. Leave out only what has no link to the damage, or is there under another name. Every job named in your note must be a line. Then save the complete list again.`, is_error: true };
+        }
         return answer(await rpc("bodyshop_ai_estimate_save_draft", { p_lines: lines, p_note: note }), (x) => `Saved as a draft. Total with GST: Rs. ${x.totals.total} (of this Rs. ${x.totals.possible_total} to confirm on dismantling). Lines without a rate: ${x.totals.missing_rates}. A person checks it now. End your turn.`);
       },
     },

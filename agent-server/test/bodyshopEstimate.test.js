@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import jpeg from "jpeg-js";
-import { bodyshopEstimateTools, draftProblem, refitGaps } from "../src/tools/bodyshopEstimate.js";
+import { bodyshopEstimateTools, draftProblem, leftOut, refitGaps } from "../src/tools/bodyshopEstimate.js";
 
 const task = { id: "t-1", input: { bodyshop_estimate_id: 7 } };
 const jpg = (w, h) => jpeg.encode({ width: w, height: h, data: Buffer.alloc(w * h * 4, 200) }, 80).data;
@@ -142,4 +142,19 @@ test("rates missing because the DMS did not answer: look again, then go on later
   run.lookupProblem = null; // the look-up finished: a rate nobody has stays empty
   const ok = await save();
   assert.match(ok.content, /Saved as a draft/); assert.equal(ok.final, true);
+});
+
+test("what was looked up and is in no line is asked about once, then the draft is saved", async () => {
+  const store = fakeStore({ ...car, video: null });
+  const run = { looked: new Set(["HEAD LAMP", "FRONT BUMPER"]), priced: new Map([["5464AB", "BUMPER"], ["5442CD", "WASHER BOTTLE"]]) };
+  const lines = [{ kind: "part", description: "Bumper", part_no: "5464ab", rate: 1, fitted_by: "R/R front bumper" }, { kind: "labour", description: "R/R front bumper", rate: 1 }];
+  assert.deepEqual(leftOut(run, lines), ["HEAD LAMP", "WASHER BOTTLE 5442CD"]);
+  assert.deepEqual(leftOut({}, lines), []);
+  assert.deepEqual(leftOut({ looked: new Set(["HEAD LAMP"]) }, [{ kind: "labour", description: "Remove and refit headlamp, left" }]), []);
+  const t = Object.fromEntries(bodyshopEstimateTools({ store, task, run }).map((x) => [x.name, x]));
+  await t.see_estimate_pictures.execute({ photos: [1, 2] });
+  const save = () => t.save_estimate_draft.execute({ lines, note: "n" });
+  assert.match((await save()).content, /in no line: HEAD LAMP; WASHER BOTTLE 5442CD/);
+  assert.equal(store.calls.filter(([fn]) => fn.endsWith("save_draft")).length, 0);
+  assert.equal((await save()).final, true);
 });

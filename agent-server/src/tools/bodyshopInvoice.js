@@ -43,6 +43,8 @@ export function findRule(rules, step, messages) {
 }
 // Tata keeps this reason on record, so it is asked for every car.
 export const CAMPAIGN = { key: "campaign_reason", question: "Tata has an open campaign on this car. Why was it not done?", choices: ["Manpower not available", "Manpower absenteeism", "Part not available", "Rejected by customer", "Toughbook not available", "Campaign work is done"] };
+const ONE_BILL = "One bill to the insurance, for both amounts", TWO_BILLS = "Two separate bills";
+export const BOTH_LABOUR = { key: "both_labour", question: "There is labour from the insurance and from the customer. One bill or two?", choices: [ONE_BILL, TWO_BILLS] };
 const fillIn = (v, answers) => (typeof v === "string" ? v.replace(/\{answer:([a-z0-9_]+)\}/g, (_, k) => answers[k] ?? "") : v);
 
 // What an AI-written rule may contain. The browser host checks the DMS actions again (browser-host/src/invoice.js).
@@ -172,7 +174,7 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
   let card = null;
   async function reopen() {
     card = await dms("open", { reg: job.reg, jc: job.jc });
-    if (!card.found) later("This job card was not found in the DMS for this car.");
+    if (!card.found) later(`This job card was not found in the DMS for this car.${card.seen?.length ? ` The DMS shows for it: ${card.seen.join(", ")}.` : ""}`);
     job.sr = card.sr.number;
     job.jc = card.jc; // as the DMS writes it
     return card;
@@ -190,10 +192,14 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
       const insurance = job.payment_type === "insurance";
       const own = Number(job.labour_customer ?? 0), theirs = Number(job.labour_insurance ?? 0);
       if (insurance ? job.labour_insurance == null : job.labour_customer == null) staff(`Fill in the final labour amount from ${insurance ? "insurance" : "the customer"}.`);
-      if (insurance && own > 0) staff("There is labour from the customer and from the insurance, so this car needs two separate bills. The script cannot make two bills yet: please make both yourself.");
+const oneBill = insurance && own > 0 && job.answers.both_labour === ONE_BILL;
+      if (insurance && own > 0 && !oneBill) {
+        if (job.answers.both_labour !== TWO_BILLS) staff(BOTH_LABOUR.question, BOTH_LABOUR);
+        staff("This car needs two separate bills. The script cannot make two bills yet: please make both yourself.");
+      }
       if (!insurance && theirs > 0) staff("This is a cash job, but there is labour from the insurance. Please correct one of them.");
       if (!insurance && !job.cash_enabled) staff("Cash jobs are not switched on for the AI yet. Please make this invoice yourself.");
-      const amount = insurance ? theirs : own;
+      const amount = oneBill ? theirs + own : insurance ? theirs : own;
       const ins = insurance ? insurerFor(job.insurers, job.insurance_company) : null;
       if (insurance && !ins) staff(`The insurance company "${job.insurance_company || "(empty)"}" is not in the invoice list. Correct it on the car, or ask the admin to add it.`);
 

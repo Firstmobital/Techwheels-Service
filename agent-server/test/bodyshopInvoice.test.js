@@ -2,7 +2,7 @@
 // that cannot be taken back happens twice or on a wrong amount. The fake DMS answers like browser-host/src/invoice.js.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CAMPAIGN, bodyshopInvoiceTools, checkRule, endInvoiceRun, findRule, insurerFor, invoiceTask, isoDate, person, runInvoiceScript } from "../src/tools/bodyshopInvoice.js";
+import { BOTH_LABOUR, CAMPAIGN, bodyshopInvoiceTools, checkRule, endInvoiceRun, findRule, insurerFor, invoiceTask, isoDate, person, runInvoiceScript } from "../src/tools/bodyshopInvoice.js";
 import { buildToolset } from "../src/tools/index.js";
 import { runTask } from "../src/harness.js";
 
@@ -163,7 +163,8 @@ test("a rule that does not help is switched off; without an answer the car goes 
 test("it never bills what is not certain", async () => {
   const cases = [
     [{ job: { labour_insurance: null } }, "staff", /labour amount/],
-    [{ job: { labour_customer: 5000 } }, "staff", /customer and from the insurance/],
+    [{ job: { labour_customer: 5000 } }, "staff", /One bill or two/],
+    [{ job: { labour_customer: 5000, answers: { both_labour: BOTH_LABOUR.choices[1] } } }, "staff", /two separate bills/],
     [{ job: { insurance_company: "Some New Insurer" } }, "staff", /not in the invoice list/],
     [{ job: { payment_type: "cash", labour_customer: 9000, labour_insurance: 0 } }, "staff", /Cash jobs/],
     [{ dms: { qc: [] } }, "wait", /QC/],
@@ -188,6 +189,13 @@ test("parts entry marked done in the Repair Tracker is ticked in the DMS by the 
   assert.equal(w.log.filter((x) => x === "parts_done").length, 1);
   assert.ok(!w.log.includes("check_parts"));
   assert.equal(w.d.made, 1);
+});
+
+test("both labour amounts on one bill, when staff says so", async () => {
+  const w = world({ job: { labour_insurance: 13000, labour_customer: 750, answers: { both_labour: BOTH_LABOUR.choices[0] } } });
+  const r = await w.run();
+  assert.equal(r.status, "done", r.message);
+  assert.equal(w.d.labour, 16225); // (13000 + 750) + 18%
 });
 
 test("check mode looks and changes nothing", async () => {

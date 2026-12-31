@@ -262,6 +262,7 @@ export function pvEstimateTools({ agent, cfg, store, task, clientFactory = creat
             const fields = { Part__: i.part_no.toUpperCase(), ...(i.word ? { Part_Description: `*${i.word.toUpperCase()}*` } : {}) };
             const r = (await step({ step: "query", list: PRICES.list, fields, read: [PRICES] }))[0];
             const rows = i.part_no.endsWith("*") ? r.rows : r.rows.filter((x) => x.Part__ === i.part_no.toUpperCase());
+            if (rows.length === 1 && !i.part_no.endsWith("*")) (run.priced ||= new Map()).set(i.part_no.toUpperCase(), rows[0].Part_Description);
             prices.set(name(i), rows.length ? `${i.part_no}${i.word ? ` ${i.word}` : ""}:${r.more ? " (first 10 only, search more narrowly)" : ""}\n${rows.map((x) => JSON.stringify(priceLine(x, today))).join("\n")}` : `${i.part_no}${i.word ? ` ${i.word}` : ""}: not in the price list`);
           }
         }).catch((err) => { if (!items.some((i) => prices.has(name(i)))) throw err; if (err.later) later = err.message; problem = `Stopped: ${String(err.message).split("\n")[0].slice(0, 200)}.`; });
@@ -306,6 +307,7 @@ export function pvEstimateTools({ agent, cfg, store, task, clientFactory = creat
               r = (await step({ step: "next", list: TATA.list, read: [TATA] }))[0];
             }
             tata.set(a.label, { model, rows, more: r.more });
+            if (rows.length && a.label !== LEVEL) (run.looked ||= new Set()).add(a.label.replace(/^paint (.*) \(\w+\)$/, "$1"));
           }
         }).catch((err) => { if (!asks.some((a) => tata.has(a.label))) throw err; if (err.later) later = err.message; problem = `Stopped: ${String(err.message).split("\n")[0].slice(0, 200)}. Ask again for what is missing.`; });
         if (!asks.some((a) => tata.has(a.label))) return { content: "Nothing was read yet. Ask again.", is_error: true };
