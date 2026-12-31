@@ -28,7 +28,7 @@ date (Initial Delivery Estimate) = created + 10 days. If DMS refuses, the job ca
 Proven 28 Dec 2026: 26BH4709B, JC-MbtPlt-JP1-2627-011701, on the gate SR in 1.5 minutes (before the date rule). Not seen yet: a new SR
 made by the employee, and the two dates.
 
-One DMS login allows one session. If a person uses the same login at that moment, the task reports WAITING and tries again later.
+Sign-in and sign-out are done by the system: `DMS_SESSION.md`. One DMS login allows one session. If a person uses the same login at that moment, the task reports WAITING and tries again later.
 
 ## When a car is stuck (EV and PV, DBL-0326)
 

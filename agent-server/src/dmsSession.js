@@ -1,9 +1,9 @@
-// One signed-in DMS session per login, for every employee that uses the login (DBL-0378).
+// The DMS session as the fixed look-ups use it (DBL-0378): all look-ups of a task go on in one session.
 //
-// Siebel allows one session per user. So all employees of a login share one browser (browserSessionId), sign in once,
-// and go on in that session: look-ups do not sign in and out for each question, and the next queued task of the same
-// login goes on in it too. harness.js decides at the end of a task whether the session is handed on or signed out.
+// The login itself belongs to dmsLogin.js: it reserves it, signs in, hands the session only to the next task of the same
+// employee, and proves the sign-out. The sign-in code below is used only where no runner holds the login.
 import { reuseSignedInPage } from "./tools/browser.js";
+import { activeLogin } from "./dmsLogin.js";
 
 const WARNING = /session warning|concurrent session|another (?:active |siebel )?session|initiated a siebel session/i;
 const REFUSED = /(user (?:id|name)|password|login|credentials?)[^.]{0,60}(incorrect|invalid|not valid|wrong|locked|expired)|(incorrect|invalid|wrong) (user|password|login)/i;
@@ -97,10 +97,16 @@ export function createDmsSession({ client, id, policy, store, agent, task, wait 
       await wait(warning ? 60_000 : 10_000);
     }
   }
-  const out = () => dmsSignOut({ client, id, policy, wait });
+  const out = () => activeLogin(name, task?.id)?.signOut("the session no longer answers") ?? dmsSignOut({ client, id, policy, wait });
 
   /** Signed in, by going on in the open session or by signing in. Returns whether an open session was used. */
   async function open() {
+    const login = activeLogin(name, task?.id);
+    if (login) {
+      if (await dmsSignedIn(client, id, policy)) return true;
+      try { await login.signInFresh(agent); } catch (err) { throw err.kind === "refused" ? new DmsStop(err.message) : new DmsBusy(err.message); }
+      return false;
+    }
     await reserve();
     if (await dmsSignedIn(client, id, policy)) return true;
     if (client.open) await client.open(id, { url: address(policy, "Logoff"), allowedHosts: policy.allowedHosts }); // a run that was cut off may still be signed in

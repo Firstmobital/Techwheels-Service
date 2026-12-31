@@ -12,7 +12,7 @@ What a provider cannot do is handled in the AI OS, never in the employee.
 | Same photos looked at many times | Each reminder started a new chat without memory | The same chat goes on (`--resume`); else the newest results are given in full |
 | A made-up "Test line" became a draft | Lists sent as text crashed the save tool; a trial with 2 lines was then accepted | `toolInput.js` shapes the arguments for all providers; trial drafts are refused |
 | Task "finished" without a result | The end was judged by the name of a tool that was called | Only a successful save (`final: true`) ends an estimate; nothing runs after it |
-| Many sign-ins, Session Warnings | Sign-in per look-up; EV Estimate and the live view used a second browser; sign-out after the login was given back; browser closed without sign-out | One browser and one session per login (`dmsSession.js`), handed to the next waiting task, signed out at the end |
+| Many sign-ins, Session Warnings | Sign-in per look-up; EV Estimate and the live view used a second browser; sign-out after the login was given back; browser closed without sign-out | One browser and one session per login (`DMS_SESSION.md`), handed only to the next task of the same employee, signed out with proof at the end |
 | Estimate failed because the login was busy | A busy login was an error | The task keeps its work and goes on later (2 to 60 minutes, 10 times, about 5 hours), then a person is told |
 | "At most 20 searches" | Fixed limits in the tools | No limit; a call reads for 10 minutes, keeps what it has and says what is still to read |
 

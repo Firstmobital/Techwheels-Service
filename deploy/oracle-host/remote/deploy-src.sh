@@ -21,6 +21,13 @@ docker build -q -f agent-server/Dockerfile -t techwheels-service-ai-os-agent:loc
 docker build -q -f agent-server/Dockerfile.agent-host -t techwheels-service-ai-os-agent-host:local . >/dev/null && echo "host image built"
 docker build -q -f browser-host/Dockerfile -t techwheels-service-ai-os-browser-host:local . >/dev/null && echo "browser image built"
 echo "== native arm64 smoke"; docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges --entrypoint sh techwheels-service-ai-os-browser-host:local -c "uname -m && cd /app && node src/smoke.js" 2>&1 | grep -vE "dbus|^\s*$" | tail -4
+# Never replace the servers under a working AI employee: that cuts its DMS session and the next sign-in gets a Session Warning.
+C="docker compose --project-directory /opt/techwheels-service/src/deploy/agent-host -f /opt/techwheels-service/src/deploy/agent-host/docker-compose.yml --env-file $E"
+running() { [ -n "$(docker ps -q -f name=^techwheels-service-ai-os-agent-host-1$)" ] || { echo 0; return; }; docker exec techwheels-service-ai-os-agent-host-1 node -e 'fetch(process.env.SUPABASE_URL+"/rest/v1/ai_os_tasks?select=id&status=eq.running",{headers:{apikey:process.env.SUPABASE_SERVICE_ROLE_KEY,authorization:"Bearer "+process.env.SUPABASE_SERVICE_ROLE_KEY}}).then(r=>r.json()).then(j=>console.log(j.length))' 2>/dev/null || echo unknown; }
+for i in $(seq 1 60); do N=$(running); [ "$N" = 0 ] && break; [ $((i % 6)) = 1 ] && echo "waiting for $N running AI task(s)"; sleep 10; done
+[ "$N" = 0 ] || { echo "NOT DEPLOYED: $N AI task(s) still running (or not known) after 10 minutes. Try again later."; exit 3; }
+# The agent servers stop first (they finish and sign out), then the browser server.
+$C stop agent-host agent-server 2>&1 | tail -2
 docker compose --project-directory /opt/techwheels-service/src/deploy/agent-host -f /opt/techwheels-service/src/deploy/agent-host/docker-compose.yml --env-file $E up -d 2>&1 | tail -3
 sleep 25
 docker ps --format '{{.Names}} {{.Status}}' | grep techwheels-service

@@ -20,12 +20,11 @@ import { liveAuthorization } from "./tools/liveAuth.js";
 import { LIVE_BOOKING_CLI_TURNS } from "./stepLimit.js";
 import { isProviderLimitError, providerLimitRetryMs } from "./providerLimit.js";
 import { answerProblem } from "./adapters/selfHosted.js";
-import { browserSessionId, dmsLoginCredential } from "./dmsBrowser.js";
+import { dmsLoginCredential } from "./dmsBrowser.js";
+import { DmsWait, endedCleanly, managedDms, scriptedDms, withDmsLogin } from "./dmsLogin.js";
 import { deferMs, isEstimateInfraError } from "./estimateInfra.js";
-import { dmsSignOut } from "./dmsSession.js";
 import { shapeInput } from "./toolInput.js";
-import { browserConfig, createBrowserClient } from "./browser/client.js";
-import { browserPolicy } from "./tools/browser.js";
+import { browserConfig } from "./browser/client.js";
 import { endInvoiceRun, invoiceTask, runInvoiceScript } from "./tools/bodyshopInvoice.js";
 
 const TERMINAL = new Set(["completed", "failed", "cancelled"]);
@@ -178,6 +177,7 @@ export function buildSystemPrompt(agent, settings, knowledge, now = new Date(), 
       `- DMS browser: for the first browser_open in a task use only this start URL: ${browserStart}. Never open Logoff URLs (SWECmd=Logoff).`,
       "- Local Ollama model: call exactly one tool per turn; read each tool result before calling the next.",
     ] : []),
+    managedDms(agent) && !scriptedDms(agent) ? "- DMS session: the system signs you in before you start and signs out, with a check, after your task. This replaces any sign-in or sign-out step in your instructions: do not sign in, do not open a Logoff address. Only if a page shows the sign-in form, use browser_login once and then search again before you change anything." : "",
     "- Never ask for, store or repeat passwords, API keys or OTPs.",
     "- Messages to customers and other outside parties are checked before sending: do not include phone numbers, email addresses, Aadhaar or PAN numbers, or binding price/discount promises.",
     UNTRUSTED_PROMPT_NOTE,
@@ -267,6 +267,8 @@ async function finish(task, agent, deps, { status, output, error, result, extern
     } else if (status === "failed" && agent && isEstimateInfraError(error)
       && await deferTask(task, agent, deps, current?.state, `Retrying after a technical interruption: ${error}`, /execution server stopped/i.test(String(error)) ? Infinity : 3)) return; // a run that ends without a result is not repeated for ever
   }
+  // The AI cannot know this: the system signs out after the task and records it (activity "dms.signed_out").
+  if (output && managedDms(agent) && browserConfig(deps.cfg)) output = output.replace(/^(SIGNED_OUT:)[^\n]*$/m, "$1 by the system after the task");
   const patch = { status, finished_at: new Date().toISOString(), output: output ?? null, error: error ?? null, state: null };
   const log = compactLog(transcript);
   if (result !== undefined || log.length) patch.result = { ...(result !== undefined ? result : current?.result || {}), ...(log.length ? { log } : {}) };
@@ -612,43 +614,6 @@ const credentialLocks = new Map(); // shared DMS login name → tail of its queu
 
 export { dmsLoginCredential, browserSessionId } from "./dmsBrowser.js";
 
-const kept = new Map(); // login → { timer, signOut }: a signed-in session that waits for the next task of the same login
-const KEEP_MS = 3 * 60_000;
-
-async function signOutDms(agent, cfg) {
-  const policy = browserPolicy(agent);
-  const conf = browserConfig(cfg);
-  if (!policy.startUrl || !conf) return;
-  const client = createBrowserClient(conf);
-  const id = browserSessionId(agent);
-  const st = await client.status(id).catch(() => null);
-  if (!st?.open || st.controller === "human" || /SWECmd=Logoff/i.test(st.url || "")) return;
-  if (/\/siebel\//i.test(policy.startUrl)) { if (!(await dmsSignOut({ client, id, policy }))) console.warn(`[dms] sign-out of ${id} was not confirmed`); return; }
-  await client.act(id, { action: "goto", url: new URL("?SWECmd=Logoff", policy.startUrl).href, allowedHosts: policy.allowedHosts });
-}
-
-// The end of a task that used a DMS login, still under the login's lock: the session goes to the next waiting task of
-// the same login, or is signed out. A session is only handed on when this task left nothing open in it.
-async function endDmsTask(task, agent, deps, cred) {
-  if (!hasOwnBrowser(agent)) return;
-  const after = await deps.store.getTask(task.id).catch(() => null);
-  const clean = after?.status === "completed" && !/^RESULT:\s*HOLD/im.test(String(after.output || ""));
-  if (cred && clean && deps.store.queuedOnLogin && (await deps.store.queuedOnLogin(cred, task.id).catch(() => 0))) {
-    const signOut = () => signOutDms(agent, deps.cfg).catch(() => {});
-    const timer = setTimeout(() => { if (kept.get(cred)?.timer === timer) withCredentialLock(cred, async () => { if (kept.get(cred)?.timer === timer) { kept.delete(cred); await signOut(); } }); }, KEEP_MS);
-    timer.unref?.();
-    kept.set(cred, { timer, signOut });
-    return;
-  }
-  await signOutDms(agent, deps.cfg);
-}
-/** Before the server stops: sessions that wait for a next task are signed out. */
-export async function closeKeptDmsSessions() {
-  const all = [...kept.values()];
-  kept.clear();
-  await Promise.all(all.map((k) => { clearTimeout(k.timer); return k.signOut(); }));
-}
-
 export async function withCredentialLock(name, fn) {
   const prev = credentialLocks.get(name) || Promise.resolve();
   let release;
@@ -680,11 +645,24 @@ export async function withAgentLock(agentId, fn) {
 }
 export const hasOwnBrowser = (agent) => (agent?.access?.browser?.allowed_hosts || []).length > 0;
 
-const LEASE_RENEW_MS = 5 * 60_000; // the lease lasts 15 minutes, a task may last longer
+// The DMS login was not free, or the DMS did not let us in: the AI is not started at all.
+async function finishDmsLoginWait(task, agent, deps, err) {
+  const reason = clip(err.message, 500);
+  const jobCard = /^(ev|pv)-jc:/.test(String(task.input?.subject || ""));
+  if (jobCard && ["warning", "refused"].includes(err.kind)) {
+    return finish(task, agent, deps, {
+      status: "completed",
+      output: `The DMS did not open; nothing was changed.\n\nRESULT: ${err.kind === "warning" ? "WAITING" : "HOLD"}\nREG:\nCHASSIS:\nSR:\nJC:\nSIGNED_OUT: yes\nREASON: ${reason}`,
+      result: { turns: 0, cost_usd: 0 },
+    });
+  }
+  // Back to the queue with its work, a little later each time. After about five hours a person is asked.
+  if (err.kind !== "refused" && await deferTask(task, agent, deps, task.state, `Waiting for the DMS login: ${reason}`)) return undefined;
+  return finish(task, agent, deps, { status: "failed", error: reason });
+}
 
 export async function runTask(task, deps) {
   const agent = await deps.store.getAgent(task.agent_id);
-  const cred = dmsLoginCredential(agent);
   const runInner = async () => {
     if (!hasOwnBrowser(agent)) return runTaskNow(task, deps, agent);
     return withAgentLock(agent.id, async () => {
@@ -693,38 +671,31 @@ export async function runTask(task, deps) {
       return runTaskNow(task, deps, await deps.store.getAgent(task.agent_id));
     });
   };
+  const cred = hasOwnBrowser(agent) && browserConfig(deps.cfg) ? dmsLoginCredential(agent) : null;
+  if (!cred) {
+    try { return await runInner(); } finally { await endInvoiceRun(task.id); }
+  }
   try {
-    if (!cred) {
-      try { return await runInner(); } finally { await endDmsTask(task, agent, deps, null).catch(() => {}); }
+    if (managedDms(agent)) {
+      return await withDmsLogin({ agent, task, deps }, async () => {
+        const fresh = await deps.store.getTask(task.id); // cancelled while it waited for its turn
+        if (fresh && !["running", "queued"].includes(fresh.status)) return { clean: true };
+        let value;
+        try { value = await runInner(); } finally { await endInvoiceRun(task.id); } // still open only when the AI ended without an answer: staff takes over
+        return { value, clean: endedCleanly(await deps.store.getTask(task.id)) };
+      });
     }
-    // Waiting for the login is not standing still.
-    const waiting = setInterval(() => deps.onProgress?.(task.id), 60_000);
-    waiting.unref?.();
+    // Other portals keep their own sign-in; only one employee at a time uses a login.
     return await withCredentialLock(cred, async () => {
-      clearInterval(waiting);
-      const handed = kept.get(cred);
-      if (handed) { clearTimeout(handed.timer); kept.delete(cred); }
-      const take = () => (deps.store.leaseCredential ? deps.store.leaseCredential(cred, agent.id, task.id) : { granted: true });
-      let lease;
-      try { lease = await take(); } catch (err) { lease = { granted: false, error: err.message }; }
-      if (!lease.granted) {
-        if (handed) await handed.signOut();
-        const why = lease.error || `Another AI employee is using the DMS login "${cred}" now.`;
-        if (await deferTask(task, agent, deps, task.state, why)) return undefined;
-        return finish(task, agent, deps, { status: "failed", error: clip(why, 500) });
-      }
-      const renew = setInterval(() => { Promise.resolve(take()).catch(() => {}); }, LEASE_RENEW_MS);
+      const lease = deps.store.leaseCredential ? await deps.store.leaseCredential(cred, agent.id, task.id).catch((err) => { throw new DmsWait("busy", clip(err.message, 200)); }) : { granted: true };
+      if (!lease.granted) throw new DmsWait("busy", `Another AI employee is signed in with "${cred}" right now.`);
+      const renew = setInterval(() => { Promise.resolve(deps.store.leaseCredential?.(cred, agent.id, task.id)).catch(() => {}); }, 5 * 60_000);
       renew.unref?.();
-      try {
-        return await runInner();
-      } finally {
-        clearInterval(renew);
-        await endDmsTask(task, agent, deps, cred).catch((err) => console.warn("[dms]", err.message)); // before the login is given back
-        await deps.store.releaseCredential?.(cred, agent.id).catch(() => {});
-      }
-    }).finally(() => clearInterval(waiting));
-  } finally {
-    await endInvoiceRun(task.id); // still open only when the AI ended without an answer: staff takes over
+      try { return await runInner(); } finally { clearInterval(renew); await deps.store.releaseCredential?.(cred, agent.id).catch(() => {}); }
+    });
+  } catch (err) {
+    if (err instanceof DmsWait) return finishDmsLoginWait(task, agent, deps, err);
+    throw err;
   }
 }
 
@@ -779,6 +750,9 @@ async function runTaskNow(task, deps, agent) {
     if (!state.batch && !state.pending_reply && lastEntry?.role === "assistant" && lastEntry.tool_calls?.length) {
       state.transcript.push(toolResultsEntry(lastEntry.tool_calls.map((c) => ({ id: c.id, name: c.name, is_error: true,
         content: "Interrupted: the execution server stopped before this call's result was recorded. It may or may not have run; check before repeating it." }))));
+    }
+    if (task.state?.transcript && managedDms(agent) && !scriptedDms(agent)) {
+      state.transcript.push(userEntry("[AI OS runner] This run was interrupted and continues now in a NEW DMS session. The page you were on is gone and nothing unsaved was kept. Before any New, Save or Submit, search the DMS again and see what already exists; continue from there."));
     }
     const persist = async () => {
       state.msg_seq = seq.n;

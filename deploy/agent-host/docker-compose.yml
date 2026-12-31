@@ -22,6 +22,7 @@ services:
       AI_OS_RUNNER_ID: ${AGENT_SERVER_RUNNER_ID:-service-server-1}
       AI_OS_ENVIRONMENTS: techwheels_runner,crm_native
       AI_OS_CONCURRENCY: ${AGENT_SERVER_CONCURRENCY:-3}
+      AI_OS_DRAIN_SECONDS: "780"
     # Address and token of the private AI gateway (TECHWHEELS-WEB: deploy/ai-gateway).
     # Only this container gets them; without the file the provider stays off.
     env_file: [{ path: /etc/techwheels/inference-service.env, required: false }]
@@ -32,6 +33,7 @@ services:
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     mem_limit: 512m
+    stop_grace_period: 15m
     logging: { driver: json-file, options: { max-size: "10m", max-file: "5" } }
 
   agent-host:
@@ -45,6 +47,7 @@ services:
       - { path: /etc/techwheels/inference-service.env, required: false }
     environment:
       AI_OS_BROWSER_URL: http://browser-host:7400   # internal network only
+      AI_OS_DRAIN_SECONDS: "780"
     networks: [default, inference]
     restart: unless-stopped
     read_only: true
@@ -55,7 +58,7 @@ services:
     cap_drop: [ALL]
     mem_limit: ${AGENT_HOST_MEMORY:-3g}
     pids_limit: 512
-    stop_grace_period: 20s
+    stop_grace_period: 15m               # running tasks are finished first (AI_OS_DRAIN_SECONDS)
     logging: { driver: json-file, options: { max-size: "10m", max-file: "5" } }
 
   # Persistent, isolated Chromium (one profile per AI employee). No published
@@ -81,7 +84,7 @@ services:
     mem_limit: ${BROWSER_MEMORY:-4g}
     cpus: ${BROWSER_CPUS:-2}
     pids_limit: 1024
-    stop_grace_period: 20s
+    stop_grace_period: 2m                # signs every DMS session out first
     logging: { driver: json-file, options: { max-size: "10m", max-file: "5" } }
 
 volumes:

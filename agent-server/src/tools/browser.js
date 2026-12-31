@@ -24,7 +24,7 @@ import { clip } from "../adapters/transcript.js";
 import { frameUntrusted } from "../untrusted.js";
 import { createBrowserClient, browserConfig } from "../browser/client.js";
 import { browserSessionId, dmsLoginCredential } from "../dmsBrowser.js";
-import { dmsSignedIn } from "../dmsSession.js";
+import { managedDms, noteEdit } from "../dmsLogin.js";
 import { liveAuthorization, checkAuthorisedEdit, workflowPolicy } from "./liveAuth.js";
 
 // A page is not screenshotted while it shows a password field or an editable
@@ -254,7 +254,7 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
 
   // ── Credential leases (the harness holds the employee's own login for the whole task; asking again only renews it) ──
   const lease = async (name) => {
-    if (!store.leaseCredential) return null;
+    if (!store.leaseCredential || name === dmsLoginCredential(agent)) return null; // its own login is held by the runner for the whole task
     try {
       const r = await store.leaseCredential(name, agent.id, task?.id || null);
       return r.granted ? null : `Another AI employee is signed in with "${name}" right now. Two sessions on one login are not allowed: wait (try again later) and do not sign in.`;
@@ -290,7 +290,9 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
     try {
       await client.close(id).catch(() => {});
       steps.push("closed the frozen window");
-      const snap = await fresh();
+      let snap = await fresh();
+      // Closing signs a DMS session out, so the employee is signed in again.
+      if (managedDms(agent) && store.credentialForAgent && !isBusy(snap)) { await signIn(policy.loginCredential); steps.push("signed in again"); snap = await client.snapshot(id); }
       ok = !isBusy(snap);
     } catch { ok = false; }
     if (!ok) {
@@ -327,13 +329,14 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
       execute: async ({ url }) => {
         const target = url || policy.startUrl || undefined;
         try {
-          // More tasks wait for this login: the session is handed on (harness.js), not closed and opened again.
-          if (policy.loginCredential && /SWECmd=Logoff/i.test(String(url || "")) && store.queuedOnLogin && (await store.queuedOnLogin(policy.loginCredential, task?.id).catch(() => 0))) {
-            return { content: "Done: AI OS takes over the DMS session of this task and signs it out itself. For your report this counts as signed out (SIGNED_OUT: yes). Do nothing more in the browser." };
+          // The system owns the session (dmsLogin.js): it goes on with this employee's next task or signs out with proof.
+          if (task && managedDms(agent) && /SWECmd=Logoff/i.test(String(url || ""))) {
+            return { content: "Done: AI OS signs this DMS session out itself after your task and checks it. For your report this counts as signed out (SIGNED_OUT: yes). Do nothing more in the browser." };
           }
           if (target && client.status) {
             const st = await client.status(id).catch(() => null);
-            if (st?.open && st.controller !== "human" && reuseSignedInPage(st.url, target, policy.startUrl)) {
+            // A browser host that knows the DMS session decides itself, and never keeps a Session Warning page.
+            if (st?.open && st.signedIn === undefined && st.controller !== "human" && reuseSignedInPage(st.url, target, policy.startUrl)) {
               busyStreak = 0;
               return { content: after({ ...st, note: "Your browser is still signed in to the DMS from your previous task, so the start page was not reloaded (reloading it opens a second Siebel session and Siebel shows a Session Warning). Continue from this page: take a browser_snapshot and use the site map, the screen tabs or search to reach what you need." }) };
             }
@@ -438,6 +441,7 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
         const dialogTexts = dialogTextsFor(d?.name, policy.acceptDialogs);
         let r;
         try {
+          if (kind || /(:New\b|:Submit\b|:Update\b|New Job Card)/i.test(d?.name || "")) noteEdit(task?.id);
           r = await client.act(id, { action: "click", ref: String(ref), double: !!double, acceptDialog: !!accept_dialog, ...(dialogTexts.length ? { dialogTexts } : {}), allowedHosts: policy.allowedHosts });
         } catch (err) {
           if (entry) await store.txnFinish(entry.id, "unknown", { ...startDetail, error: String(err.message || err).slice(0, 300) }).catch(() => {});
@@ -472,6 +476,7 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
         const d = described.get(String(ref));
         // Allowed only because the form is in search mode: the host checks again.
         const requireQueryMode = !approval && !authorization && editNeedsApproval(d, policy) && isQueryField(d, policy);
+        if (d?.query?.ok !== true) noteEdit(task?.id);
         return { content: after(await client.act(id, { action: "fill", ref: String(ref), text: String(text).slice(0, 2000), ...(requireQueryMode ? { requireQueryMode: true } : {}) })) };
       }),
     },
@@ -653,9 +658,10 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
         operation: op,
         activity: () => `sign in with the saved login "${policy.loginCredential}" (values hidden)`,
         execute: () => run(async () => {
-          if (await dmsSignedIn(client, id, policy)) return { content: after({ ...(await client.status(id)), note: "You are already signed in: go on from this page. Do not sign in again." }) };
-          const r = await signIn(policy.loginCredential);
-          return { content: after(r) };
+          try { const r = await signIn(policy.loginCredential); return { content: after(r) }; } catch (err) {
+            if (managedDms(agent) && /No sign-in form/i.test(err.message)) return { content: "You are already signed in: the system did it before you started. Take a browser_snapshot and go on." };
+            throw err;
+          }
         }),
       });
     }

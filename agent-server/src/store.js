@@ -2,7 +2,6 @@
 // an in-memory twin in test/memoryStore.js; keep the two in step.
 import { Buffer } from "node:buffer";
 import { createClient } from "@supabase/supabase-js";
-import { dmsLoginCredential } from "./dmsBrowser.js";
 
 const AGENTS = "ai_control_agent_registry";
 
@@ -327,13 +326,21 @@ export function createSupabaseStore(cfg) {
       const row = Array.isArray(data) ? data[0] : data;
       return { granted: !!row?.lease_granted, holder: row?.lease_holder || null, expiresAt: row?.lease_expires_at || null };
     },
-    /** How many tasks are ready (or nearly) for the employees of this login, besides `exceptTask`. */
-    async queuedOnLogin(name, exceptTask = null, withinMs = 60_000) {
-      const agents = check(await db.from("ai_control_agent_registry").select("id,status,access").eq("archived", false), "agents") || [];
-      const ids = agents.filter((a) => a.status !== "paused" && dmsLoginCredential(a) === name).map((a) => a.id);
-      if (!ids.length) return 0;
-      const rows = check(await db.from("ai_os_tasks").select("id,not_before").in("agent_id", ids).eq("status", "queued").limit(50), "queued tasks") || [];
-      return rows.filter((t) => t.id !== exceptTask && (!t.not_before || Date.parse(t.not_before) <= Date.now() + withinMs)).length;
+    // One session per DMS login. The owner is the session itself (see dmsLogin.js).
+    async leaseDmsLogin(name, owner, agentId, taskId, seconds) {
+      const { data, error } = await db.rpc("ai_os_dms_lease", { p_name: name, p_owner: owner, p_agent_id: agentId, p_task_id: taskId || null, p_seconds: seconds });
+      if (error) throw new Error(`DMS login lease: ${error.message}`);
+      return { granted: data === true };
+    },
+    async releaseDmsLogin(name, owner) {
+      const { error } = await db.rpc("ai_os_dms_release", { p_name: name, p_owner: owner });
+      if (error) throw new Error(`DMS login release: ${error.message}`);
+    },
+    // Has this employee another task that is due now (or already claimed and waiting for its turn)?
+    async dmsAgentHasWork(agentId, exceptTaskId) {
+      const { data, error } = await db.rpc("ai_os_dms_agent_has_work", { p_agent_id: agentId, p_except: exceptTaskId });
+      if (error) throw new Error(`DMS work: ${error.message}`);
+      return data === true;
     },
     async releaseCredential(name, agentId) {
       const { error } = await db.rpc("ai_os_credential_release", { p_name: name, p_agent_id: agentId });

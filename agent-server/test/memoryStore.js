@@ -207,15 +207,22 @@ export function createMemoryStore(seed = {}) {
       s.beats.push({ runnerId, beats }); return beats.length;
     },
     async liveApproval(taskId) { return (s.liveAuthorizations || []).find((r) => r.task_id === taskId) || null; },
-    async queuedOnLogin(name, exceptTask = null) {
-      const ids = s.agents.filter((a) => a.status !== "paused" && dmsLoginCredential(a) === name).map((a) => a.id);
-      return s.tasks.filter((t) => t.status === "queued" && t.id !== exceptTask && ids.includes(t.agent_id) && (!t.not_before || Date.parse(t.not_before) <= Date.now() + 60_000)).length;
-    },
     async leaseCredential(name, agentId, taskId, seconds = 900) {
       const cur = s.leases[name];
       if (!cur || cur.agent_id === agentId || cur.expires < Date.now()) s.leases[name] = { agent_id: agentId, task_id: taskId, expires: Date.now() + seconds * 1000 };
       const l = s.leases[name];
       return { granted: l.agent_id === agentId, holder: l.agent_id, expiresAt: new Date(l.expires).toISOString() };
+    },
+    // Mirrors ai_os_dms_lease / ai_os_dms_release / ai_os_dms_agent_has_work.
+    async leaseDmsLogin(name, owner, agentId, taskId, seconds) {
+      const cur = s.dmsLeases?.[name];
+      if (cur && cur.owner !== owner && cur.expires > Date.now()) return { granted: false };
+      (s.dmsLeases ||= {})[name] = { owner, agentId, taskId, expires: Date.now() + seconds * 1000 };
+      return { granted: true };
+    },
+    async releaseDmsLogin(name, owner) { if (s.dmsLeases?.[name]?.owner === owner) delete s.dmsLeases[name]; },
+    async dmsAgentHasWork(agentId, except) {
+      return s.tasks.some((t) => t.id !== except && t.agent_id === agentId && (t.status === "running" || (t.status === "queued" && (!t.not_before || Date.parse(t.not_before) <= Date.now()))));
     },
     async log(entry) { s.activity.push(entry); },
     async claimTasks(runner, envs, limit, hostId = null) {
