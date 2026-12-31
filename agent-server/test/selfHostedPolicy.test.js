@@ -302,3 +302,24 @@ test("a RESULT with a made-up record number is refused; the employee goes on, or
   assert.deepEqual(madeUpNumbers(tr, "RESULT: HOLD\nJC: JC-X-9999\nREASON:"), ["JC-X-9999"]);
   assert.deepEqual(madeUpNumbers(tr, "I read about JC-Z-12345."), []);
 });
+
+test("an unreadable tool call is asked again without doing anything; the task fails only when it goes on", async () => {
+  const o = await ollama((_b, res) => { res.writeHead(500); res.end(JSON.stringify({ error: "error parsing tool call: raw='{\"ref\"}', err=invalid character '}' after object key" })); });
+  await assert.rejects(o.turn(), (e) => e.code === "bad_call" && e.kind === "model"); assert.equal(o.got.length, 1); o.close();
+  const bad = () => { throw new InferenceError("bad_call", "S"); };
+  let r = await run(local(), (n) => (n === 1 ? ans(call("look")) : n <= 6 ? bad() : done("ok")), { tools: { look: async () => ({ content: "ok" }) } });
+  assert.equal(r.t.status, "completed", r.t.error); assert.match(JSON.stringify(r.seen.at(-1).transcript), /not valid JSON/);
+  r = await run(local(), bad); assert.equal(r.t.status, "failed"); assert.match(r.t.error, /cannot be read/); assert.equal(r.seen.length, 6);
+});
+
+test("a thinking model gets its own earlier thinking back during the task; other models get nothing new", async () => {
+  const caps = { server_info: { models: { m: { chat: true, tools: true, thinking: true, context: 40960 } } } };
+  const reply = (_b, res) => { res.writeHead(200); line(res, { message: { thinking: "first ACR, " }, done: false }); end(res, { message: { content: "", thinking: "then save", tool_calls: [{ function: { name: "look", arguments: {} } }] } }); };
+  const o = await ollama(reply);
+  const a = await o.turn({ thinking: true }, caps); assert.equal(a.raw.ollama_thinking, "first ACR, then save");
+  await o.turn({ thinking: true, transcript: [{ role: "user", text: "go" }, { role: "assistant", text: "", tool_calls: a.toolCalls, raw: a.raw }, { role: "tool", results: [{ id: "1", name: "look", content: "x" }] }] }, caps);
+  assert.equal(o.got.at(-1).body.messages[2].thinking, "first ACR, then save");
+  assert.equal((await o.turn({}, caps)).raw, undefined); o.close();
+  const t = [{ role: "assistant", text: "", tool_calls: [], raw: a.raw }, { role: "tool", results: [] }, { role: "assistant", text: "", tool_calls: [], raw: a.raw }];
+  assert.deepEqual(modelView(t, { before: 2, level: 1 }).map((e) => !!e.raw), [false, false, true]);
+});

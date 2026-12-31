@@ -118,6 +118,7 @@ export function outlinePage(content) {
 export function modelView(transcript, compact, isRead = () => false) {
   if (!compact) return transcript;
   return transcript.map((e, i) => {
+    if (e.role === "assistant" && i < compact.before && e.raw?.ollama_thinking) { const { raw: _old, ...rest } = e; return rest; }
     if (e.role !== "tool" || i >= compact.before) return e;
     return { ...e, results: e.results.map((r) => {
       if (r.is_error) return r;
@@ -184,10 +185,12 @@ export function recoverAnswer(err, state, { isRead, log }) {
     log("context.compacted", "The model was full: older page views are now sent in short form, and marked as such. The task goes on from where it was.", next);
     return true;
   }
-  // The gateway ended the answer (its own limit), or the model repeated itself: the same step is tried again. The third
-  // time in a row at the same step is a real fault, and the task says which.
-  if ((err.code !== "server_timeout" && err.code !== "model_loop") || (state.broken_answers || 0) >= 2) return false;
+  // The gateway ended the answer (its own limit), the model repeated itself or its tool call was unreadable: the same step
+  // is tried again. Nothing was done in the meantime. When it goes on like that at the same step it is a real fault, and the task says which.
+  const again = { server_timeout: 2, model_loop: 2, bad_call: 5 }[err.code] || 0;
+  if ((state.broken_answers || 0) >= again) return false;
   state.broken_answers = (state.broken_answers || 0) + 1;
+  if (err.code === "bad_call" && state.broken_answers === 1) state.transcript.push(userEntry("[AI OS runner] Your last tool call was not run: its arguments were not valid JSON. Make the call again, one call only, with plain JSON arguments."));
   if (err.code === "model_loop") state.transcript.push(userEntry("[AI OS runner] Your last answer repeated itself without end and was stopped; none of it was used. Answer again, shortly: make the next tool call, or give the final answer."));
   return true;
 }

@@ -1848,6 +1848,10 @@ END UNTRUSTED CONTENT ${id}` : body}` : ""}`;
 function modelView(transcript, compact5, isRead = () => false) {
   if (!compact5) return transcript;
   return transcript.map((e, i) => {
+    if (e.role === "assistant" && i < compact5.before && e.raw?.ollama_thinking) {
+      const { raw: _old, ...rest } = e;
+      return rest;
+    }
     if (e.role !== "tool" || i >= compact5.before) return e;
     return { ...e, results: e.results.map((r) => {
       if (r.is_error) return r;
@@ -1917,8 +1921,10 @@ function recoverAnswer(err, state, { isRead, log }) {
     log("context.compacted", "The model was full: older page views are now sent in short form, and marked as such. The task goes on from where it was.", next);
     return true;
   }
-  if (err.code !== "server_timeout" && err.code !== "model_loop" || (state.broken_answers || 0) >= 2) return false;
+  const again = { server_timeout: 2, model_loop: 2, bad_call: 5 }[err.code] || 0;
+  if ((state.broken_answers || 0) >= again) return false;
   state.broken_answers = (state.broken_answers || 0) + 1;
+  if (err.code === "bad_call" && state.broken_answers === 1) state.transcript.push(userEntry("[AI OS runner] Your last tool call was not run: its arguments were not valid JSON. Make the call again, one call only, with plain JSON arguments."));
   if (err.code === "model_loop") state.transcript.push(userEntry("[AI OS runner] Your last answer repeated itself without end and was stopped; none of it was used. Answer again, shortly: make the next tool call, or give the final answer."));
   return true;
 }
