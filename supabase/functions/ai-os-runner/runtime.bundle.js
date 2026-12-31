@@ -3820,6 +3820,11 @@ function pvEstimateTools({ agent, cfg, store, task, clientFactory = createBrowse
     for (let i = 0; queues.some((q) => q[i]); i++) for (const q of queues) if (q[i]) out.add(q[i]);
     return [...out];
   }
+  async function pastCars(letters, days, want) {
+    const start = chassis.slice(0, letters), since = new Date(now().getTime() - days * 864e5).toISOString();
+    const rows = await list4(store.client.from("job_card_closed_data").select("id,chassis_number,closed_date_time").eq("sr_type", "Accident").like("chassis_number", `${start}%`).gte("closed_date_time", since).order("closed_date_time", { ascending: false }).range(0, 199), "job cards");
+    return [...new Set(rows.map((r) => chassisOf(r.chassis_number)).filter((c) => c && c !== chassis))].slice(0, want + 5).map((c) => srFields(days + 90, c));
+  }
   async function modelName() {
     const rows = await list4(store.client.from("job_card_closed_data").select("id,chassis_number,parent_product_line").like("chassis_number", `${chassis.slice(0, 9)}%`).order("id").range(0, 199), "job cards");
     const names = [...new Set(rows.map((r) => String(r.parent_product_line || "").trim()).filter(Boolean))];
@@ -3911,7 +3916,7 @@ ${rows.map((x) => JSON.stringify(priceLine(x, today))).join("\n")}` : `${i.part_
           await findChassis();
           model = await modelName();
           const end = Date.now() + LOOK_MS2;
-          if (!hourlyNow()) past.rate = await readCars([srFields(120, `${chassis.slice(0, 6)}*`)], 4);
+          if (!hourlyNow()) past.rate = await readCars(await pastCars(6, 120, 4), 4);
           await step({ step: "screen", name: "Products" });
           await step({ step: "link", name: TATA_LIST });
           const jobsNow = Object.values(past).flatMap((p) => p.jobs);
@@ -3962,7 +3967,7 @@ ${problem}` : ""}` };
         if (!past[what] || past[what].asked < cars) await dms(async () => {
           if (past[what]?.asked >= cars) return;
           await findChassis();
-          const searches = scope ? [srFields(120, `${chassis.slice(0, scope === "variant" ? 9 : 6)}*`)] : (await carsWithPart(parts)).slice(0, cars).map((c) => srFields(210, c));
+          const searches = scope ? await pastCars(scope === "variant" ? 9 : 6, 120, cars) : (await carsWithPart(parts)).slice(0, cars).map((c) => srFields(210, c));
           past[what] = { asked: cars, ...await readCars(searches, cars) };
         });
         const hourly = hourlyNow();

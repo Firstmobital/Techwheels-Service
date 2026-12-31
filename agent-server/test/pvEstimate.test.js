@@ -122,12 +122,12 @@ test("the login in use: waits, never fights, never signs in", async () => {
 
 test("past labour: skips the car itself, no customer columns, kept for the run", async () => {
   const srs = [{ SR_Number: "SR-A", Serial_Number: "MAT878024XXX00001", Created: "20/12/2026" }, { SR_Number: "SR-B", Serial_Number: "MAT878024XXX00002", Created: "19/12/2026" }];
-  const w = world({ lists: (b) => ({ rows: b.step === "row" ? [{ TM_Job_Code_Picked: "882010", TM_Job_Code_Desc: "REAR BUMPER", TM_Remarks: "", TM_Actual_Duration: "1", No_of_jobs: "1", TM_Total_Job_Price: "800", TM_SAC_Code: "998714" }] : b.step === "search" ? srs : [] }) });
+  const w = world({ tables: { job_card_closed_data: [{ id: 1, chassis_number: "MAT878024XXX00002", sr_type: "Accident" }] }, lists: (b) => ({ rows: b.step === "row" ? [{ TM_Job_Code_Picked: "882010", TM_Job_Code_Desc: "REAR BUMPER", TM_Remarks: "", TM_Actual_Duration: "1", No_of_jobs: "1", TM_Total_Job_Price: "800", TM_SAC_Code: "998714" }] : b.step === "search" ? srs : [] }) });
   const t = w.make();
   const r = await t.pv_past_labour.execute({ scope: "family", cars: 5 });
   assert.match(r.content, /1 past accident cars read[\s\S]*Rs\. 800 today[\s\S]*882010[\s\S]*same variant/);
   const fields = w.log.find((l) => l[0] === "search")[1].fields;
-  assert.deepEqual(fields, { "Service Type": "Accident", Status: "Closed", "SR Date": ">= 30/08/2026", "Chassis No": "MAT878*" });
+  assert.deepEqual(fields, { "Service Type": "Accident", Status: "Closed", "SR Date": ">= 01/06/2026", "Chassis No": "MAT878024XXX00002" });
   const columns = w.log.flatMap((l) => (l[1].read || []).flatMap((q) => q.columns)).join();
   assert.doesNotMatch(columns, /Name|Phone|Mobile|Contact|Account/i);
   const before = w.log.length;
@@ -199,7 +199,7 @@ test("Tata's list: billing hours x today's hour; paint and fixed prices are rupe
   assert.deepEqual([none.hours, none.rate, none.rate_source], [2, null, undefined]);
 });
 
-const nexon = { tables: { job_card_closed_data: [{ id: 1, chassis_number: "MAT878024XXX00009", parent_product_line: "Nexon" }] } };
+const nexon = { tables: { job_card_closed_data: [{ id: 1, chassis_number: "MAT878024XXX00009", sr_type: "Accident", parent_product_line: "Nexon" }] } };
 const tataWorld = (o = {}) => world({ ...nexon, ...o, lists: (b) => {
   if (b.step === "search") return { rows: [{ SR_Number: "SR-B", Serial_Number: "MAT878024XXX00002", Created: "19/12/2026" }] };
   if (b.step === "row") return { rows: [{ TM_Job_Code_Picked: "882010", TM_Job_Code_Desc: "X", TM_Remarks: "", TM_Actual_Duration: "1", No_of_jobs: "1", TM_Total_Job_Price: "800" }] };
@@ -244,4 +244,23 @@ test("Tata's list: paint at the price level of the newest billed paint job, also
   const r = await w.make().pv_tata_labour.execute({ paint_panels: ["TAILGATE"], paint_type: "pearl" });
   assert.match(r.content, /"code":"PP0330A"[^\n]*"rate":1060,"rate_source":"Tata job list 28 Dec 2026; paint price level of SR-B, 19\/12\/2026"/);
   assert.doesNotMatch(r.content, /PP0350A/);
+});
+
+// 31 Dec 2026: "MAT627*" kept the DMS busy for more than a minute, so no labour could be read.
+test("past cars come from our own data and are asked in the DMS by exact chassis, never this car itself", async () => {
+  const card = (id, chassis_number, sr_type = "Accident") => ({ id, chassis_number, sr_type, closed_date_time: "2026-12-20T00:00:00Z", parent_product_line: "Nexon" });
+  const w = world({
+    tables: { job_card_closed_data: [card(1, "MAT878024XXX00001"), card(2, "MAT878024XXX00002"), card(3, "MAT878030XXX00003"), card(4, "MAT878024XXX00004", "Paid Service"), card(5, "MAT999001XXX00005")] },
+    lists: (b) => (b.step === "search" ? { rows: [{ SR_Number: `SR ${b.fields["Chassis No"]}`, Serial_Number: b.fields["Chassis No"], Created: "20/12/2026" }] } : b.step === "row" ? { rows: [job("882010", 1, "750.00")] } : { rows: [] }),
+  });
+  const asked = () => w.log.filter((l) => l[0] === "search").map((l) => l[1].fields["Chassis No"]);
+  const r = await w.make().pv_past_labour.execute({ scope: "family" });
+  assert.match(r.content, /^2 past accident cars read/);
+  assert.deepEqual(asked(), ["MAT878024XXX00002", "MAT878030XXX00003"]);
+  w.log.length = 0;
+  await w.make().pv_past_labour.execute({ scope: "variant" });
+  assert.deepEqual(asked(), ["MAT878024XXX00002"]);
+  w.log.length = 0;
+  await w.make().pv_tata_labour.execute({ jobs: ["FRONT BUMPER"] });
+  assert.ok(asked().length && asked().every((c) => !c.includes("*")));
 });

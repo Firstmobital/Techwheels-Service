@@ -196,6 +196,15 @@ export function pvEstimateTools({ agent, cfg, store, task, clientFactory = creat
     return [...out];
   }
 
+  // The newest past accident cars of this variant or family, from our own service data. The DMS is then asked for one
+  // exact chassis at a time (seconds); a search for "MAT627*" can take it longer than a minute and then hangs the screen.
+  async function pastCars(letters, days, want) {
+    const start = chassis.slice(0, letters), since = new Date(now().getTime() - days * 86400_000).toISOString();
+    const rows = await list(store.client.from("job_card_closed_data").select("id,chassis_number,closed_date_time").eq("sr_type", "Accident").like("chassis_number", `${start}%`)
+      .gte("closed_date_time", since).order("closed_date_time", { ascending: false }).range(0, 199), "job cards");
+    return [...new Set(rows.map((r) => chassisOf(r.chassis_number)).filter((c) => c && c !== chassis))].slice(0, want + 5).map((c) => srFields(days + 90, c)); // some are not found in the DMS
+  }
+
   // The model as Tata's job list names it ("Nexon", "Safari 2.0"): one name for all cars with the same start of the chassis.
   async function modelName() {
     const rows = await list(store.client.from("job_card_closed_data").select("id,chassis_number,parent_product_line").like("chassis_number", `${chassis.slice(0, 9)}%`).order("id").range(0, 199), "job cards");
@@ -280,7 +289,7 @@ export function pvEstimateTools({ agent, cfg, store, task, clientFactory = creat
           await findChassis();
           model = await modelName();
           const end = Date.now() + LOOK_MS;
-          if (!hourlyNow()) past.rate = await readCars([srFields(120, `${chassis.slice(0, 6)}*`)], 4); // only for today's price of an hour
+          if (!hourlyNow()) past.rate = await readCars(await pastCars(6, 120, 4), 4); // only for today's price of an hour
           await step({ step: "screen", name: "Products" });
           await step({ step: "link", name: TATA_LIST });
           const jobsNow = Object.values(past).flatMap((p) => p.jobs);
@@ -321,7 +330,7 @@ export function pvEstimateTools({ agent, cfg, store, task, clientFactory = creat
         if (!past[what] || past[what].asked < cars) await dms(async () => {
           if (past[what]?.asked >= cars) return; // the same question was asked twice at once
           await findChassis();
-          const searches = scope ? [srFields(120, `${chassis.slice(0, scope === "variant" ? 9 : 6)}*`)] : (await carsWithPart(parts)).slice(0, cars).map((c) => srFields(210, c));
+          const searches = scope ? await pastCars(scope === "variant" ? 9 : 6, 120, cars) : (await carsWithPart(parts)).slice(0, cars).map((c) => srFields(210, c));
           past[what] = { asked: cars, ...(await readCars(searches, cars)) };
         });
         const hourly = hourlyNow();
