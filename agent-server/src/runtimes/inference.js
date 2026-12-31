@@ -140,7 +140,9 @@ export function createInferenceHost({ cfg, store, edge, client, runOptions }) {
       let server;
       try {
         server = await serverFor(agent);
-        const res = await runTurn(gateway, server, { ...req, model: req.model, schema: agent.engine_config?.response_schema, thinking: agent.engine_config?.thinking === true, apiKey: await apiKey(server) }, runOptions);
+        const res = await runTurn(gateway, server, { ...req, model: req.model, schema: agent.engine_config?.response_schema, thinking: agent.engine_config?.thinking === true,
+          // Each growth of the context loads the model again. An employee with long tasks can start at the size it will need.
+          context: Math.max(req.context || 0, Number(agent.engine_config?.start_context) || 0), apiKey: await apiKey(server) }, runOptions);
         return { ...res, provider: providerName(server), provider_account_id: server.id, usage: { ...res.usage, cost_usd: 0 } };
       } catch (err) {
         if (!err.unavailable || req.signal?.aborted) throw err;

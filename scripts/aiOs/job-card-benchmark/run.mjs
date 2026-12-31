@@ -4,6 +4,7 @@
 // Needs cases.json (made by cases.mjs, holds real cars: never commit it). OUT = folder for the results (default here).
 // AI_OS_INFERENCE_GATEWAY_URL and _TOKEN = the AI gateway; ENDPOINT = the server behind it (default http://10.77.0.2:11434).
 // THINK=1 lets a thinking model think (the employee setting engine_config.thinking).
+// START_CONTEXT=49152 loads the model once at that size (engine_config.start_context).
 // No time limit. To stop it: Ctrl+C, or make a file called "stop" in OUT.
 import fs from "node:fs";
 import { createDms, parse } from "./dms.mjs";
@@ -23,7 +24,7 @@ const gateNo = kind === "EV" ? 11623 : 13222;
 if (scenario !== "new") srs.push(sr(gateNo, `31/12/2026 ${kind === "EV" ? "12:58" : "12:20"} PM`, { type: "Accident", status: "Open", km: String(i.km), complaints: [], gate: kind === "PV" ? "31/12/2026 12:25 PM" : "", sa: "31/12/2026 12:58 PM", ...(scenario === "exists" ? { jc: { no: `JC-MbtPlt-${J}-2627-088888`, created: parse("31/12/2026 12:59 PM"), delivery: "10/01/2027 12:59 PM" }, saSaved: true } : {}) }));
 const dms = createDms({ kind, car: i, srs, now, lists, gateInEditable: kind === "PV" }); const burl = await dms.listen();
 const SRV = "22222222-2222-4222-8222-000000000001";
-const agent = { ...src, provider: "Self-Hosted AI / Ollama", execution_environment: "self_hosted", model: model === "perfect" ? "p" : model, provider_account_id: SRV, engine_config: E.THINK ? { thinking: true } : {}, max_turns: 50, timeout_seconds: 1200, monthly_budget_usd: 25, can_message: [], can_delegate_to: [], status: "idle", archived: false, execution_mode: "manual", trigger_config: {} };
+const agent = { ...src, provider: "Self-Hosted AI / Ollama", execution_environment: "self_hosted", model: model === "perfect" ? "p" : model, provider_account_id: SRV, engine_config: { ...(E.THINK ? { thinking: true } : {}), ...(E.START_CONTEXT ? { start_context: Number(E.START_CONTEXT) } : {}) }, max_turns: 50, timeout_seconds: 1200, monthly_budget_usd: 25, can_message: [], can_delegate_to: [], status: "idle", archived: false, execution_mode: "manual", trigger_config: {} };
 const store = createMemoryStore({ agents: [agent], connectors: [{ id: "b", key: "browser", kind: "browser", name: "Browser", enabled: true, config: {} }], accounts: [{ id: SRV, runtime: "self_hosted", label: "Local", host_id: HOST_ID, auth_method: "none", status: "signed_in", is_default: true, endpoint_url: ENDPOINT, server_kind: "ollama", max_concurrency: 1, request_timeout_seconds: 900, max_retries: 1, context_tokens: 40960, context_auto: true, server_info: {}, credential_revision: 0 }] });
 store.credentialForAgent = async () => ({ username: "u", secret: "s", allowed_hosts: agent.access.browser.allowed_hosts });
 store.liveApproval = async (id) => ({ task_id: id, agent_id: agent.id, subject: i.subject, row_key: null, authorization: {}, source: "owner" });

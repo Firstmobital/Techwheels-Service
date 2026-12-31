@@ -2354,7 +2354,7 @@ Take a new browser_snapshot before using element refs again.`;
     },
     {
       name: "browser_snapshot",
-      description: `Read the current page: URL, title, any dialogs, the clickable/editable elements with ${isSelfHosted(agent) ? "their ref in brackets in front" : "refs like [0-12]"}, and the visible text. Refs change when the page changes.`,
+      description: `Read the current page: URL, title, any dialogs, the clickable/editable elements with ${isSelfHosted(agent) ? "their ref in brackets in front (text, textbox and combobox entries ARE the input fields: type into that ref)" : "refs like [0-12]"}, and the visible text. Refs change when the page changes.`,
       input_schema: { type: "object", additionalProperties: false, properties: {} },
       operation: op,
       execute: () => run2(async () => {
