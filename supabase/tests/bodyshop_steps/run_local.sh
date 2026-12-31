@@ -175,5 +175,12 @@ once=$(psql -d "$DB" -X -tA -c "$TMI")
 run supabase/migrations/20261232100000_tmi_intimation_cursor_DBL_0387.sql
 [ "$once" = "$(psql -d "$DB" -X -tA -c "$TMI")" ] && [ "$once" != "$before" ] || { echo "DBL-0387 failed"; exit 1; }
 psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/95_tmi_cursor.test.sql
+# DBL-0391 on top, twice; the task still carries everything; then back to DBL-0387 for its own rollback test
+DEF="pg_get_functiondef('public.bodyshop_tmi_intimation_tick_run()'::regprocedure)"
+run supabase/migrations/20261232101000_tmi_intimation_town_DBL_0391.sql
+run supabase/migrations/20261232101000_tmi_intimation_town_DBL_0391.sql
+[ "$(psql -d "$DB" -X -tA -c "SELECT count(*) FROM regexp_matches($DEF, 'write that town as the city', 'g')")" = 1 ] || { echo "DBL-0391 failed"; exit 1; }
+psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/95_tmi_cursor.test.sql
+psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN EXECUTE regexp_replace($DEF, '''City: when[^\n]*\n\s*\|\| ', ''); END \$\$"
 run supabase/sql_checks/rollback/tmi_intimation_cursor_rollback_DBL_0387.sql
 [ "$before" = "$(psql -d "$DB" -X -tA -c "$TMI")" ] || { echo "DBL-0387 rollback failed"; exit 1; }
