@@ -318,6 +318,11 @@ export async function generateClaimFormPdf(input: {
   })
 }
 
+/** The saved application on the insurance company's form (nothing is sent or changed). */
+export async function printClaimForm(id: number): Promise<GeneratedPdfInfo> {
+  return (await invokeClaimFn<{ pdf: GeneratedPdfInfo }>({ action: 'generate_pdf', id })).pdf
+}
+
 export async function downloadClaimFormPdf(id: number): Promise<{ url: string; file_name: string | null; mode: string | null }> {
   return invokeClaimFn<{ url: string; file_name: string | null; mode: string | null }>({
     action: 'download_pdf',

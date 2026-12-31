@@ -4,13 +4,7 @@
  */
 import type { ClaimIntimationAccidentData } from './api/claimIntimationForm'
 
-export const INDIAN_STATES = [
-  'Andaman and Nicobar Islands', 'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chandigarh', 'Chhattisgarh',
-  'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jammu and Kashmir',
-  'Jharkhand', 'Karnataka', 'Kerala', 'Ladakh', 'Lakshadweep', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya',
-  'Mizoram', 'Nagaland', 'Odisha', 'Puducherry', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura',
-  'Uttar Pradesh', 'Uttarakhand', 'West Bengal',
-] as const
+export { INDIAN_STATES } from './bodyshopSteps/receiveCar'
 
 /** The answer of a saved application. The mobile apps only know third_party_injury, so that one wins. */
 export function savedThirdParty(a: Partial<ClaimIntimationAccidentData>): '' | 'yes' | 'no' {

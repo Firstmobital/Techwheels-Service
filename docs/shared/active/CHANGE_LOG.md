@@ -9,6 +9,17 @@
 - Impacted files: `agent-server/src/selfHostedPolicy.js`, `harness.js`, `adapters/selfHosted.js`, `browser-host/src/snapshot.js`, AI OS forms, `docs/ai-os-platform/SELF_HOSTED_AI.md`.
 - Data/schema change: Yes, prepared and not applied (DBL-0393).
 
+## 2026-12-31 (Bodyshop: "Receive the car" takes all claim details, DBL-0392)
+
+- What changed: step 1 of the Repair Tracker is one form on the web and five short parts in the phone app: car, accident, driver, odometer, finish. It covers what the Claim Intimation page asks, plus the driver, the other party, PAN and occupation. "Fetch details" fills owner, car and policy from the RC service. Every paper has Photo and Upload.
+- What changed: answers save by themselves. The database lists what is left; the car moves to step 2 only when nothing is left. Cash and FOC cars skip accident, driver and claim form.
+- What changed: the insurer's own claim form is printed from the car, with driver, other party, date of birth, PAN and occupation when they are known.
+- What changed: car photos are no longer asked in step 1. Step 2 needs them: photos of the estimate count, and an approved AI estimate is enough. In the phone app they are taken on the estimate screen.
+- Why: owner request.
+- Limits: the licence details are typed, not read from the photo. City and state come from the pincode only for known areas. Bank details are not asked.
+- Go live together: database update DBL-0392, then edge functions `claim-intimation-form` and `bodyshop-tmi-intimation`, the web, and a phone app release. An older phone app cannot fill the new step 1.
+- Data/schema change: Yes (DBL-0392).
+
 ## 2026-12-31 (Claim Intimation: Tata AIG's own claim form is filled)
 
 - Same as the first 5 insurers: only Tata AIG's own form is printed, filled. Its map is in `claimFormMaps.ts`. The payee name and email are printed; PAN and bank details stay blank.

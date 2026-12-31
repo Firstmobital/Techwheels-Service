@@ -49,11 +49,13 @@ export type ReceiveCard = {
   doc_rc: boolean | null
   doc_dl: boolean | null
   doc_insurance: boolean | null
+  branch: string | null
 }
 
 const CARD_COLUMNS =
   'id, reception_entry_id, job_card_no, reg_number, customer_name, customer_phone, sa_name, step, payment_type, customer_group, customer_type, ' +
-  'promised_delivery_at, overall_status, doc_claim_form, doc_rc, doc_dl, doc_insurance'
+  'promised_delivery_at, overall_status, doc_claim_form, doc_rc, doc_dl, doc_insurance, branch, ' +
+  'doc_rc_back, doc_dl_back, doc_aadhaar, doc_aadhaar_back, doc_pan, doc_kyc, doc_gst, doc_company_pan, doc_bank_detail, doc_tp_affidavit, doc_towing_bill'
 
 function err(e: { message?: string } | null | undefined, fallback = 'Request failed'): never {
   throw new Error(e?.message ?? fallback)
@@ -128,17 +130,17 @@ export async function setPromisedDelivery(cardId: number, atIso: string, reason?
   return data as StepResult
 }
 
-/** Scanned document (claim form, RC, licence, policy): upload, then mark it received on the card. */
+/** One paper (photo or file): upload, then mark it received on the card. */
 export async function uploadReceiveDocument(
   card: ReceiveCard,
-  docKey: 'doc_claim_form' | 'doc_rc' | 'doc_dl' | 'doc_insurance',
-  photo: { uri: string; mime: string },
+  docKey: string,
+  photo: { uri: string; mime: string; name?: string | null },
 ): Promise<void> {
   await uploadBodyshopRepairCardDocument({
     card: { id: card.id, reception_entry_id: card.reception_entry_id, reg_number: card.reg_number },
     docKey,
     localUri: photo.uri,
-    fileName: `${docKey}_${Date.now()}.jpg`,
+    fileName: photo.name || `${docKey}_${Date.now()}.${photo.mime.includes('pdf') ? 'pdf' : 'jpg'}`,
     contentType: photo.mime,
     mode: (card as unknown as Record<string, unknown>)[docKey] ? 'replace' : 'upload',
   })
