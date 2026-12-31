@@ -165,8 +165,8 @@ async function jobEntry(page, on) {
   return b.isChecked();
 }
 
-// The parts of one job card, with prices as they are now (parts login).
-async function openParts(page, jc) {
+// The job card by its number, from the list of all job cards. The list needs the number as the DMS writes it.
+async function listCard(page, jc) {
   if (!JC.test(String(jc))) fail("The job card number is not valid.");
   if (!(await page.locator("[role=tab]:visible", { hasText: exact("Order List") }).count())) await openScreen(page, "Order");
   await tab(page, "Order List");
@@ -178,6 +178,10 @@ async function openParts(page, jc) {
   await page.keyboard.press("Enter");
   await page.waitForTimeout(800);
   await idle(page, 60_000);
+}
+// The parts of one job card, with prices as they are now (parts login).
+async function openParts(page, jc) {
+  await listCard(page, jc);
   await tab(page, "Job Card Parts");
   await mustBe(page, jc);
   await press(page, "Line Items:Validate", 90_000);
@@ -220,15 +224,18 @@ const OPS = {
       const t = await rows.nth(i).evaluate((r) => [...r.cells].map((c) => c.title || c.innerText).join(" ¦ "));
       if (t.toUpperCase().includes(String(jc).toUpperCase())) hit = rows.nth(i);
     }
-    if (!hit) return { found: false };
+    if (!hit) return { found: false, seen: [...new Set((await rows.allTextContents()).join(" ").match(/JC-[A-Za-z0-9]+-[A-Za-z0-9]+-\d{4}-\d+/g) || [])].slice(0, 8) };
+    const written = (await hit.evaluate((r) => [...r.cells].map((c) => c.title || c.innerText).join(" "))).split(/\s+/).find((w) => w.toUpperCase() === String(jc).toUpperCase()) || String(jc);
     sr = await hit.evaluate((r) => {
       const g = (re) => { const c = [...r.cells].find((x) => re.test(x.id)); return c ? (c.title || c.innerText).replace(/\s+/g, " ").trim() : ""; };
       return { number: ([...r.cells].map((c) => (c.title || c.innerText).trim()).find((t) => /^SR-/.test(t))) || "", insurer: g(/_l_Insurance_Co$/), first: g(/_l_Contact_First_Name$/), last: g(/_l_Contact_Last_Name$/) };
     });
     await hit.locator("td").nth(1).click({ timeout: 15_000 });
     await idle(page);
-    await page.locator("a:visible", { hasText: exact(jc) }).first().click({ timeout: 15_000 });
-    await idle(page, 60_000);
+    const link = page.locator("a:visible", { hasText: exact(jc) }).first();
+    // The PV DMS does not always show the job card as a link below the request: then it is looked up in the job card list.
+    if (await link.waitFor({ timeout: 10_000 }).then(() => true, () => false)) { await link.click({ timeout: 15_000 }); await idle(page, 60_000); } else await listCard(page, written);
+    if (!(await page.locator("[role=tab]:visible", { hasText: exact("Activity Quality Check") }).count())) fail(`The job card opened without its tabs. Tabs: ${(await page.locator("[role=tab]:visible").allInnerTexts()).map(squash).join(", ").slice(0, 400)}`);
     await tab(page, "Activity Quality Check");
     const qc = await rowsOf(page, "TM_Sub_Type", ["TM_Sub_Type", "Status", "Done"]);
     await tab(page, "Job Card Invoice");
