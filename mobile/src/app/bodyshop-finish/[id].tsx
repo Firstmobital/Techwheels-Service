@@ -36,7 +36,7 @@ import {
   saveInvoice,
   saveInvoiceExtras,
   saveReinspection,
-  saveReinspectionExtras,
+  saveFinalLabour,
   saveShortPayment,
   tickItem,
   uploadDeliveryPhoto,
@@ -145,7 +145,8 @@ export default function FinishStepsScreen() {
   const [riName, setRiName] = useState('')
   const [riPick, setRiPick] = useState<string | null>(null)
   const [riParts, setRiParts] = useState(false)
-  const [riLabour, setRiLabour] = useState('')
+  const [riLabour, setRiLabour] = useState('') // from the insurance
+  const [riOwn, setRiOwn] = useState('') // from the customer
   const [doAmt, setDoAmt] = useState('')
   const [doRef, setDoRef] = useState('')
   const [doDate, setDoDate] = useState('')
@@ -188,7 +189,8 @@ export default function FinishStepsScreen() {
         setRiPick(normaliseRiType(c.reinspection_type) === 'floor_incharge' ? riFloorInchargeByName(c.reinspection_by)?.name ?? null : null)
       }
       if (!dirty.current.has('riParts')) setRiParts(c.reinspection_parts_entry_done === true)
-      fill('riLabour', setRiLabour, numText(c.reinspection_final_labour_amount))
+      fill('riLabour', setRiLabour, numText(c.final_labour_insurance_amount ?? c.reinspection_final_labour_amount))
+      fill('riOwn', setRiOwn, numText(c.final_labour_customer_amount ?? (c.reinspection_final_labour_amount != null ? 0 : null)))
       if (!dirty.current.has('lines')) {
         setLines(d.reasons.length ? d.reasons.map((r) => ({ code: r.reason_code, amount: numText(r.amount), note: r.note ?? '' })) : [{ code: null, amount: '', note: '' }])
       }
@@ -247,9 +249,11 @@ export default function FinishStepsScreen() {
   const isDone = (s: number, key: string) => !!item(s, key)?.done
 
   // step 6 (re-inspection)
-  const riExtras = checkRiExtras(riParts, riLabour)
+  const riExtras = checkRiExtras(riParts, riOwn, riLabour)
   const savedParts = c.reinspection_parts_entry_done === true
   const savedLabour = c.reinspection_final_labour_amount != null ? Number(c.reinspection_final_labour_amount) : null
+  const savedOwn = savedLabour != null ? Number(c.final_labour_customer_amount ?? 0) : null
+  const savedIns = savedLabour != null ? Number(c.final_labour_insurance_amount ?? savedLabour) : null
   const riPhotos = data.riPhotos
   const riFloor = riType === 'floor_incharge'
   // only photos added under the picked name count toward "at least 1 photo"
@@ -258,7 +262,7 @@ export default function FinishStepsScreen() {
   const riMissing = riDoneMissing(riType, riPick, riMine.length)
   const riDone = c.reinspection_status === 'completed' && !!c.reinspection_at
   const riPeople = [...RI_FLOOR_INCHARGES].sort((a, b) => Number(isMe(b, data.myEmployeeCode)) - Number(isMe(a, data.myEmployeeCode)))
-  const riExtrasChanged = riParts !== savedParts || riExtras.labour !== savedLabour || (riLabour.trim() !== '' && riExtras.labour == null)
+  const riExtrasChanged = riParts !== savedParts || riExtras.customer !== savedOwn || riExtras.insurance !== savedIns
 
   // step 7 (invoice)
   const dmsAmount = data.dms?.total_invoice_amount ?? st?.invoice_dms_amount_at_save ?? null
@@ -356,9 +360,9 @@ export default function FinishStepsScreen() {
   }
 
   function onSaveRiExtras() {
-    if (!riExtras.ok || riExtras.labour == null) { Alert.alert('Re-inspection', riExtras.problem ?? 'Check parts entry and labour amount.'); return }
-    const labour = riExtras.labour
-    void run('riextras', () => saveReinspectionExtras(c.id, riParts, labour), ['riParts', 'riLabour'])
+    if (!riExtras.ok || riExtras.customer == null || riExtras.insurance == null) { Alert.alert('Re-inspection', riExtras.problem ?? 'Check parts entry and labour amount.'); return }
+    const { customer, insurance: ins } = riExtras
+    void run('riextras', () => saveFinalLabour(c.id, riParts, customer, ins), ['riParts', 'riLabour', 'riOwn'])
   }
 
   function onSaveReasons() {
@@ -545,7 +549,7 @@ export default function FinishStepsScreen() {
               {riMissing ? <Text style={U.hint}>Needs your name and at least 1 photo.</Text> : null}
               <View style={{ height: 1, backgroundColor: C.border, marginVertical: 4 }} />
               <Text style={[U.hint, savedParts && savedLabour != null ? { color: C.ok, fontWeight: '600' } : null]}>
-                {`Saved: parts entry ${savedParts ? 'done ✓' : 'not done'} · final labour ${savedLabour != null ? formatRupees(savedLabour) : 'not entered'}`}
+                {`Saved: parts entry ${savedParts ? 'done ✓' : 'not done'} · final labour ${savedLabour != null ? `customer ${formatRupees(savedOwn)} + insurance ${formatRupees(savedIns)}` : 'not entered'}`}
               </Text>
               <TouchableOpacity
                 onPress={() => { setRiParts((v) => !v); touch('riParts') }}
@@ -566,15 +570,25 @@ export default function FinishStepsScreen() {
                   <Text style={U.hint}>All parts entered in DMS (needed)</Text>
                 </View>
               </TouchableOpacity>
-              <Text style={U.hint}>Final labour amount ₹ (needed; 0 if none)</Text>
+              <Text style={U.hint}>Final labour amount from customer ₹ (before GST; 0 if none)</Text>
               <TextInput
-                value={riLabour}
-                onChangeText={(t) => { setRiLabour(t); touch('riLabour') }}
-                placeholder="Final labour amount ₹"
+                value={riOwn}
+                onChangeText={(t) => { setRiOwn(t); touch('riOwn') }}
+                placeholder="From customer ₹"
                 placeholderTextColor={C.text3}
                 keyboardType="decimal-pad"
                 style={money}
-                accessibilityLabel="Final labour amount in rupees"
+                accessibilityLabel="Final labour amount from customer in rupees"
+              />
+              <Text style={U.hint}>Final labour amount from insurance ₹ (before GST; 0 if none)</Text>
+              <TextInput
+                value={riLabour}
+                onChangeText={(t) => { setRiLabour(t); touch('riLabour') }}
+                placeholder="From insurance ₹"
+                placeholderTextColor={C.text3}
+                keyboardType="decimal-pad"
+                style={money}
+                accessibilityLabel="Final labour amount from insurance in rupees"
               />
               {riExtrasChanged && riExtras.problem ? <Text style={[U.hint, riExtras.ok ? null : { color: C.late }]}>{riExtras.problem}</Text> : null}
               <Button

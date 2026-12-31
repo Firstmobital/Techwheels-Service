@@ -148,6 +148,7 @@ export default function CustomerTabsLayout() {
       <Tabs.Screen name="my-bookings" options={{ href: null, title: 'My Bookings' }} />
       <Tabs.Screen name="register-vehicle" options={{ href: null, title: 'Register Vehicle' }} />
       <Tabs.Screen name="floor-work-gallery" options={{ href: null, title: 'Repair Work Photos' }} />
+      <Tabs.Screen name="claim-intimation" options={{ href: null, title: 'Claim Intimation' }} />
     </Tabs>
     </CustomerVisitProvider>
   )

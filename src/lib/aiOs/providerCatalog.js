@@ -127,8 +127,22 @@ export const RUNTIMES = {
     // Each account lists the models its own key can use (read from OpenAI).
     models: [],
   },
+  // Servers are added with their own form (InferenceServers.jsx), not here.
+  self_hosted: {
+    label: "Self-Hosted AI / Ollama",
+    crmProvider: "Self-Hosted AI / Ollama",
+    cli: null,
+    vendor: "Techwheels",
+    account: "Our own inference servers (Ollama, vLLM and compatible). No charge per token.",
+    methods: { api_key: { hint: "The server's own key, if it has one.", placeholder: "" } },
+    edge: [],
+    agentHost: false,
+    models: [],
+  },
 };
 export const RUNTIME_IDS = Object.keys(RUNTIMES);
+// Providers whose accounts are added with "Add account".
+export const ACCOUNT_RUNTIME_IDS = RUNTIME_IDS.filter((id) => id !== "self_hosted");
 
 export const ACCOUNT_STATUS = {
   pending: { label: "Not connected yet", tone: "idle" },
@@ -154,6 +168,7 @@ export function methodsFor(runtimeId, hostKind) {
   const rt = RUNTIMES[runtimeId];
   if (!rt) return [];
   if (hostKind === "edge") return rt.edge;
+  if (hostKind === "inference") return [];
   if (rt.agentHost === false) return [];
   return Object.keys(rt.methods);
 }

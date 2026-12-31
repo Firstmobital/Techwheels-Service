@@ -1,0 +1,1 @@
+SELECT status, left(output, 3500) as out_snip FROM ai_os_tasks WHERE id = '3126262a-70f1-4562-bba7-f4e1342bb4fa';

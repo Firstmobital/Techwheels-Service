@@ -1,4 +1,6 @@
-import { createContext, useContext, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { findStaffOption, normalizeStaffCode } from '../../lib/cashBook/staffPicker'
+import { StaffEmployeePicker } from './StaffEmployeePicker'
 import {
   fetchStaffContext,
   fetchStaffOptions,
@@ -103,30 +105,6 @@ function useStaffOptions(branch: string, enabled: boolean): StaffOption[] {
     return () => { live = false }
   }, [branch, enabled])
   return rows
-}
-
-function StaffSelect({ options, value, onChange }: { options: StaffOption[]; value: string; onChange: (code: string) => void }) {
-  const [q, setQ] = useState('')
-  const filtered = useMemo(() => {
-    const s = q.trim().toLowerCase()
-    const list = s ? options.filter((o) => `${o.employee_name} ${o.employee_code}`.toLowerCase().includes(s)) : options
-    const selected = options.find((o) => o.employee_code === value)
-    return selected && !list.includes(selected) ? [selected, ...list] : list
-  }, [options, q, value])
-  return (
-    <div className="cb-staff-pick">
-      <input className="inp" placeholder="Search name or code" value={q} onChange={(e) => setQ(e.target.value)} />
-      <select className="sel" value={value} onChange={(e) => onChange(e.target.value)} size={Math.min(6, Math.max(3, filtered.length))}>
-        {filtered.map((o) => (
-          <option key={o.employee_code} value={o.employee_code}>
-            {o.employee_name} · {o.employee_code}
-            {o.same_branch ? '' : ` · ${o.location ?? 'other branch'}`}
-            {o.outstanding > 0 ? ` · advance ${formatInr(o.outstanding)}` : ''}
-          </option>
-        ))}
-      </select>
-    </div>
-  )
 }
 
 function Preview({ lines }: { lines: ReactNode[] }) {
@@ -244,7 +222,8 @@ function ReceiptForm({ ctx, branch, onClose, onPosted }: FormProps) {
   const [busy, setBusy] = useState(false)
 
   const withAdvance = staff.filter((s) => s.outstanding > 0)
-  const empRow = staff.find((s) => s.employee_code === emp)
+  const receiptStaffOptions = withAdvance.length ? withAdvance : staff
+  const empRow = findStaffOption(receiptStaffOptions, emp)
   useEffect(() => {
     if (src?.needs_staff && empRow && !from) setFrom(empRow.employee_name)
   }, [src?.needs_staff, empRow, from])
@@ -259,7 +238,7 @@ function ReceiptForm({ ctx, branch, onClose, onPosted }: FormProps) {
     setErr(null)
     if (!src) return setErr('Pick the source of cash.')
     if (!(a > 0)) return setErr('Enter a cash amount above zero.')
-    if (src.needs_staff && !emp) return setErr('Pick the staff member returning the advance.')
+    if (src.needs_staff && !empRow) return setErr('Pick the staff member returning the advance.')
     if (src.needs_staff && empRow && a > empRow.outstanding) return setErr(`${empRow.employee_name} has only ${formatInr(empRow.outstanding)} of advance outstanding.`)
     if (!from.trim()) return setErr('Enter who gave the cash.')
     if (!isValidMobile(mobile)) return setErr('Enter a 10-digit mobile number.')
@@ -271,7 +250,7 @@ function ReceiptForm({ ctx, branch, onClose, onPosted }: FormProps) {
       onPosted(await postCashReceipt({
         branch: branch.branch, sourceId: src.id, receivedFrom: from.trim(), mobile: normalizeMobile(mobile), purpose: purpose.trim(),
         amount: a, entryDate: date, vehicleReg: src.needs_vehicle ? normalizeReg(veh) : null,
-        employeeCode: src.needs_staff ? emp : null, reference: ref.trim() || null,
+        employeeCode: src.needs_staff ? empRow!.employee_code : null, reference: ref.trim() || null,
       }))
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Could not post the receipt')
@@ -289,7 +268,11 @@ function ReceiptForm({ ctx, branch, onClose, onPosted }: FormProps) {
       </Field>
       {src?.needs_staff ? (
         <Field label="Staff member" req hint={withAdvance.length === 0 ? 'No staff has an outstanding advance.' : undefined}>
-          <StaffSelect options={withAdvance.length ? withAdvance : staff} value={emp} onChange={setEmp} />
+          <StaffEmployeePicker
+            options={receiptStaffOptions}
+            value={emp}
+            onChange={(code) => { setEmp(code); setErr(null) }}
+          />
         </Field>
       ) : null}
       <div className="form-grid-2">
@@ -410,7 +393,7 @@ function PaymentForm({ ctx, branch, onClose, onPosted }: FormProps) {
 
 function StaffForm({ ctx, branch, onClose, onPosted, staffPick }: FormProps & { staffPick?: string | null }) {
   const staff = useStaffOptions(branch.branch, true)
-  const [emp, setEmp] = useState(staffPick ?? '')
+  const [emp, setEmp] = useState(staffPick ? normalizeStaffCode(staffPick) : '')
   const [type, setType] = useState<'advance' | 'salary' | 'allowance'>('advance')
   const [amt, setAmt] = useState('')
   const [narr, setNarr] = useState('')
@@ -480,9 +463,11 @@ function StaffForm({ ctx, branch, onClose, onPosted, staffPick }: FormProps & { 
     }
   }
 
+  const empRow = findStaffOption(staff, emp)
+
   const submit = async () => {
     setErr(null)
-    if (!emp) return setErr('Pick the staff member.')
+    if (!empRow) return setErr('Pick the staff member.')
     if (!(a > 0)) return setErr('Enter a cash amount above zero.')
     if (a > branch.cash_in_hand) return setErr(`Not enough cash. Only ${formatInr(branch.cash_in_hand)} in hand.`)
     if (type === 'salary') {
@@ -498,7 +483,7 @@ function StaffForm({ ctx, branch, onClose, onPosted, staffPick }: FormProps & { 
     setBusy(true)
     try {
       onPosted(await postStaffPayment({
-        branch: branch.branch, employeeCode: emp, type, amount: a, narration: narr.trim() || null,
+        branch: branch.branch, employeeCode: empRow.employee_code, type, amount: a, narration: narr.trim() || null,
         salaryMonth: type === 'salary' ? salaryMonth : null, recoverAmount: rec,
         schedule: type === 'advance' ? plan.map((p) => ({ month: p.month, amount: money(p.amount) })) : null,
       }))
@@ -512,7 +497,11 @@ function StaffForm({ ctx, branch, onClose, onPosted, staffPick }: FormProps & { 
   return (
     <FormShell err={err} busy={busy} onSubmit={() => void submit()} onClose={onClose} submitLabel="Post payment" tone="out">
       <Field label="Staff member" req hint={scErr ? <span className="cb-err-text">{scErr}</span> : undefined}>
-        <StaffSelect options={staff} value={emp} onChange={setEmp} />
+        <StaffEmployeePicker
+          options={staff}
+          value={emp}
+          onChange={(code) => { setEmp(code); setErr(null) }}
+        />
       </Field>
       <Field label="Payment type" req>
         <div className="cb-seg" role="group" aria-label="Payment type">

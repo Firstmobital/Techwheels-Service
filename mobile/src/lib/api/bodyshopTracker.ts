@@ -234,6 +234,13 @@ async function loadPhotos(car: TrackerCar, limit: number): Promise<{ photos: Car
     [] as { id: number; storage_bucket: string | null; storage_path: string; uploaded_at: string | null; drive_url: string | null }[],
   )
 
+  // photos taken for the estimate: cars are received without photos since DBL-0392
+  const estimate = await safe(
+    supabase.from('bodyshop_estimate_media').select('id, storage_bucket, storage_path, created_at')
+      .eq('repair_card_id', car.id).eq('kind', 'photo').eq('is_active', true),
+    [] as { id: number; storage_bucket: string | null; storage_path: string; created_at: string | null }[],
+  )
+
   const logsQ = supabase.from('bodyshop_floor_role_daily_logs').select('id, floor_role')
   const logs = await safe(
     (car.job_card_no
@@ -255,6 +262,7 @@ async function loadPhotos(car: TrackerCar, limit: number): Promise<{ photos: Car
   const all = [
     ...floor.map((p) => ({ id: `f${p.id}`, kind: 'floor' as const, role: roleOfLog.get(p.log_id) ?? null, bucket: p.storage_bucket, path: p.storage_path, at: p.created_at, drive: extractGoogleDriveFileId(p.drive_file_id) || extractGoogleDriveFileId(p.drive_url) })),
     ...intake.map((p) => ({ id: `r${p.id}`, kind: 'receive' as const, role: null, bucket: p.storage_bucket, path: p.storage_path, at: p.uploaded_at, drive: extractGoogleDriveFileId(p.drive_url) })),
+    ...estimate.map((p) => ({ id: `e${p.id}`, kind: 'receive' as const, role: null, bucket: p.storage_bucket, path: p.storage_path, at: p.created_at, drive: null })),
   ]
     .filter((p) => (p.path && !seen.has(p.path) ? (seen.add(p.path), true) : false))
     .sort((a, b) => String(b.at ?? '').localeCompare(String(a.at ?? '')))

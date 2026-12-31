@@ -11,6 +11,11 @@ import {
   identityReportingLabel,
   listActiveInsuranceCompanies,
 } from '../lib/bodyshopInsurerIdentity'
+import { BodyshopRecoveryEmailDialog } from './BodyshopRecoveryEmailDialog'
+import {
+  listRecoveryEmailSummaries,
+  type RecoveryEmailSummary,
+} from '../lib/api/bodyshopRecoveryEmail'
 import {
   RECOVERY_AGEING_BUCKET_DEFS,
   aggregateRecoveryAgeingByCustomer,
@@ -60,9 +65,17 @@ type Props = {
   insurerIdentity: Map<number, BodyshopInsurerIdentityRow>
   loadingRecovery: boolean
   onPostPayment: (row: DoRecoveryRow) => void
+  /** Requires bodyshop_recovery or accounts modify (not view-only). */
+  canSendRecoveryEmail: boolean
 }
 
-export function BodyshopRecoveryAgeingPanel({ recoveryRows, insurerIdentity, loadingRecovery, onPostPayment }: Props) {
+export function BodyshopRecoveryAgeingPanel({
+  recoveryRows,
+  insurerIdentity,
+  loadingRecovery,
+  onPostPayment,
+  canSendRecoveryEmail,
+}: Props) {
   const [party, setParty] = useState<RecoveryAgeingParty>('customer')
   const [branch, setBranch] = useState('all')
   const [asOnDate, setAsOnDate] = useState(todayIstYmd())
@@ -78,6 +91,8 @@ export function BodyshopRecoveryAgeingPanel({ recoveryRows, insurerIdentity, loa
   const [insurerOptions, setInsurerOptions] = useState<{ id: number; label: string }[]>([])
   const [drill, setDrill] = useState<DrillState>(null)
   const [exporting, setExporting] = useState<'summary' | 'detail' | null>(null)
+  const [emailCard, setEmailCard] = useState<{ id: number; jobCardNo: string } | null>(null)
+  const [emailSummaries, setEmailSummaries] = useState<Map<number, RecoveryEmailSummary>>(new Map())
 
   const mergedRecoveryRows = useMemo(() => {
     const byId = new Map<number, DoRecoveryRow>()
@@ -183,6 +198,20 @@ export function BodyshopRecoveryAgeingPanel({ recoveryRows, insurerIdentity, loa
     return recoveryAgeingCasesForDrill(partyFilteredCases, drill.party, drill.summaryKey, drill.bucket)
   }, [drill, partyFilteredCases])
 
+  useEffect(() => {
+    if (!canSendRecoveryEmail || !drill || party !== 'insurance' || drillCases.length === 0) return
+    const ids = drillCases.map((c) => c.repair_card_id)
+    let live = true
+    void listRecoveryEmailSummaries(ids)
+      .then((m) => {
+        if (live) setEmailSummaries(m)
+      })
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [drill, drillCases, party, canSendRecoveryEmail])
+
   function toggleSort(key: RecoveryAgeingSortKey) {
     if (sortKey === key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
     else {
@@ -227,6 +256,8 @@ export function BodyshopRecoveryAgeingPanel({ recoveryRows, insurerIdentity, loa
         Mobile: c.customer_phone ?? '',
         Branch: c.branch ?? '',
         'Insurance Company': c.insurer_label,
+        'Policy Number': c.insurance_policy_no ?? '',
+        'Claim Number': c.claim_intimation_no ?? '',
         'Invoice Number': c.invoice_number ?? '',
         'Invoice Date': c.invoice_date ?? '',
         'Invoice Amount': c.invoice_amount ?? '',
@@ -530,6 +561,8 @@ export function BodyshopRecoveryAgeingPanel({ recoveryRows, insurerIdentity, loa
                       <th>Mobile</th>
                       <th>Branch</th>
                       <th>Insurance Co.</th>
+                      <th>Policy Number</th>
+                      <th>Claim Number</th>
                       <th>Invoice No.</th>
                       <th>Invoice Date</th>
                       <th>Invoice Amt.</th>
@@ -580,6 +613,8 @@ export function BodyshopRecoveryAgeingPanel({ recoveryRows, insurerIdentity, loa
                           <td>{c.customer_phone || '—'}</td>
                           <td>{c.branch || '—'}</td>
                           <td>{c.insurer_label}</td>
+                          <td>{c.insurance_policy_no || '—'}</td>
+                          <td>{c.claim_intimation_no || '—'}</td>
                           <td>{c.invoice_number || '—'}</td>
                           <td>{fmtDate(c.invoice_date)}</td>
                           <td>{inr(c.invoice_amount)}</td>
@@ -588,15 +623,41 @@ export function BodyshopRecoveryAgeingPanel({ recoveryRows, insurerIdentity, loa
                           <td>{inr(adj)}</td>
                           <td>{inr(out)}</td>
                           <td>{c.ageing_days == null ? '—' : `${c.ageing_days}d`}</td>
-                          <td>
+                          <td className="brx-recov-ageing__actions">
                             {recoveryRow && party === 'insurance' ? (
-                              <button
-                                type="button"
-                                className="btn btn--sm btn--primary"
-                                onClick={() => onPostPayment(recoveryRow)}
-                              >
-                                Post payment
-                              </button>
+                              <>
+                                {canSendRecoveryEmail ? (
+                                  <div className="brx-recov-ageing__email-act">
+                                    <button
+                                      type="button"
+                                      className="btn btn--sm"
+                                      onClick={() =>
+                                        setEmailCard({ id: c.repair_card_id, jobCardNo: c.job_card_no })
+                                      }
+                                    >
+                                      {(() => {
+                                        const n = emailSummaries.get(c.repair_card_id)?.sent_count ?? 0
+                                        return n > 0 ? `Email (${n})` : 'Email'
+                                      })()}
+                                    </button>
+                                    {emailSummaries.get(c.repair_card_id)?.last_sent_at ? (
+                                      <span className="brx-recov-ageing__email-last">
+                                        Last{' '}
+                                        {fmtDate(
+                                          emailSummaries.get(c.repair_card_id)!.last_sent_at!.slice(0, 10),
+                                        )}
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                ) : null}
+                                <button
+                                  type="button"
+                                  className="btn btn--sm btn--primary"
+                                  onClick={() => onPostPayment(recoveryRow)}
+                                >
+                                  Post payment
+                                </button>
+                              </>
                             ) : (
                               <Link className="btn btn--sm" to={`/bodyshop-repair/board/car/${c.repair_card_id}`}>
                                 Open case
@@ -617,6 +678,17 @@ export function BodyshopRecoveryAgeingPanel({ recoveryRows, insurerIdentity, loa
             </div>
           </div>
         </div>
+      ) : null}
+
+      {emailCard ? (
+        <BodyshopRecoveryEmailDialog
+          cardId={emailCard.id}
+          jobCardNo={emailCard.jobCardNo}
+          onClose={() => setEmailCard(null)}
+          onSent={() => {
+            void listRecoveryEmailSummaries(drillCases.map((x) => x.repair_card_id)).then(setEmailSummaries)
+          }}
+        />
       ) : null}
     </div>
   )

@@ -233,7 +233,19 @@ export async function listIntakePhotos(card: Pick<RepairCard, 'id' | 'reception_
   const filtered = card.reception_entry_id
     ? q.or(`repair_card_id.eq.${card.id},reception_entry_id.eq.${card.reception_entry_id}`)
     : q.eq('repair_card_id', card.id)
-  const rows = await safe(filtered.order('uploaded_at', { ascending: true }).limit(200), [] as IntakePhotoRow[])
+  // since DBL-0392 most cars are received without photos: the photos taken for the estimate are shown too (negative id)
+  const [intake, estimate] = await Promise.all([
+    safe(filtered.order('uploaded_at', { ascending: true }).limit(200), [] as IntakePhotoRow[]),
+    safe(
+      supabase.from('bodyshop_estimate_media').select('id, slot, storage_bucket, storage_path, file_size_bytes, created_at')
+        .eq('repair_card_id', card.id).eq('kind', 'photo').eq('is_active', true).order('id'),
+      [] as { id: number; slot: string | null; storage_bucket: string; storage_path: string; file_size_bytes: number | null; created_at: string }[],
+    ),
+  ])
+  const rows: IntakePhotoRow[] = [...intake, ...estimate.map((p) => ({
+    id: -p.id, storage_bucket: p.storage_bucket, storage_path: p.storage_path, drive_url: null, drive_file_id: null,
+    file_size_bytes: p.file_size_bytes, file_name: `estimate_${p.slot ?? 'photo'}.jpg`, uploaded_at: p.created_at, uploaded_by: null,
+  }))]
   const seen = new Set<string>()
   return rows.filter((r) => (seen.has(r.storage_path) ? false : (seen.add(r.storage_path), true)))
 }

@@ -154,6 +154,8 @@ export type RecoveryAgeingCardMeta = {
   repair_card_id: number
   customer_phone: string | null
   reception_entry_id: number | null
+  insurance_policy_no: string | null
+  claim_intimation_no: string | null
 }
 
 export type RecoveryAgeingLine = AccountsBodyshopPaymentLine
@@ -173,6 +175,8 @@ export type RecoveryAgeingCaseRow = {
   customer_phone: string | null
   branch: string | null
   insurance_company: string | null
+  insurance_policy_no: string | null
+  claim_intimation_no: string | null
   invoice_account: string | null
   invoice_number: string | null
   invoice_date: string | null
@@ -351,6 +355,10 @@ export function buildRecoveryAgeingCaseRows(
     const age = ageingDaysFromInvoice(row.invoice_date, asOnYmd)
     const bucket = bucketForAgeingDays(age)
     const customerPhone = card?.customer_phone ?? null
+    const policyNo =
+      String(row.insurance_policy_no ?? card?.insurance_policy_no ?? '')
+        .trim() || null
+    const claimNo = String(card?.claim_intimation_no ?? '').trim() || null
 
     cases.push({
       repair_card_id: row.repair_card_id,
@@ -360,6 +368,8 @@ export function buildRecoveryAgeingCaseRows(
       customer_phone: customerPhone,
       branch: row.branch,
       insurance_company: row.insurance_company,
+      insurance_policy_no: policyNo,
+      claim_intimation_no: claimNo,
       invoice_account: row.invoice_account,
       invoice_number: row.invoice_number,
       invoice_date: row.invoice_date,
@@ -592,7 +602,9 @@ export async function fetchSupplementaryCustomerRecoveryRows(): Promise<DoRecove
     const slice = ids.slice(i, i + 400)
     const { data, error } = await supabase
       .from('bodyshop_repair_cards')
-      .select('id, reg_number, customer_name, branch, sa_name, insurance_company, overall_status, current_stage')
+      .select(
+        'id, reg_number, customer_name, branch, sa_name, insurance_company, insurance_policy_no, claim_intimation_no, overall_status, current_stage',
+      )
       .in('id', slice)
     if (error) throw new Error(settlementRpcError(error))
     for (const c of data ?? []) {
@@ -612,6 +624,8 @@ export async function fetchSupplementaryCustomerRecoveryRows(): Promise<DoRecove
       branch: card.branch == null ? null : String(card.branch),
       sa_name: card.sa_name == null ? null : String(card.sa_name),
       insurance_company: card.insurance_company == null ? null : String(card.insurance_company),
+      insurance_policy_no:
+        card.insurance_policy_no == null ? null : String(card.insurance_policy_no).trim() || null,
       overall_status: card.overall_status == null ? null : String(card.overall_status),
       current_stage: card.current_stage == null ? null : Number(card.current_stage),
       invoice_number: rec.invoice_number == null ? null : String(rec.invoice_number),
@@ -648,7 +662,7 @@ export async function loadRecoveryAgeingEnrichment(cardIds: number[]): Promise<R
         .in('repair_card_id', slice),
       supabase
         .from('bodyshop_repair_cards')
-        .select('id, customer_phone, reception_entry_id, billed_amount')
+        .select('id, customer_phone, reception_entry_id, billed_amount, insurance_policy_no, claim_intimation_no')
         .in('id', slice),
     ])
     if (settleRes.error) throw new Error(settlementRpcError(settleRes.error))
@@ -681,6 +695,10 @@ export async function loadRecoveryAgeingEnrichment(cardIds: number[]): Promise<R
         repair_card_id: id,
         customer_phone: c.customer_phone == null ? null : String(c.customer_phone),
         reception_entry_id: c.reception_entry_id == null ? null : Number(c.reception_entry_id),
+        insurance_policy_no:
+          c.insurance_policy_no == null ? null : String(c.insurance_policy_no).trim() || null,
+        claim_intimation_no:
+          c.claim_intimation_no == null ? null : String(c.claim_intimation_no).trim() || null,
       })
     }
   }

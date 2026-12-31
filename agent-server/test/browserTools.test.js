@@ -417,18 +417,12 @@ test("transactional steps: supervised task only, approval, once per subject in t
   assert.equal(fc.calls.filter((c) => c[0] === "act" && c[1].action === "click").length, 1);
 });
 
-test("a shared login is leased to one agent at a time; login values never surface", async () => {
+test("signing in: login values never surface (the login itself is reserved by the runner, see dmsSession.test.js)", async () => {
   const { createMemoryStore } = await import("./memoryStore.js");
   const store = createMemoryStore({});
   store.credentialForAgent = async () => ({ username: "RM_1", secret: SECRET, allowed_hosts: ["evcarsdms.inservices.tatamotors.com"] });
-  await store.leaseCredential("tata-ev-dms", "someone-else", null);
   const fc = fakeClient(FIELDS);
   const tools = Object.fromEntries(browserTools({ agent: SAFE_AGENT, cfg: CFG, store, task: { id: "t1", input: {} }, clientFactory: fc.factory }).map((t) => [t.name, t]));
-  const blocked = await tools.browser_login.execute({});
-  assert.equal(blocked.is_error, true);
-  assert.match(blocked.content, /Another AI employee/);
-  assert.equal((await tools.browser_fill_credential.execute({ ref: "0-2", credential: "tata-ev-dms", field: "password" })).is_error, true);
-  store._s.leases["tata-ev-dms"].expires = Date.now() - 1;
   const ok = await tools.browser_login.execute({});
   assert.ok(!ok.is_error, ok.content);
   assert.ok(!JSON.stringify(ok).includes(SECRET));

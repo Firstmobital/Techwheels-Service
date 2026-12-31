@@ -7,6 +7,10 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { snapshotFrame, describeRef, describePoint, queryModeRef, hasOption, chooseOption, setToggle } from "./snapshot.js";
+import { idle, siebelStep } from "./siebel.js";
+import { LOV_REMINDERS, LovError, lovPick } from "./lov.js";
+import { invoiceStep } from "./invoice.js";
+import { isLogoff, isStart, looksSignedIn, pageState, siebelApp, signOut } from "./session.js";
 
 export const VIEWPORT = { width: 1366, height: 820 };
 const KEY_RE = /^(?:(?:Control|Shift|Alt|Meta)\+)*(?:[A-Za-z0-9]|F\d{1,2}|Enter|Tab|Escape|Backspace|Delete|Home|End|PageUp|PageDown|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|Space)$/;
@@ -42,13 +46,15 @@ export class BrowserError extends Error {
 // Questions a click may raise and have accepted, compared without case or
 // spacing. Too short a text would match almost anything, so it is ignored.
 const dialogKey = (t) => String(t || "").toLowerCase().replace(/\s+/g, " ").trim();
-function allowDialogs(s, texts) {
+function allowDialogs(s, texts, ms = 30_000) {
   s.dialogTexts = (Array.isArray(texts) ? texts : []).map(dialogKey).filter((t) => t.length >= 12).slice(0, 10);
-  s.dialogTextsUntil = s.dialogTexts.length ? Date.now() + 30_000 : 0;
+  s.dialogTextsUntil = s.dialogTexts.length ? Date.now() + ms : 0;
 }
 
 export class BrowserPool {
-  constructor({ chromium, dataDir, maxSessions = 3, idleMs = 60 * 60_000, launchArgs = [], headless = true, executablePath, frameTimeoutMs = 20_000 }) {
+  constructor({ chromium, dataDir, maxSessions = 3, idleMs = 60 * 60_000, launchArgs = [], headless = true, executablePath, frameTimeoutMs = 20_000, signOutOptions = {}, busyMs = 3 * 60_000 }) {
+    this.busyMs = busyMs;
+    this.signOutOptions = signOutOptions;
     this.frameTimeoutMs = frameTimeoutMs;
     this.chromium = chromium;
     this.dataDir = dataDir;
@@ -73,7 +79,7 @@ export class BrowserPool {
   async writeState(id, s) {
     try {
       const state = await s.ctx.storageState();
-      const body = JSON.stringify({ cookies: state.cookies, lastUrl: s.page && !s.page.isClosed() ? s.page.url() : s.lastUrl, allowedHosts: s.allowedHosts, savedAt: new Date().toISOString() });
+      const body = JSON.stringify({ cookies: state.cookies, lastUrl: s.page && !s.page.isClosed() ? s.page.url() : s.lastUrl, app: s.app || "", signedIn: !!s.signedIn, allowedHosts: s.allowedHosts, savedAt: new Date().toISOString() });
       const f = path.join(this.dir(id), "tw-state.json");
       await fs.writeFile(`${f}.tmp`, body, { mode: 0o600 });
       await fs.rename(`${f}.tmp`, f);
@@ -84,7 +90,7 @@ export class BrowserPool {
     const s = this.sessions.get(id);
     if (!s) return { id, open: false };
     const page = this.activePage(s);
-    return { id, open: true, controller: s.controller, url: page?.url() || "", pages: s.ctx.pages().length, lastActive: new Date(s.last).toISOString(), dialogs: s.dialogs.slice(-5), allowedHosts: s.allowedHosts };
+    return { id, open: true, controller: s.controller, signedIn: !!s.signedIn, openedAt: new Date(s.openedAt).toISOString(), url: page?.url() || "", pages: s.ctx.pages().length, lastActive: new Date(s.last).toISOString(), dialogs: s.dialogs.slice(-5), allowedHosts: s.allowedHosts };
   }
 
   list() { return [...this.sessions.keys()].map((id) => this.status(id)); }
@@ -103,6 +109,12 @@ export class BrowserPool {
       clearTimeout(s.saveTimer);
       s.saveTimer = setTimeout(() => { if (this.sessions.get(s.id) === s) this.writeState(s.id, s); }, 1500);
     });
+    // Only the invoice step may take a file, and only while it waits for one; anything else is thrown away.
+    page.on("download", async (d) => {
+      try {
+        if (s.keepDownload && !s.download) s.download = await fs.readFile(await d.path());
+      } catch { /* the step reports that no file came */ } finally { await d.delete().catch(() => {}); }
+    });
     page.on("dialog", async (d) => {
       const entry = { type: d.type(), message: String(d.message()).slice(0, 300), at: new Date().toISOString() };
       // Alerts only have OK. Confirms/prompts are accepted only when the caller
@@ -110,7 +122,8 @@ export class BrowserPool {
       // dialogTexts: questions this action may raise, by their wording. One Siebel
       // button can ask several in a row; anything not listed is still dismissed.
       const listed = d.type() === "confirm" && Date.now() < (s.dialogTextsUntil || 0) && (s.dialogTexts || []).some((t) => dialogKey(d.message()).includes(t));
-      const accept = d.type() === "alert" || s.acceptNextDialog || listed;
+      // "Leave this page?" while signing out: the sign-out must go through.
+      const accept = d.type() === "alert" || s.acceptNextDialog || listed || (d.type() === "beforeunload" && s.signingOut);
       entry.action = accept ? "accepted" : "dismissed";
       s.dialogs.push(entry); if (s.dialogs.length > 20) s.dialogs.shift();
       s.acceptNextDialog = false;
@@ -134,7 +147,8 @@ export class BrowserPool {
   async #open(id, allowedHosts) {
     if (this.sessions.size >= this.maxSessions) {
       // Free the least recently used session not under human control.
-      const victim = [...this.sessions.entries()].filter(([, s]) => s.controller !== "human").sort((a, b) => a[1].last - b[1].last)[0];
+      // One that was used in the last minutes is in the middle of a task: it is never taken away.
+      const victim = [...this.sessions.entries()].filter(([, s]) => s.controller !== "human" && Date.now() - s.last > this.busyMs).sort((a, b) => a[1].last - b[1].last)[0];
       if (!victim) throw new BrowserError("All browser sessions are busy; try again shortly.", 429);
       await this.close(victim[0]);
     }
@@ -147,10 +161,10 @@ export class BrowserPool {
       viewport: VIEWPORT,
       locale: "en-IN",
       timezoneId: "Asia/Kolkata",
-      acceptDownloads: false,
+      acceptDownloads: true, // see the "download" handler: files are dropped unless a step waits for one
       args: ["--disable-dev-shm-usage", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "--disable-component-update", "--disable-sync", "--dns-prefetch-disable", ...this.launchArgs],
     });
-    const s = { id, ctx, page: null, controller: "agent", last: Date.now(), dialogs: [], recording: [], acceptNextDialog: false, allowedHosts: allowedHosts?.length ? allowedHosts : saved.allowedHosts || [], lastUrl: saved.lastUrl || "" };
+    const s = { id, ctx, page: null, controller: "agent", openedAt: Date.now(), app: saved.app || "", signedIn: saved.signedIn ?? looksSignedIn(saved.lastUrl), last: Date.now(), dialogs: [], recording: [], acceptNextDialog: false, allowedHosts: allowedHosts?.length ? allowedHosts : saved.allowedHosts || [], lastUrl: saved.lastUrl || "" };
     // Recovery: session cookies are not kept by Chromium across restarts.
     const sessionCookies = (saved.cookies || []).filter((c) => c.expires === -1 || c.expires > Date.now() / 1000);
     if (sessionCookies.length) await ctx.addCookies(sessionCookies).catch(() => {});
@@ -166,15 +180,37 @@ export class BrowserPool {
     for (const page of ctx.pages()) this.watchPage(s, page);
     s.page = ctx.pages()[0] || (await ctx.newPage());
     this.sessions.set(id, s);
-    if (s.lastUrl && /^https?:/.test(s.lastUrl) && hostAllowed(s.lastUrl, s.allowedHosts)) {
+    if (!s.app) s.app = siebelApp(s.lastUrl);
+    if (s.app) {
+      // Loading the last DMS page again would open a second session next to the one that was cut off (Session Warning).
+      // The saved cookies still belong to that session, so it is ended here and the caller signs in fresh.
+      if (s.signedIn && hostAllowed(s.app, s.allowedHosts)) {
+        const out = await this.signOutSession(s);
+        s.notice = `The browser was restarted. The earlier DMS session was ${out.ok ? "ended and the DMS is signed out" : `NOT confirmed as ended (${out.reason})`}. Unsaved work is gone: search the DMS for what already exists before you do anything else.`;
+        await this.writeState(id, s);
+      }
+    } else if (s.lastUrl && /^https?:/.test(s.lastUrl) && hostAllowed(s.lastUrl, s.allowedHosts)) {
       await s.page.goto(s.lastUrl, { waitUntil: "domcontentloaded", timeout: 45_000 }).catch(() => {});
     }
     return s;
   }
 
+  // Ends the DMS session of this browser. The signed-in mark goes away only when the sign-out was proven, so a failed
+  // one is tried again by whoever opens this profile next.
+  async signOutSession(s) {
+    s.signingOut = true;
+    try {
+      const out = await signOut(s.ctx, this.activePage(s), s.app, this.signOutOptions).catch((err) => ({ ok: false, page: null, reason: String(err.message || err).split("\n")[0].slice(0, 160) }));
+      if (out.page) s.page = out.page;
+      if (out.ok) { s.signedIn = false; s.lastUrl = ""; }
+      return out;
+    } finally { s.signingOut = false; }
+  }
+
   async close(id) {
     const s = this.sessions.get(id);
     if (!s) return;
+    if (s.signedIn && s.app) await this.signOutSession(s);
     clearTimeout(s.saveTimer);
     await this.writeState(id, s);
     this.sessions.delete(id);
@@ -184,7 +220,11 @@ export class BrowserPool {
   // Clears the profile (cookies, storage): a fresh, signed-out browser.
   async reset(id) {
     const s = this.sessions.get(id);
-    if (s) { this.sessions.delete(id); await s.ctx.close().catch(() => {}); }
+    if (s) {
+      if (s.signedIn && s.app) await this.signOutSession(s); // clearing the cookies alone leaves the session open in the DMS
+      this.sessions.delete(id);
+      await s.ctx.close().catch(() => {});
+    }
     await fs.rm(this.dir(id), { recursive: true, force: true });
   }
 
@@ -261,8 +301,10 @@ export class BrowserPool {
     s.last = Date.now();
     // The title comes from the main frame: if that is busy, do not wait for it.
     const title = busy.includes(0) ? TIMED_OUT : await withTimeout(page.title().catch(() => ""), 5000);
-    const note = busy.length ? `The page is still busy (frame${busy.length > 1 ? "s" : ""} ${busy.join(", ")} did not respond within ${Math.round(this.frameTimeoutMs / 1000)}s). Wait, then snapshot again; if it stays busy, go back or open a narrower view (query by number instead of listing everything).` : undefined;
-    return { url: page.url(), title: title === TIMED_OUT ? "" : title, pages: s.ctx.pages().length, dialogs: s.dialogs.slice(-3), frames: parts, ...(note ? { note, busyFrames: busy } : {}) };
+    const busyNote = busy.length ? `The page is still busy (frame${busy.length > 1 ? "s" : ""} ${busy.join(", ")} did not respond within ${Math.round(this.frameTimeoutMs / 1000)}s). Wait, then snapshot again; if it stays busy, go back or open a narrower view (query by number instead of listing everything).` : "";
+    const note = [s.notice, busyNote].filter(Boolean).join(" ") || undefined;
+    s.notice = "";
+    return { url: page.url(), title: title === TIMED_OUT ? "" : title, pages: s.ctx.pages().length, dialogs: s.dialogs.slice(-3), frames: parts, ...(note ? { note } : {}), ...(busy.length ? { busyFrames: busy } : {}) };
   }
 
   // actor: "agent" | "human". Agent actions are refused while a person controls the browser.
@@ -276,13 +318,45 @@ export class BrowserPool {
     const rec = (step) => { if (actor === "human" && s.controller === "human") { s.recording.push({ at: new Date().toISOString(), url: page.url(), ...step }); if (s.recording.length > 500) s.recording.shift(); } };
     const settle = () => page.waitForLoadState("domcontentloaded", { timeout: 15_000 }).catch(() => {});
     let note = "";
+    let data;
     switch (a) {
+      case "siebel": {
+        // Look-up steps in a Siebel application: reads only (see siebel.js).
+        s.acceptNextDialog = false;
+        allowDialogs(s, []);
+        data = await siebelStep(page, body).catch((err) => { throw new BrowserError(err.message); });
+        rec({ step: `Look up in Siebel: ${body.step}` });
+        break;
+      }
+      case "siebel_invoice": {
+        // Fixed steps that make one job card's invoice (see invoice.js). Questions of the DMS are dismissed.
+        s.acceptNextDialog = false;
+        allowDialogs(s, []);
+        data = await invoiceStep(s, page, body).catch((err) => { throw new BrowserError(err.message); });
+        rec({ step: `Invoice step: ${body.step}` });
+        break;
+      }
       case "goto": {
         const url = String(body.url || "");
         if (!/^https?:\/\//i.test(url)) throw new BrowserError("Only http(s) URLs can be opened.");
         if (!hostAllowed(url, s.allowedHosts)) throw new BrowserError(`This browser may only open: ${s.allowedHosts.join(", ")}`, 403);
-        await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60_000 });
         rec({ step: `Open ${url}` });
+        if (isLogoff(url)) {
+          s.app = siebelApp(url);
+          const out = await this.signOutSession(s);
+          page = this.activePage(s) || page;
+          data = { signedOut: out.ok };
+          if (!out.ok) { await this.writeState(id, s); throw new BrowserError(`The DMS sign-out could not be confirmed: ${out.reason}.`, 502); }
+          note = "Signed out of the DMS (checked: it asks for a new sign-in).";
+          break;
+        }
+        if (s.signedIn && isStart(url) && siebelApp(url).toLowerCase() === s.app.toLowerCase()) {
+          if (await pageState(page) === "app") { note = "Already signed in to the DMS: the start page was not loaded again, because that opens a second session."; data = { signedIn: true }; break; }
+          await this.signOutSession(s); // a warning or a broken page: end what is left, then start clean
+          page = this.activePage(s) || page;
+        }
+        await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60_000 });
+        if (siebelApp(url)) s.app = siebelApp(url);
         break;
       }
       case "click": {
@@ -353,6 +427,23 @@ export class BrowserPool {
         if (!r.ok) throw new BrowserError(`Nothing was chosen in "${d.name}". ${r.reason}${r.choices ? ` Choices${r.total > r.choices.length ? ` (${r.choices.length} of ${r.total})` : ""}: ${r.choices.join(" | ")}` : ""}`);
         await settle();
         rec({ step: `Choose "${v}" in "${d.name}"` });
+        break;
+      }
+      case "lov_pick": {
+        const d = await this.describe(id, body.ref);
+        const value = String(body.value ?? "").trim().slice(0, 120);
+        if (!value) throw new BrowserError("Say which LOV value to choose.");
+        const { frame } = await this.locate(page, body.ref);
+        let r;
+        const asked = new Date().toISOString();
+        allowDialogs(s, LOV_REMINDERS, 120_000);
+        try { r = await lovPick(page, frame, body.ref, value); } catch (err) {
+          const no = s.dialogs.filter((x) => x.at >= asked && x.action === "dismissed").at(-1);
+          throw new BrowserError(`"${d.name}": ${err instanceof LovError ? err.message : String(err.message || err).split("\n")[0]}${no ? ` The DMS asked "${no.message}" and it was answered with Cancel.` : ""}`);
+        } finally { allowDialogs(s, []); }
+        const reminder = s.dialogs.filter((x) => x.at >= asked && x.type === "confirm" && x.action === "accepted").at(-1);
+        rec({ step: `LOV pick "${value}" for "${d.name}"` });
+        note = r.already ? `"${d.name}" already shows "${r.value}".` : `Chose "${r.value}" in "${d.name}"; the field shows it.${reminder ? ` The DMS reminded: "${reminder.message}" Say this in the report; change no contact details.` : ""}`;
         break;
       }
       case "scroll": {
@@ -429,6 +520,13 @@ export class BrowserPool {
         const still = await page.locator("input[type=password]:visible").count().catch(() => 0);
         rec({ step: `Sign in with saved credential "${body.label || "credential"}"` });
         note = still ? "Submitted the sign-in form, but a password field is still showing: the sign-in may have failed or needs an OTP." : "Signed in.";
+        if (siebelApp(page.url())) {
+          s.app = siebelApp(page.url());
+          s.signedIn = !still; // also with a Session Warning: this browser then has a session of its own to end
+          const warning = await pageState(page) === "warning";
+          data = { signedIn: !still && !warning, sessionWarning: warning };
+          if (warning) note = "The DMS shows a Session Warning: this login is in use somewhere else.";
+        }
         break;
       }
       default:
@@ -439,8 +537,9 @@ export class BrowserPool {
       s.blockedNav = null;
       if (page.url().startsWith("chrome-error:")) await page.goBack({ timeout: 15_000 }).catch(() => {});
     }
+    if (!s.signedIn && looksSignedIn(page.isClosed() ? "" : page.url()) && await pageState(page) === "app") { s.signedIn = true; s.app = siebelApp(page.url()); }
     await this.writeState(id, s);
-    return { ok: true, note, url: page.isClosed() ? "" : page.url(), title: await page.title().catch(() => ""), controller: s.controller, dialogs: s.dialogs.slice(-3) };
+    return { ok: true, note, url: page.isClosed() ? "" : page.url(), title: await page.title().catch(() => ""), controller: s.controller, dialogs: s.dialogs.slice(-3), ...(data ? { data } : {}) };
   }
 
   async screenshot(id, quality = 60) {

@@ -88,20 +88,24 @@ export function finishStepsFor(paymentType: string | null | undefined): number[]
   return isInsuranceCar(paymentType) ? [6, 7, 8, 9] : [7, 9]
 }
 
-export type RiExtrasCheck = { ok: boolean; labour: number | null; problem: string | null }
+export type RiExtrasCheck = { ok: boolean; customer: number | null; insurance: number | null; problem: string | null }
 
 /**
- * Re-inspection extras (step 6): same rule as bodyshop_save_reinspection_extras and the step 6 gate.
- * Parts entry must be done; the final labour amount must be a number of rupees, 0 or more (0 allowed).
+ * Re-inspection extras (step 6): same rule as bodyshop_save_final_labour and the step 6 gate. Parts entry must be done; the
+ * labour from the customer and from the insurance (DBL-0373) must each be a number of rupees, 0 or more (0 allowed).
  */
-export function checkRiExtras(partsEntryDone: boolean, labourText: string): RiExtrasCheck {
-  const t = labourText.replace(/[₹,\s]/g, '')
-  const labour = t && /^\d+(\.\d{1,2})?$/.test(t) ? Number(t) : null
-  if (!t) return { ok: false, labour: null, problem: 'Enter the final labour amount (0 if none).' }
-  if (labour == null) return { ok: false, labour: null, problem: 'Final labour amount must be a number in rupees, like 4500 or 4500.50.' }
+export function checkRiExtras(partsEntryDone: boolean, customerText: string, insuranceText: string): RiExtrasCheck {
+  const read = (s: string) => {
+    const t = s.replace(/[₹,\s]/g, '')
+    return t && /^\d+(\.\d{1,2})?$/.test(t) ? Number(t) : null
+  }
+  const customer = read(customerText), insurance = read(insuranceText)
+  const empty = !customerText.trim() || !insuranceText.trim()
+  if (empty) return { ok: false, customer, insurance, problem: 'Enter the final labour amount from the customer and from the insurance (0 if none).' }
+  if (customer == null || insurance == null) return { ok: false, customer, insurance, problem: 'Final labour amount must be a number in rupees, like 4500 or 4500.50.' }
   // The tick may be saved as not done (to undo a wrong tick); the car leaves step 6 only once it is done.
-  if (!partsEntryDone) return { ok: true, labour, problem: 'Saved as not done: the car moves on from step 6 only once "Parts entry done" is ticked.' }
-  return { ok: true, labour, problem: null }
+  if (!partsEntryDone) return { ok: true, customer, insurance, problem: 'Saved as not done: the car moves on from step 6 only once "Parts entry done" is ticked.' }
+  return { ok: true, customer, insurance, problem: null }
 }
 
 export type RiDoneBy = 'floor_incharge' | 'surveyor' | 'other'

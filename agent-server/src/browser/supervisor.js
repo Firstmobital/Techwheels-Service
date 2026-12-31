@@ -4,6 +4,7 @@
 // Only this process holds Supabase credentials; the browser host holds none.
 import { createBrowserClient } from "./client.js";
 import { browserPolicy } from "../tools/browser.js";
+import { browserSessionId } from "../dmsBrowser.js";
 
 const BUCKET = "ai-os-agent-files";
 const HUMAN_ACTIONS = { goto: "goto", click: "click", type: "type", press: "press", scroll: "scroll", back: "back" };
@@ -28,6 +29,11 @@ export function createBrowserSupervisor({ db, conf, hostId = null, clientFactory
     return agents.get(id) || null;
   }
 
+  // The employees of one DMS login share one browser (browserSessionId): the live view, takeover and clean-up of every
+  // one of them mean that browser, never a second one that would sign in beside it.
+  const browserOf = async (agentId) => { const a = await agent(agentId); return a ? browserSessionId(a) : agentId; };
+  const usersOf = async (sessionId) => { await agent(""); return [...agents.values()].filter((a) => browserPolicy(a).allowedHosts.length && browserSessionId(a) === sessionId); };
+
   const upsertSession = (agentId, patch) =>
     db.from("ai_os_browser_sessions").upsert({ agent_id: agentId, ...patch, host_id: hostId, updated_at: now().toISOString() }, { onConflict: "agent_id" });
 
@@ -44,29 +50,30 @@ export function createBrowserSupervisor({ db, conf, hostId = null, clientFactory
     if (!policy.allowedHosts.length) return finish(cmd, "error", "This agent has no browser configured (allowed sites)");
     const args = cmd.args || {};
     const id = cmd.agent_id;
+    const sid = browserSessionId(a);
     // Typed text is not kept in the command log once it has been used.
     const redacted = cmd.kind === "type" ? { length: String(args.text || "").length, redacted: true } : undefined;
     try {
       let msg = "ok";
       if (cmd.kind === "open") {
-        const r = await client.open(id, { url: args.url || policy.startUrl || undefined, allowedHosts: policy.allowedHosts, actor: "human" });
+        const r = await client.open(sid, { url: args.url || policy.startUrl || undefined, allowedHosts: policy.allowedHosts, actor: "human" });
         msg = `${r.title || ""} ${r.url || ""}`.trim();
       } else if (cmd.kind === "takeover") {
-        await client.open(id, { allowedHosts: policy.allowedHosts, actor: "human" });
-        await client.control(id, "human");
+        await client.open(sid, { allowedHosts: policy.allowedHosts, actor: "human" });
+        await client.control(sid, "human");
         await upsertSession(id, { status: "open", controller: "human", controlled_by: cmd.created_by, recording: [] });
         msg = "You have control";
       } else if (cmd.kind === "release") {
-        const rec = await client.recording(id).catch(() => ({ steps: [] }));
-        await client.control(id, "agent").catch(() => {});
+        const rec = await client.recording(sid).catch(() => ({ steps: [] }));
+        await client.control(sid, "agent").catch(() => {});
         await upsertSession(id, { controller: "agent", controlled_by: null, recording: rec.steps || [] });
         msg = `Handed back to the agent (${(rec.steps || []).length} steps recorded)`;
       } else if (cmd.kind === "reset") {
-        await client.reset(id);
+        await client.reset(sid);
         await upsertSession(id, { status: "closed", controller: "agent", controlled_by: null, url: null, title: null, recording: [], dialogs: [] });
         msg = "Browser profile cleared (signed out)";
       } else if (cmd.kind === "close") {
-        await client.close(id);
+        await client.close(sid);
         await upsertSession(id, { status: "closed" });
         msg = "Browser closed (profile kept)";
       } else if (cmd.kind === "fill_credential") {
@@ -77,7 +84,7 @@ export function createBrowserSupervisor({ db, conf, hostId = null, clientFactory
         const field = args.field === "username" ? "username" : "password";
         const value = field === "username" ? cred.username : cred.secret;
         if (!value) throw new Error(`No ${field} saved`);
-        const r = await client.act(id, { action: "fill_secret", value, field, label: args.credential, secretHosts: cred.allowed_hosts, ...(args.ref ? { ref: args.ref } : {}) }, "human");
+        const r = await client.act(sid, { action: "fill_secret", value, field, label: args.credential, secretHosts: cred.allowed_hosts, ...(args.ref ? { ref: args.ref } : {}) }, "human");
         msg = r.note || `Filled ${field}`;
       } else if (HUMAN_ACTIONS[cmd.kind]) {
         const body = { action: HUMAN_ACTIONS[cmd.kind] };
@@ -86,9 +93,9 @@ export function createBrowserSupervisor({ db, conf, hostId = null, clientFactory
         if (cmd.kind === "type") body.text = String(args.text || "");
         if (cmd.kind === "press") Object.assign(body, { key: String(args.key || ""), acceptDialog: !!args.accept_dialog });
         if (cmd.kind === "scroll") Object.assign(body, { dy: Number(args.dy) || 600, x: args.x, y: args.y });
-        const r = await client.act(id, body, "human");
+        const r = await client.act(sid, body, "human");
         msg = `${r.note ? `${r.note} ` : ""}${r.title || ""}`.trim() || "ok";
-        const rec = await client.recording(id).catch(() => null);
+        const rec = await client.recording(sid).catch(() => null);
         if (rec) await upsertSession(id, { recording: rec.steps || [] });
       }
       await finish(cmd, "done", msg, redacted);
@@ -111,9 +118,10 @@ export function createBrowserSupervisor({ db, conf, hostId = null, clientFactory
 
   // Live view: a fresh screenshot for sessions someone is watching.
   async function publish(id, force = false) {
-    const st = await client.status(id).catch(() => ({ open: false }));
+    const sid = await browserOf(id);
+    const st = await client.status(sid).catch(() => ({ open: false }));
     if (!st.open) { await upsertSession(id, { status: "closed" }); return; }
-    const img = await client.screenshot(id);
+    const img = await client.screenshot(sid);
     const path = `browser/${id}/live.jpg`;
     const { error } = await db.storage.from(BUCKET).upload(path, img, { contentType: "image/jpeg", upsert: true, cacheControl: "0" });
     if (error) throw new Error(error.message);
@@ -149,9 +157,9 @@ export function createBrowserSupervisor({ db, conf, hostId = null, clientFactory
     lastSync = Date.now();
     const health = await client.health();
     const open = new Map((health.sessions || []).map((s) => [s.id, s]));
-    for (const s of open.values()) await upsertSession(s.id, { status: "open", url: s.url || null, controller: s.controller, dialogs: s.dialogs || [] });
+    for (const s of open.values()) for (const a of await usersOf(s.id)) await upsertSession(a.id, { status: "open", url: s.url || null, controller: s.controller, dialogs: s.dialogs || [] });
     const { data } = await db.from("ai_os_browser_sessions").select("agent_id").eq("status", "open");
-    for (const row of data || []) if (!open.has(row.agent_id)) await upsertSession(row.agent_id, { status: "closed", controller: "agent" });
+    for (const row of data || []) if (!open.has(await browserOf(row.agent_id))) await upsertSession(row.agent_id, { status: "closed", controller: "agent" });
     await closeUnused([...open.values()]);
   }
 
@@ -162,19 +170,20 @@ export function createBrowserSupervisor({ db, conf, hostId = null, clientFactory
   async function closeUnused(sessions) {
     const idle = sessions.filter((s) => s.controller !== "human" && Date.now() - Date.parse(s.lastActive) >= UNUSED_AFTER_MS);
     for (const s of idle) {
-      const a = await agent(s.id);
-      if (!a || a.access?.browser?.keep_open === true) continue;
+      const users = await usersOf(s.id);
+      if (!users.length || users.some((a) => a.access?.browser?.keep_open === true)) continue;
+      const ids = users.map((a) => a.id);
       const nowIso = now().toISOString();
       const [watched, work, last] = await Promise.all([
-        db.from("ai_os_browser_sessions").select("agent_id").eq("agent_id", s.id).gt("watch_until", nowIso),
-        db.from("ai_os_tasks").select("id,status,not_before").eq("agent_id", s.id).in("status", ["queued", "running", "awaiting_approval", "waiting"]).limit(50),
-        db.from("ai_os_tasks").select("status").eq("agent_id", s.id).in("status", ["completed", "failed", "cancelled"]).order("finished_at", { ascending: false, nullsFirst: false }).limit(1),
+        db.from("ai_os_browser_sessions").select("agent_id").in("agent_id", ids).gt("watch_until", nowIso),
+        db.from("ai_os_tasks").select("id,status,not_before").in("agent_id", ids).in("status", ["queued", "running", "awaiting_approval", "waiting"]).limit(50),
+        db.from("ai_os_tasks").select("status").in("agent_id", ids).in("status", ["completed", "failed", "cancelled"]).order("finished_at", { ascending: false, nullsFirst: false }).limit(1),
       ]);
       if (watched.error || work.error || last.error) continue; // not sure: leave it open
       if (watched.data?.length || last.data?.[0]?.status === "failed") continue;
       if ((work.data || []).some((t) => t.status !== "queued" || !t.not_before || Date.parse(t.not_before) <= Date.now() + SOON_MS)) continue;
       await client.close(s.id);
-      await upsertSession(s.id, { status: "closed", controller: "agent" });
+      for (const id of ids) await upsertSession(id, { status: "closed", controller: "agent" });
     }
   }
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type CSSProperties } from 'react'
-import { checkJobCardNow, jobCardStatusText, listJobCardPending, type JobCardPending } from '../../lib/api/jobCardPending'
+import { checkJobCardNow, forceJobCardRetry, jobCardStatusText, listJobCardPending, pauseJobCardRetry, resumeJobCardRetry, type JobCardPending } from '../../lib/api/jobCardPending'
 
 const REFRESH_MS = 60_000
 const CHECKING_REFRESH_MS = 10_000
@@ -9,7 +9,7 @@ export default function JobCardPendingBar() {
   const [rows, setRows] = useState<JobCardPending[]>([])
   const [error, setError] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
-  const [busyId, setBusyId] = useState<number | null>(null)
+  const [busy, setBusy] = useState<{ id: number; kind: 'check' | 'pause' | 'resume' | 'force' } | null>(null)
   const [message, setMessage] = useState<{ id: number; text: string } | null>(null)
 
   const load = useCallback(async () => {
@@ -38,13 +38,46 @@ export default function JobCardPendingBar() {
   }, [open])
 
   const checkNow = async (id: number) => {
-    setBusyId(id)
+    setBusy({ id, kind: 'check' })
     setMessage(null)
     const res = await checkJobCardNow(id)
     const problem = res.error ?? res.data
     if (problem) setMessage({ id, text: problem })
     await load()
-    setBusyId(null)
+    setBusy(null)
+  }
+
+  const dontRetry = async (row: JobCardPending) => {
+    const reg = row.reg_number?.trim() || 'this car'
+    if (!window.confirm(`Stop automatic AI retries for ${reg}?\n\nUse "Resume automatic retry" or "Fixed, check now" when you want it to run again.`)) return
+    setBusy({ id: row.reception_entry_id, kind: 'pause' })
+    setMessage(null)
+    const res = await pauseJobCardRetry(row.reception_entry_id)
+    if (res.error) setMessage({ id: row.reception_entry_id, text: res.error })
+    await load()
+    setBusy(null)
+  }
+
+  const resumeRetry = async (id: number) => {
+    setBusy({ id, kind: 'resume' })
+    setMessage(null)
+    const res = await resumeJobCardRetry(id)
+    const problem = res.error ?? res.data
+    if (problem) setMessage({ id, text: problem })
+    await load()
+    setBusy(null)
+  }
+
+  const forceRetry = async (row: JobCardPending) => {
+    const reg = row.reg_number?.trim() || 'this car'
+    if (!window.confirm(`Force the AI to try ${reg} again now? (Bypasses the 3-try limit.)`)) return
+    setBusy({ id: row.reception_entry_id, kind: 'force' })
+    setMessage(null)
+    const res = await forceJobCardRetry(row.reception_entry_id)
+    const problem = res.error ?? res.data
+    if (problem) setMessage({ id: row.reception_entry_id, text: problem })
+    await load()
+    setBusy(null)
   }
 
   if (rows.length === 0 && !open) return null
@@ -77,13 +110,32 @@ export default function JobCardPendingBar() {
                   </div>
                   <div style={{ fontSize: 13, color: '#334155', marginTop: 4, overflowWrap: 'anywhere' }}><b>Problem:</b> {r.reason}</div>
                   <div style={{ fontSize: 13, color: '#92400e', marginTop: 4 }}><b>What to do:</b> {r.todo}</div>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginTop: 8 }}>
+                  <div style={{ marginTop: 8, gap: 8, display: 'flex', flexDirection: 'column' }}>
                     <span style={{ fontSize: 12, color: '#64748b' }}>{jobCardStatusText(r)}</span>
-                    {r.can_check && !r.checking && (
-                      <button type="button" className="btn btn--primary" disabled={busyId !== null} onClick={() => void checkNow(r.reception_entry_id)}>
-                        {busyId === r.reception_entry_id ? 'Starting…' : 'Fixed, check now'}
-                      </button>
-                    )}
+                    {!r.checking && (r.can_pause || r.can_check || r.can_resume || r.can_force) ? (
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                        {r.can_force ? (
+                          <button type="button" className="btn" disabled={busy !== null} onClick={() => void forceRetry(r)}>
+                            {busy?.id === r.reception_entry_id && busy.kind === 'force' ? 'Queueing…' : 'Force AI try'}
+                          </button>
+                        ) : null}
+                        {r.can_resume ? (
+                          <button type="button" className="btn" disabled={busy !== null} onClick={() => void resumeRetry(r.reception_entry_id)}>
+                            {busy?.id === r.reception_entry_id && busy.kind === 'resume' ? 'Resuming…' : 'Resume automatic retry'}
+                          </button>
+                        ) : null}
+                        {r.can_pause && !r.retry_paused ? (
+                          <button type="button" className="btn" disabled={busy !== null} onClick={() => void dontRetry(r)}>
+                            {busy?.id === r.reception_entry_id && busy.kind === 'pause' ? 'Pausing…' : "Don't retry"}
+                          </button>
+                        ) : null}
+                        {r.can_check ? (
+                          <button type="button" className="btn btn--primary" disabled={busy !== null} onClick={() => void checkNow(r.reception_entry_id)}>
+                            {busy?.id === r.reception_entry_id && busy.kind === 'check' ? 'Starting…' : 'Fixed, check now'}
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : null}
                   </div>
                   {message?.id === r.reception_entry_id && <div role="alert" style={{ fontSize: 12.5, color: '#b91c1c', marginTop: 6 }}>{message.text}</div>}
                 </div>

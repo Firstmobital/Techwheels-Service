@@ -193,6 +193,7 @@ export default function BodyshopRecoveryPage() {
   const [recoveryRemarkDrafts, setRecoveryRemarkDrafts] = useState<Record<number, string>>({})
   const [savingRecoveryRemarkId, setSavingRecoveryRemarkId] = useState<number | null>(null)
   const [isAdmin, setIsAdmin] = useState(false)
+  const [canSendRecoveryEmail, setCanSendRecoveryEmail] = useState(false)
   const [searchParams] = useSearchParams()
   const [recoveryWorkspace, setRecoveryWorkspace] = useState<'do' | 'mailbox' | 'ageing'>('do')
   const [mailboxSubFilter, setMailboxSubFilter] = useState<InsuranceReconMailboxFilter>('needs_action')
@@ -398,9 +399,16 @@ export default function BodyshopRecoveryPage() {
     let cancelled = false
     void (async () => {
       try {
-        const { data, error } = await supabase.rpc('is_admin')
-        if (cancelled || error) return
-        setIsAdmin(data === true)
+        const [adminRes, recMod, acctMod] = await Promise.all([
+          supabase.rpc('is_admin'),
+          supabase.rpc('has_module_modify', { p_module: 'bodyshop_recovery' }),
+          supabase.rpc('has_module_modify', { p_module: 'accounts' }),
+        ])
+        if (cancelled) return
+        if (!adminRes.error) setIsAdmin(adminRes.data === true)
+        setCanSendRecoveryEmail(
+          adminRes.data === true || recMod.data === true || acctMod.data === true,
+        )
       } catch {
         /* ignore */
       }
@@ -1056,6 +1064,7 @@ export default function BodyshopRecoveryPage() {
           insurerIdentity={insurerIdentity}
           loadingRecovery={loading}
           onPostPayment={(row) => openPost(row)}
+          canSendRecoveryEmail={canSendRecoveryEmail}
         />
       ) : null}
 

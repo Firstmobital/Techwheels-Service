@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { RepairCard } from '../lib/api/bodyshopRepair'
+import { DoMailLink } from './accounts/DoMailLink'
 import { ACCOUNTS_PAYMENT_MODES, asiaKolkataTodayDate } from '../lib/api/accounts'
 import {
   applyDmsInvoiceAndAlignPayer,
@@ -777,6 +778,7 @@ export function BodyshopSettlementPanel({
             <div className="inp" style={{ display: 'flex', alignItems: 'center', background: 'var(--bg)', fontWeight: 600 }}>
               {inr(header?.do_amount ?? card.do_amount)}
             </div>
+            <DoMailLink key={card.id} cardId={card.id} doAmount={header?.do_amount ?? card.do_amount} />
           </div>
           <div className="brx-field">
             <span className="brx-field-label">DO Amount Received / Released</span>

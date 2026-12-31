@@ -1,0 +1,4 @@
+-- Rollback DBL-0372: restore bodyshop_ai_estimate_queue + trg + recover_stale from DBL-0370 era.
+-- Re-apply 20261231610000_bodyshop_ai_estimate_wait_DBL_0332.sql queue body and
+-- 20261231570000_bodyshop_ai_estimate_DBL_0328.sql trg_bodyshop_ai_estimate_task;
+-- 20261232050000_ai_os_estimate_cursor_DBL_0370.sql for ai_os_runner_recover_stale.

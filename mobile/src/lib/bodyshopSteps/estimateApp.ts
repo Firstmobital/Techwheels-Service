@@ -1,6 +1,6 @@
 /**
  * Estimate screen (step 2) in the app. Pure functions only (tested in estimateApp.test.ts).
- * The step gate is in the database: estimate amount > 0 on the card, and for cash cars the
+ * The step gate is in the database: estimate amount > 0 and the estimate file, and for cash cars the
  * customer's OK (customer_approved).
  */
 import type { PaymentType } from './appSteps'
@@ -45,7 +45,7 @@ export const OK_HOW: readonly { value: string; label: string }[] = [
 export function estimateLeft(p: { amount: number | null; hasDoc: boolean; pt: PaymentType | null | undefined; customerOk: boolean }): string[] {
   const left: string[] = []
   if (!p.amount) left.push('save the estimate amount')
-  if (!p.hasDoc) left.push('upload the estimate document (recommended)')
+  if (!p.hasDoc) left.push('upload the estimate document')
   if (needsCustomerOk(p.pt) && !p.customerOk) left.push("record the customer's OK")
   return left
 }

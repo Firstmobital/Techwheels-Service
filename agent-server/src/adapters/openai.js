@@ -4,7 +4,7 @@ import { ProviderError } from "./transcript.js";
 export function toOpenAIMessages(system, transcript) {
   const out = [{ role: "system", content: system }];
   for (const e of transcript) {
-    if (e.role === "user") out.push({ role: "user", content: e.text });
+    if (e.role === "user") out.push({ role: "user", content: e.images?.length ? [{ type: "text", text: e.text }, ...e.images.map((i) => ({ type: "image_url", image_url: { url: `data:${i.media_type};base64,${i.data}` } }))] : e.text });
     else if (e.role === "assistant") {
       const m = { role: "assistant", content: e.text || null };
       if (e.tool_calls?.length) m.tool_calls = e.tool_calls.map((c) => ({ id: c.id, type: "function", function: { name: c.name, arguments: JSON.stringify(c.input || {}) } }));
@@ -35,10 +35,11 @@ export function createOpenAIAdapter({ apiKey, fetchImpl = fetch, baseUrl = "http
       if (!res.ok) throw new ProviderError(`OpenAI error ${res.status}: ${json?.error?.message || "request failed"}`, { retryable: res.status === 429 || res.status >= 500, status: res.status });
       return (Array.isArray(json.data) ? json.data : []).map((m) => String(m?.id || "")).filter(Boolean);
     },
-    async complete({ model, system, transcript, tools, maxTokens = 16000, signal }) {
+    async complete({ model, system, transcript, tools, maxTokens = 16000, signal, responseSchema }) {
       if (!apiKey) throw new ProviderError("This OpenAI account has no API key");
       const body = { model, messages: toOpenAIMessages(system, transcript), max_completion_tokens: maxTokens };
       if (tools.length) body.tools = tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.input_schema } }));
+      if (responseSchema) body.response_format = { type: "json_schema", json_schema: { name: "answer", schema: responseSchema } };
       const res = await fetchImpl(`${baseUrl}/chat/completions`, {
         method: "POST", signal,
         headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },

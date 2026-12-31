@@ -162,33 +162,38 @@ export function createAgentHost({ cfg: _cfg, store, env = process.env, spawnImpl
   // ── One turn on the account's CLI ──────────────────────────────────────────
   // `tools` + `callTool` (optional): the agent's AI OS tools, served to the CLI
   // for this turn through the tool bridge (an MCP server the CLI starts).
-  async function runTurn(account, { prompt, system, model, mode = "chat", maxTurns, agentId, signal, timeoutMs = 300_000, tools, callTool }) {
+  async function runTurn(account, { prompt, system, model, mode = "chat", maxTurns, agentId, signal, timeoutMs = 300_000, tools, callTool, resume }) {
     const pr = profileFor(account.runtime);
     if (!runtimes[account.runtime]?.installed) throw new Error(`${RUNTIMES[account.runtime].label} is not installed on this host`);
     const p = paths(account.id);
     pr.prepare?.(p, account.auth_method);
     const workspace = ensureDir(path.join(workspacesDir, agentId && SAFE_ID.test(agentId) ? agentId : "_test"));
-    const bridge = tools?.length && callTool ? await openToolBridge({ baseDir: path.join(root, "tmp"), tools, callTool, log }) : null;
-    const turn = pr.turn({ prompt, system, model, mode, maxTurns, workspace, mcp: bridge?.mcp });
+    const bridge = tools?.length && callTool ? await openToolBridge({ baseDir: path.join(root, "tmp"), tools, callTool, callLimitMs: pr.toolCallLimitMs || null, log }) : null;
+    const turn = pr.turn({ prompt, system, model, mode, maxTurns, workspace, mcp: bridge?.mcp, ...(resume && pr.canResume ? { resume } : {}) });
     const written = [];
     let r;
     const started = Date.now();
     try {
       for (const f of turn.files || []) { writePrivateFile(f.path, f.content); written.push(f); }
-      r = await runProcess(pr.bin, turn.args, { env: { ...envFor(account, p), ...(turn.env || {}) }, cwd: workspace, timeoutMs, spawnImpl, signal });
+      const maxBytes = account.runtime === "cursor" && tools?.length ? 16 * 1024 * 1024 : undefined;
+      r = await runProcess(pr.bin, turn.args, { env: { ...envFor(account, p), ...(turn.env || {}) }, cwd: workspace, timeoutMs, spawnImpl, signal, maxBytes });
       if (r.aborted) throw signal.reason || new Error("aborted");
     } finally {
       for (const f of written) if (f.removeAfter) fs.rmSync(f.path, { force: true });
       await bridge?.close().catch(() => {});
     }
-    const parsed = pr.parseTurn(r.stdout);
-    if (parsed.error || r.timedOut || (r.code !== 0 && !parsed.text)) {
-      const why = parsed.error || (r.timedOut ? "timed out" : r.error || r.tail || `exited with code ${r.code}`);
+    const mcpCalls = bridge?.calls ?? 0;
+    const parsed = pr.parseTurn(r.stdout, { mcpCalls });
+    if (parsed.error || r.timedOut || (r.code !== 0 && !parsed.text && !mcpCalls)) {
+      const errTail = (r.stderr || "").trim().slice(0, 240);
+      let why = parsed.error || (r.timedOut ? "timed out" : r.error || errTail || r.tail || `exited with code ${r.code}`);
+      if (parsed.error && errTail && !why.includes(errTail)) why = `${why} (${errTail})`;
       const e = new Error(`${RUNTIMES[account.runtime].label}: ${String(why).slice(0, 400)}`);
       e.signedOut = /sign in|log ?in|auth|unauthori[sz]ed|not logged|credential|expired|401|403/i.test(String(why));
+      e.mcpCalls = mcpCalls;
       throw e;
     }
-    return { ...parsed, ms: Date.now() - started };
+    return { ...parsed, ms: Date.now() - started, mcpCalls };
   }
 
   // ── Operations ─────────────────────────────────────────────────────────────

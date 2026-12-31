@@ -16,25 +16,43 @@ import { createClaudeAdapter } from "../adapters/claude.js";
 import { createOpenAIAdapter, textModels } from "../adapters/openai.js";
 import { createGeminiAdapter } from "../adapters/gemini.js";
 import { isStepLimitError } from "../stepLimit.js";
+import { isProviderLimitError } from "../providerLimit.js";
 
 const MAX_PROMPT_CHARS = 90_000; // a single CLI argument stays well under the kernel's 128 KiB limit
 // The CLI's own tool-loop limit; the agent registry allows 1–50 turns.
 export const MAX_CLI_TURNS = 50;
 const UNUSABLE = { needs_sign_in: "is not signed in", expired: "sign-in has expired", signed_out: "is signed out", pending: "is not connected yet", signing_in: "is still signing in", failed: "failed its last check" };
 
-/** The conversation so far, as one prompt for a CLI that starts fresh each turn. */
+const NEWEST_RESULT_CHARS = 16_000;
+const OLD_RESULT_CHARS = 1_000;
+
+/**
+ * The conversation so far, as one prompt for a CLI that starts fresh each turn. Everything the employee was told stays;
+ * tool results are given in full from the newest back, as far as there is room, so finished look-ups are not repeated.
+ */
 export function transcriptPrompt(transcript) {
   const parts = [];
+  const results = []; // [index in parts, name, text]
   for (const e of transcript || []) {
     if (e.role === "user") parts.push(`[User]\n${e.text}`);
     else if (e.role === "assistant") {
       if (e.text) parts.push(`[You, earlier]\n${e.text}`);
       for (const c of e.tool_calls || []) parts.push(`[You called ${c.name}]\n${JSON.stringify(c.input ?? {}).slice(0, 2000)}`);
     }
-    else if (e.role === "tool") for (const r of e.results || []) parts.push(`[Result of ${r.name}]\n${String(r.content).slice(0, 4000)}`);
+    else if (e.role === "tool") for (const r of e.results || []) { results.push([parts.length, r.name, String(r.content)]); parts.push(""); }
+  }
+  let room = MAX_PROMPT_CHARS - parts.reduce((n, p) => n + p.length + 2, 0) - results.length * (OLD_RESULT_CHARS + 60);
+  for (const [i, name, text] of results.reverse()) {
+    const size = Math.min(text.length, Math.max(OLD_RESULT_CHARS, Math.min(NEWEST_RESULT_CHARS, OLD_RESULT_CHARS + Math.max(0, room))));
+    room -= Math.max(0, size - OLD_RESULT_CHARS);
+    parts[i] = `[Result of ${name}]\n${text.slice(0, size)}${size < text.length ? "\n…(shortened)" : ""}`;
   }
   let out = parts.join("\n\n");
-  if (out.length > MAX_PROMPT_CHARS) out = `[Earlier conversation omitted]\n…${out.slice(-MAX_PROMPT_CHARS)}`;
+  if (out.length > MAX_PROMPT_CHARS) {
+    // Too long even so: the task itself always stays, the oldest steps go.
+    const first = (parts[0] || "").slice(0, 30_000);
+    out = `${first}\n\n[Earlier steps omitted]\n…${out.slice(-(MAX_PROMPT_CHARS - first.length))}`;
+  }
   const last = (transcript || []).at(-1);
   return parts.length > 1 || last?.role !== "user" ? `${out}\n\nReply to the latest message above.` : String(last.text);
 }
@@ -53,7 +71,7 @@ export function createCliAdapter({ host, store }) {
     // The CLI runs its own tool loop: the harness passes `liveTools` (the
     // agent's tool definitions) and `callTool`, served to the CLI over MCP.
     liveTools: true,
-    async complete({ agent, system, transcript, signal, tools, callTool, maxTurns }) {
+    async complete({ agent, system, transcript, signal, tools, callTool, maxTurns, session }) {
       // The agent's chosen account, or this host's default account for its provider.
       const runtime = runtimeForProvider(agent.provider);
       const account = agent.provider_account_id ? await store.getAccount(agent.provider_account_id)
@@ -64,19 +82,34 @@ export function createCliAdapter({ host, store }) {
         problem = `The agent's provider is ${agent.provider}, but its account "${account.label}" is a ${RUNTIMES[account.runtime].label} account. Choose a matching account.`;
       }
       if (problem) throw new ProviderError(problem);
+      // Go on in the CLI's own chat when it still is the same account: only what is new is sent.
+      const fresh = session?.id && session.account === account.id && session.upto < transcript.length ? transcript.slice(session.upto) : null;
+      const turn = (extra) => host.runTurn(account, {
+        system, model: agent.model || undefined,
+        mode: agent.engine_config?.cli_mode === "workspace" ? "workspace" : "chat",
+        maxTurns: maxTurns || Math.min(MAX_CLI_TURNS, agent.max_turns || 8), agentId: agent.id, signal,
+        timeoutMs: Math.max(30_000, (agent.timeout_seconds || 300) * 1000),
+        tools: callTool ? tools : undefined, callTool, ...extra,
+      });
       let r;
       try {
-        r = await host.runTurn(account, {
-          prompt: transcriptPrompt(transcript), system, model: agent.model || undefined,
-          mode: agent.engine_config?.cli_mode === "workspace" ? "workspace" : "chat",
-          maxTurns: maxTurns || Math.min(MAX_CLI_TURNS, agent.max_turns || 8), agentId: agent.id, signal,
-          timeoutMs: Math.max(30_000, (agent.timeout_seconds || 300) * 1000),
-          tools: callTool ? tools : undefined, callTool,
-        });
+        if (fresh) {
+          // A chat the CLI no longer has is no reason to fail: start fresh with the whole conversation.
+          r = await turn({ prompt: transcriptPrompt(fresh), resume: session.id }).catch((err) => {
+            if (signal?.aborted || err.mcpCalls || err.signedOut || isProviderLimitError(err.message)) throw err;
+            return null;
+          });
+        }
+        if (!r) r = await turn({ prompt: transcriptPrompt(transcript) });
       } catch (err) {
         if (err.signedOut) await store.updateAccount(account.id, { status: "expired", status_detail: "The provider refused the sign-in during a task" }).catch(() => {});
-        const e = new ProviderError(err.message, { retryable: false });
+        const limit = isProviderLimitError(err.message);
+        const emptyCli = /returned no result/i.test(String(err.message || ""));
+        // Empty CLI with zero MCP calls is not transient: retrying the same broken invoke does not help.
+        const transient = limit || /timed out|temporar/i.test(String(err.message || "")) || (emptyCli && (err.mcpCalls || 0) > 0);
+        const e = new ProviderError(err.message, { retryable: transient });
         if (isStepLimitError(err.message)) e.stepLimit = true;
+        if (limit) e.providerLimit = true;
         throw e;
       }
       // Subscription sign-ins are not billed per token; API keys are, at the CLI's own reckoning.
@@ -86,6 +119,7 @@ export function createCliAdapter({ host, store }) {
         model: r.model || agent.model || RUNTIMES[account.runtime].cli,
         provider: `${RUNTIMES[account.runtime].label} (${account.label})`,
         usage: { ...r.usage, cost_usd: cost },
+        ...(r.session ? { session: { id: r.session, account: account.id } } : {}),
       };
     },
   };

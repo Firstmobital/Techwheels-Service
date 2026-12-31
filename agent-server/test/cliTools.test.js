@@ -71,6 +71,17 @@ test("each CLI gets the techwheels MCP server only when tools are bridged", () =
   assert.equal(c.args[c.args.indexOf("--tools") + 1], "", "built-in tools stay off in chat mode");
   const cfg = JSON.parse(c.files[0].content);
   assert.deepEqual(cfg.mcpServers.techwheels.env, mcp.env);
+  const cur = PROFILES.cursor.turn({ ...base, mcp });
+  assert.ok(!cur.args.includes("--mode"), "Cursor works in its normal mode when tools are bridged, never in plan mode");
+  const perms = JSON.parse(cur.files.find((f) => f.path.endsWith("cli.json")).content).permissions;
+  assert.ok(perms.deny.includes("Shell(*)") && perms.deny.some((d) => d.startsWith("Write(")), "no shell and no files beside the AI OS tools");
+  assert.ok(cur.args.includes("--force"), "Cursor pre-approves tool runs for MCP");
+  const curPlain = PROFILES.cursor.turn({ ...base });
+  assert.equal(curPlain.args[0], "-p");
+  assert.equal(curPlain.args[curPlain.args.indexOf("--mode") + 1], "ask", "Cursor stays in ask mode without tools");
+  assert.equal(curPlain.args.at(-1), "sys\n\n---\n\nhi", "Cursor prompt is the final positional argument");
+  const curDefault = PROFILES.cursor.turn({ prompt: base.prompt, system: base.system, mode: base.mode, workspace: dir });
+  assert.equal(curDefault.args[curDefault.args.indexOf("--model") + 1], "composer-2.5", "Cursor defaults model when registry model is empty");
 });
 
 // Codex refuses MCP calls under approval_policy="never" ("MCP tool call requires

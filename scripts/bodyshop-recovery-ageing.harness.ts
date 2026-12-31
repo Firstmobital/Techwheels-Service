@@ -9,18 +9,20 @@ import {
   filterRecoveryAgeingCases,
   recoveryAgeingCasesForDrill,
   sumBucketAmounts,
+  todayIstYmd,
   type RecoveryAgeingEnrichment,
 } from '../src/lib/bodyshopRecoveryAgeing.ts'
 import type { DoRecoveryRow } from '../src/lib/api/bodyshopRecovery.ts'
 
-const asOn = '2026-12-25'
+const asOn = todayIstYmd()
+const fixedAsOn = '2026-12-25'
 
 assert(bucketForAgeingDays(0) === 'd0_30')
 assert(bucketForAgeingDays(31) === 'd31_60')
 assert(bucketForAgeingDays(91) === 'd91_120')
 assert(bucketForAgeingDays(181) === 'd180_plus')
 assert(bucketForAgeingDays(null) === 'no_date')
-assert(ageingDaysFromInvoice('2026-12-01', asOn) === 24)
+assert(ageingDaysFromInvoice('2026-12-01', fixedAsOn) === 24)
 
 const k1 = bodyshopCustomerGroupKey({ reception_entry_id: 42, customer_phone: '9999999999' })
 assert(k1 === 'reception:42')
@@ -71,7 +73,16 @@ const enrichment: RecoveryAgeingEnrichment = {
     ],
   ]),
   cards: new Map([
-    [1, { repair_card_id: 1, customer_phone: '9876543210', reception_entry_id: 99 }],
+    [
+      1,
+      {
+        repair_card_id: 1,
+        customer_phone: '9876543210',
+        reception_entry_id: 99,
+        insurance_policy_no: 'POL-99',
+        claim_intimation_no: 'CLM-42',
+      },
+    ],
   ]),
   linesByCard: new Map(),
   historicalLimited: false,
@@ -81,6 +92,8 @@ const built = buildRecoveryAgeingCaseRows([row], enrichment, new Map(), asOn)
 assert(built.cases.length === 1)
 assert(built.cases[0]!.insurance_outstanding === 30000)
 assert(built.cases[0]!.customer_outstanding === 5000)
+assert(built.cases[0]!.insurance_policy_no === 'POL-99')
+assert(built.cases[0]!.claim_intimation_no === 'CLM-42')
 
 const custCases = filterRecoveryAgeingCases(built.cases, 'customer', {
   branch: 'all',
