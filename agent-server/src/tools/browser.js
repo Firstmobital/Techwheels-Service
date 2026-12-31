@@ -388,6 +388,8 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
           const live = await store.txnActive(subject, kind).catch(() => ({ status: "unavailable" }));
           if (live) return recovery
             ? `A ${kind} step for ${subject} is already recorded (${live.status}). Never create a second one. If the screen shows the earlier click created nothing (auto-cancelled +, an alert, SBL-EXL-00151, not in the list), record that with booking_progress "not_created" and then try once more; otherwise continue with the existing one.`
+            : kind === "service_request" && /^(pv|ev)-jc:\d+$/.test(subject)
+              ? `"${d.name}" was already used for this car. Call job_card_draft_check: it searches the DMS and either names the SR to go on with, or allows New once more.`
             : `A ${kind} step for ${subject} is already recorded (${live.status}). It must never be repeated: check it in the application, and ask a person to clear the ledger entry only if it truly has to be redone.`;
           const unsure = await uncertainTxn(kind);
           if (unsure) return unsure;

@@ -22,6 +22,12 @@ without changing any of this. It applies to every employee whose browser `start_
 - The `SIGNED_OUT:` line of a report is written by the system. Proof is in the activity log: `dms.signed_in`, `dms.session_continued`, `dms.signed_out`, `dms.sign_out_failed`, `dms.waiting`.
 - A resumed run is told to search the DMS again before it creates anything. The transaction ledger still blocks a second New click.
 
+## Accident job cards: pick lists and lost rows (DBL-0380)
+
+- `browser_siebel_lov` (`browser-host/src/lov.js`) opens the field's own list, clicks the exact value and then reads the cell again. Tab replaces the box by text, so the box itself is no proof. If the value is not offered, the error names the choices of the DMS. It never presses Escape: in a list row that throws the row away.
+- "Service Requests:New" works once per car. If its row was never saved, `job_card_draft_check` searches the DMS by registration and chassis, all pages. No SR on or after the day of the click: New is allowed once more. An SR found: the run goes on with it. Anything unclear: New stays blocked. Words in the AI's report never clear the record.
+- A technical failure is tried again by itself after 5, 20, 60 and 180 minutes, without an alert. Staff hear about real reasons (another open SR, wrong KM or chassis) and about a car that still fails after that.
+
 Restarts: `deploy.sh` waits until no AI task runs (at most 10 minutes, then it stops without deploying). On a normal stop the agent servers
 finish their running tasks (up to 13 minutes) and the browser server signs out. Never restart `browser-host` alone while a task runs.
 

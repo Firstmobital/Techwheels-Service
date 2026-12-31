@@ -16,6 +16,7 @@ import { tmiClaimTask, tmiClaimTool } from "./tmiClaim.js";
 import { tmiReadTask, tmiReadTools } from "./tmiRead.js";
 import { bodyshopEstimateTools, estimateTask } from "./bodyshopEstimate.js";
 import { evEstimateTask, evEstimateTools } from "./evEstimate.js";
+import { jobCardDraftTools } from "./jobCardDraft.js";
 import { pvEstimateAgent, pvEstimateTools } from "./pvEstimate.js";
 import { bodyshopInvoiceTools, invoiceTask } from "./bodyshopInvoice.js";
 import { dataScopeTools } from "./dataScope.js";
@@ -296,6 +297,7 @@ export async function buildToolset({ agent, task, store, cfg, settings, connecto
     } else if (c.kind === "browser") {
       // The agent's own persistent Chromium (agent host only), when configured.
       tools.push(...browserTools({ agent, cfg, store, task }));
+      tools.push(...jobCardDraftTools({ agent, cfg, store, task }));
       tools.push({
         name: "fetch_url",
         description: "Read a public web page (text only, size-limited). Cannot reach internal or private addresses.",
