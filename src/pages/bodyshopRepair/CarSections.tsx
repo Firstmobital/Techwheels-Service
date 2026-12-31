@@ -226,7 +226,7 @@ function PhotosSection({ data, onSaved }: { data: CarDetail; onSaved: () => void
       <div className="rtc-card__head">
         <h2>Photos &amp; documents</h2>
         <span className="rtc-muted">
-          {photos.length} car photo{photos.length === 1 ? '' : 's'} at receiving (need {minPhotos}) · After photos are ticked in step 5 before QC
+          {photos.length} car photo{photos.length === 1 ? '' : 's'} (need {minPhotos}, or an approved AI estimate) · After photos are ticked in step 5 before QC
         </span>
       </div>
       {data.card.overall_status === 'active' && (

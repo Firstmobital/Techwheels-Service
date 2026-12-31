@@ -650,6 +650,14 @@ async function handleDownloadPdf(sb: SupabaseClient, actor: Actor, body: Record<
   })
 }
 
+let repairCardColumn: boolean | null = null
+async function hasRepairCardColumn(sb: SupabaseClient): Promise<boolean> {
+  if (repairCardColumn) return true
+  const { error } = await sb.from(APPS_TABLE).select('repair_card_id').limit(1)
+  repairCardColumn = !error
+  return repairCardColumn
+}
+
 async function handleList(sb: SupabaseClient, actor: Actor, body: Record<string, unknown>): Promise<Response> {
   const search = cleanText(body.search)
   const sourceFilter = cleanText(body.submitted_by_kind)
@@ -668,6 +676,9 @@ async function handleList(sb: SupabaseClient, actor: Actor, body: Record<string,
   } else if (sourceFilter === 'customer' || sourceFilter === 'staff') {
     q = q.eq('submitted_by_kind', sourceFilter)
   }
+  // records that "Receive the car" fills (Repair Tracker step 1) are listed once their form is printed; cash cars have none.
+  // Read as a filter on a new column: skipped until DBL-0392 is in the database.
+  if (await hasRepairCardColumn(sb)) q = q.or('repair_card_id.is.null,generated_pdf_at.not.is.null')
 
   if (search) {
     const safe = search.replace(/[,%()]/g, '')

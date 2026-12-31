@@ -1,7 +1,7 @@
 // Car screen of the 9-step Repair Tracker (redesign phase 3). Visual source: mockup-reference/CarDetail.dc.html.
 // Step actions (tick, move on, move back, hold, promised date, customer told share, payment type) run here,
 // and every edit of the car has a form on this page (floor work itself is done on the Floor page).
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { adminRestoreCancelledRepair, adminWaivePreBillingStages, cancelRepairCard, STAGE_LABELS, updateRepairCard, type RepairCard } from '../../lib/api/bodyshopRepair'
 import {
@@ -42,6 +42,7 @@ import { QuickAction } from './CarQuickActions'
 import { hasQuickAction } from './carQuickKeys'
 import { DAMAGE_TONES, damageTone, fmtDate, fmtDateTime, fmtRelativeDay, fromIstInput, inr, titleCase, toIstInput } from './carFormat'
 import { CarSections } from './CarSections'
+import { ReceiveCarForm } from './ReceiveCarForm'
 import { useCarDetail, type CarDetail } from './useCarDetail'
 import { useTrackerAccess } from './useTrackerAccess'
 import './repairTracker.css'
@@ -183,6 +184,10 @@ export default function CarDetailPage() {
   const [promisedAt, setPromisedAt] = useState('')
   const [promisedReason, setPromisedReason] = useState('')
   const [toldAmount, setToldAmount] = useState('')
+  // step 1 is one form (DBL-0392); without that database update the earlier list stays
+  const [oldStep1, setOldStep1] = useState(false)
+  const noReceiveForm = useCallback(() => setOldStep1(true), [])
+  const [moreOpen, setMoreOpen] = useState(false)
 
   const run = async (key: string, fn: () => Promise<StepRpcResult | void>, okMsg: string) => {
     setBusy(key)
@@ -281,6 +286,7 @@ export default function CarDetailPage() {
   const t = data.timing
   const nextDef = next ? steps.find((s) => s.step === next) : null
   const lastPromised = data.promisedChanges[0]
+  const receiving = current === 1 && active && data.stepsInstalled && !oldStep1
   const statusClass = onHold ? 'hold' : t?.status ?? 'none'
 
   return (
@@ -353,7 +359,7 @@ export default function CarDetailPage() {
             <div className="rtc-head__title">
               <h1>{formatRegNumber(card.reg_number) || 'No car number'}</h1>
               <span className="rtc-chip">{pt ? PAYMENT_TYPE_LABEL[pt] : 'Payment type not set'}</span>
-              {card.overall_status === 'active' && data.stepsInstalled && !ptypeOpen && (
+              {card.overall_status === 'active' && data.stepsInstalled && !ptypeOpen && !receiving && (
                 <button type="button" className="rtc-linklike" onClick={openPaymentType}>Change</button>
               )}
               {pt !== 'cash' && pt !== 'foc' && <span className="rtc-chip">{group ? CUSTOMER_GROUP_LABEL[group] : 'Group not set'}</span>}
@@ -390,14 +396,14 @@ export default function CarDetailPage() {
           </div>
         </section>
 
-        <nav className="rtc-nav" aria-label="Sections">
+        {(!receiving || moreOpen) && <nav className="rtc-nav" aria-label="Sections">
           {SECTIONS.map((s) => (
             <a key={s.id} href={`#${s.id}`} aria-current={activeSection === s.id ? 'true' : undefined}
               onClick={(e) => { e.preventDefault(); document.getElementById(s.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>
               {s.label}
             </a>
           ))}
-        </nav>
+        </nav>}
 
         <div className="rtc-layout">
           <aside className="rtc-rail" aria-label="9 steps">
@@ -416,7 +422,28 @@ export default function CarDetailPage() {
           </aside>
 
           <div className="rtc-col">
-            <section id="now" className="rtc-card">
+            {receiving && (
+              <ReceiveCarForm
+                key={card.id}
+                card={card}
+                documents={data.documents}
+                paymentType={pt}
+                group={group}
+                onHold={onHold}
+                moving={busy === 'forward'}
+                nextName={nextDef ? `Step ${nextDef.step}` : 'the next step'}
+                onReload={reload}
+                onNotInstalled={noReceiveForm}
+                onMove={() => void run('forward', () => moveStep(card.id, 'forward'), nextDef ? `Moved to Step ${nextDef.step} · ${nextDef.name}.` : 'Done.')}
+                onPromised={() => { setPromisedAt(toIstInput(card.promised_delivery_at)); setPromisedReason(''); setDialog('promised') }}
+              />
+            )}
+            {receiving && (
+              <button type="button" className="rtc-btn rtc-selfstart" aria-expanded={moreOpen} onClick={() => setMoreOpen((o) => !o)}>
+                {moreOpen ? 'Hide everything else about this car' : 'Show everything else about this car'}
+              </button>
+            )}
+            {!receiving && <section id="now" className="rtc-card">
               <div className="rtc-card__head">
                 <h2>Now: Step {current} · {def.name}</h2>
                 <span className="rtc-muted">
@@ -532,12 +559,12 @@ export default function CarDetailPage() {
                   {lastPromised.reason ? ` · Reason: ${lastPromised.reason}` : ''}. A new date needs a reason, and the customer is messaged.
                 </div>
               )}
-            </section>
+            </section>}
 
             {/* Mounted once their data is in: the forms take their first values from it. */}
-            {data.sectionsReady ? (
+            {receiving && !moreOpen ? null : data.sectionsReady ? (
               <CarSections data={data} paymentType={pt} currentStep={current} onSaved={reload} isAdmin={access.isAdmin}
-                onChangePaymentType={card.overall_status === 'active' && data.stepsInstalled ? openPaymentType : undefined} />
+                onChangePaymentType={card.overall_status === 'active' && data.stepsInstalled && !receiving ? openPaymentType : undefined} />
             ) : (
               <div role="status" aria-label="Loading the rest of this car">
                 <div className="rt-skeleton" style={{ height: 160, marginBottom: 16 }} />

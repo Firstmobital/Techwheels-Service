@@ -37,6 +37,7 @@ import { clockText, formatRegNumber, shortJobCard, stepPosition, type ChipTone }
 import { approveBlock, approveText, estimateView, mediaLeft, type AiEstimate, type EstimateLine } from '../../lib/bodyshopSteps/aiEstimate'
 import { approveEstimate, chooseEstimateWay, loadAiEstimate, makeEstimateAgain, printEstimate, reopenEstimate, saveEstimateLines } from '../../lib/api/bodyshopAiEstimate'
 import { ChooseWay, CollectMedia, LinesPanel, StaffPanel, WorkingPanel } from '../../components/bodyshopTracker/estimate/AiEstimatePanels'
+import { CarPhotosSection } from '../../components/bodyshopTracker/CarPhotosSection'
 import { Button, C, Pill, Section, TopBar, U } from '../../components/bodyshopTracker/ui'
 
 const PAYMENT_LABEL: Record<string, string> = { insurance: 'Insurance', cash: 'Cash', foc: 'FOC' }
@@ -128,6 +129,8 @@ export default function EstimateScreen() {
   const customerOk = !!c.customer_approved
   const left = estimateLeft({ amount: savedAmount, hasDoc: !!doc, pt, customerOk })
   const gateLeft = checklist.filter((i) => !i.done)
+  const photosItem = checklist.find((i) => i.key === 'receive_photos')
+  if (photosItem && !photosItem.done) left.unshift('take the car photos')
   const next = nextStep(2, pt)
   const pos = stepPosition(2, pt)
   const reg = formatRegNumber(c.reg_number)
@@ -417,6 +420,7 @@ export default function EstimateScreen() {
           {view === 'form' ? (
             <>
               {ai?.enabled && ai.can_edit && atStep2 && !savedAmount ? <Button label="Let the AI make it from photos and video" disabled={busy !== null} onPress={startAi} /> : null}
+              {photosItem ? <CarPhotosSection cardId={c.id} done={photosItem.done} onChanged={load} /> : null}
               {amountSection}
               {docSection}
               {approvalSection}

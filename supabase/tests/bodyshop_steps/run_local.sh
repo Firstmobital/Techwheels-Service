@@ -167,3 +167,12 @@ run supabase/sql_checks/rollback/bodyshop_ai_estimate_no_short_draft_rollback_DB
 run supabase/sql_checks/rollback/bodyshop_ai_estimate_make_again_rollback_DBL_0385.sql
 run supabase/sql_checks/rollback/bodyshop_ai_estimate_advisor_approves_rollback_DBL_0383.sql
 [ "$before" = "$(psql -d "$DB" -X -tA -c "$SIG")" ] || { echo "DBL-0383 rollback failed"; exit 1; }
+# DBL-0392: step 1 with claim details; twice, tested, and its rollback gives the changed functions back
+SIG2="SELECT md5(string_agg(pg_get_functiondef(oid), '' ORDER BY proname)) FROM pg_proc WHERE proname IN ('bodyshop_step_item_auto', 'trg_bodyshop_step_sync', 'bodyshop_resolve_operational_stage')"
+run supabase/tests/bodyshop_steps/00j_receive_stub.sql
+before2=$(psql -d "$DB" -X -tA -c "$SIG2")
+run supabase/migrations/20261232190000_bodyshop_receive_with_claim_details_DBL_0392.sql
+run supabase/migrations/20261232190000_bodyshop_receive_with_claim_details_DBL_0392.sql
+psql -d "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/bodyshop_steps/96_receive_with_claim_details.test.sql
+run supabase/sql_checks/rollback/bodyshop_receive_with_claim_details_rollback_DBL_0392.sql
+[ "$before2" = "$(psql -d "$DB" -X -tA -c "$SIG2")" ] || { echo "DBL-0392 rollback failed"; exit 1; }
