@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import * as R from '../src/lib/bodyshopSteps/receiveCar.ts'
-import { cleanPaper, PAPER_KIND } from '../supabase/functions/claim-intimation-form/paper.ts'
+import { cleanPaper, PAPER_KIND } from '../supabase/functions/bodyshop-paper-read/paper.ts'
 
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8')
 assert.equal(read('../mobile/src/lib/bodyshopSteps/receiveCar.ts'), read('../src/lib/bodyshopSteps/receiveCar.ts'), 'the web and the phone copy are the same')

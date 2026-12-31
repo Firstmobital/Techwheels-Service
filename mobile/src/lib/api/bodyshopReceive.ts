@@ -1,6 +1,7 @@
 /** "Receive the car" with claim details (Repair Tracker step 1, DBL-0392). The web uses the same calls (src/lib/api/bodyshopReceive.ts). */
+import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from '../supabase'
-import { policyFromRc, type ReceiveDetails, type ReceiveInfo, type ReceivePolicy } from '../bodyshopSteps/receiveCar'
+import { policyFromRc, type PaperFound, type ReceiveDetails, type ReceiveInfo, type ReceivePolicy } from '../bodyshopSteps/receiveCar'
 import { fetchRcForClaim, printClaimForm, transcribeAccidentVoice } from './claimIntimationForm'
 
 function read(data: unknown, error: { message: string; code?: string } | null): ReceiveInfo {
@@ -50,4 +51,15 @@ export async function voiceToText(base64: string, isVideo: boolean, details: Rec
     accident_place: String(details.accident_place ?? ''),
   })
   return r.polished_cause
+}
+
+/** Details from the photo of a licence or PAN card that is saved on the car (they are not saved by this). */
+export async function readPaper(cardId: number, docKey: string): Promise<PaperFound> {
+  const { data, error } = await supabase.functions.invoke<{ ok: boolean; found?: PaperFound; error?: string }>('bodyshop-paper-read', { body: { repair_card_id: cardId, doc_key: docKey } })
+  if (error) {
+    const told = error instanceof FunctionsHttpError ? await (error.context as Response).json().catch(() => null) as { error?: string } | null : null
+    throw new Error(told?.error ?? 'The photo could not be read. Check the internet and try again.')
+  }
+  if (!data?.ok || !data.found) throw new Error(data?.error ?? 'The photo could not be read.')
+  return data.found
 }

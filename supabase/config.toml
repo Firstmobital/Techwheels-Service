@@ -92,6 +92,9 @@ verify_jwt = false
 [functions.bodyshop-doc-read]
 verify_jwt = false
 
+[functions.bodyshop-paper-read]
+verify_jwt = false
+
 # Called by the database; only reads queued driver voice notes (DBL-0253).
 [functions.driver-voice-transcribe]
 verify_jwt = false

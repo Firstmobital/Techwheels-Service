@@ -5,7 +5,7 @@
 - When a licence (front or back) or PAN card is added in Repair Tracker step 1 (web and phone), its details are read and filled in: licence no., valid till, date of birth, RTO, driver's name and address (not when the owner was driving), PAN. "Read" on a saved paper does it again.
 - Typed answers are never overwritten: a different value on the photo is shown with "Use this". A licence of someone else than the owner, with "Owner" as driver, gives a warning.
 - For a firm the company PAN card is read, not a person's PAN card. Cash and FOC cars have no such fields, so nothing is read.
-- Edge function `claim-intimation-form`: new action `read_paper` (staff who may change claim details; the paper is opened with their own access). The photo goes to OpenAI, as the approval copies already do. Nothing is saved by the function. No database change.
+- New edge function `bodyshop-paper-read` (staff who may work on step 1 of the car; the paper is opened with their own access). The photo goes to OpenAI, as the approval copies already do. Nothing is saved by the function. No database change.
 - Go live order: edge function, then web and phone app.
 
 ## 2026-12-31 (Bodyshop: "Receive the car" takes all claim details, DBL-0392)

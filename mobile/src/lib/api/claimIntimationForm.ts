@@ -2,7 +2,6 @@
  * Mobile API client for `claim-intimation-form` Supabase Edge Function (DBL-0377).
  * Supports both Customer App (`sessionToken`) and Staff / Service Advisor App (`supabase.auth.getSession()`).
  */
-import type { PaperFound } from '../bodyshopSteps/receiveCar'
 import { getSupabaseBaseUrl } from '../env'
 import { supabase, SUPABASE_ANON_KEY } from '../supabase'
 
@@ -280,9 +279,4 @@ export async function transcribeAccidentVoice(
     action: 'transcribe_accident',
     ...input,
   })
-}
-
-/** Details from the photo of a licence or PAN card that is saved on a repair card. */
-export async function readPaper(repairCardId: number, docKey: string): Promise<PaperFound> {
-  return (await callClaimFn<{ found: PaperFound }>({ mode: 'staff' }, { action: 'read_paper', repair_card_id: repairCardId, doc_key: docKey })).found
 }

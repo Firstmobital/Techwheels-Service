@@ -1,5 +1,5 @@
 /**
- * claim-intimation-form/paper.ts — prompt and result checks for reading a driving licence or a PAN card photo
+ * bodyshop-paper-read/paper.ts — prompt and result checks for reading a driving licence or a PAN card photo
  * ("Receive the car"). Pure: no Deno / network imports (tested by scripts/receive-car.harness.ts).
  * A value that does not look right is dropped, so the advisor types it; nothing is guessed.
  */
@@ -74,4 +74,12 @@ export function cleanPaper(kind: PaperKind, raw: unknown, today: string): PaperF
   const rto = text(r.issued_by, 60) || (out.dl_no ? plain.slice(0, 4) : '')
   if (rto) out.dl_issuing_rto = rto
   return out
+}
+
+/** Content part for the OpenAI chat API: a picture or a PDF. Null when the type cannot be read. */
+export function paperPart(contentType: string | null | undefined, base64: string): Record<string, unknown> | null {
+  const ct = String(contentType ?? '').toLowerCase().replace('image/jpg', 'image/jpeg')
+  if (['image/jpeg', 'image/png', 'image/webp'].includes(ct)) return { type: 'image_url', image_url: { url: `data:${ct};base64,${base64}`, detail: 'high' } }
+  if (ct === 'application/pdf') return { type: 'file', file: { filename: 'paper.pdf', file_data: `data:application/pdf;base64,${base64}` } }
+  return null
 }

@@ -190,7 +190,7 @@ export function answerPatch(f: ReceiveField, value: string | string[], d: Receiv
   return patch
 }
 
-/** What was read from the photo of a licence or PAN card (claim-intimation-form, read_paper). */
+/** What was read from the photo of a licence or PAN card (edge function bodyshop-paper-read). */
 export type PaperFound = Partial<Record<'dl_no' | 'driver_name' | 'driver_address' | 'driver_dob' | 'dl_valid_till' | 'dl_valid_till_transport' | 'dl_issuing_rto' | 'customer_pan', string>>
 
 /** Papers whose details are read into the form. A firm's claim form needs the PAN of the firm, not of a person. */

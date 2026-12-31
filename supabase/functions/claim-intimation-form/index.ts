@@ -11,7 +11,7 @@
  * verify_jwt = false in supabase/config.toml because Customer App uses custom session tokens.
  */
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
-import { decodeBase64, encodeBase64 } from 'jsr:@std/encoding@1/base64'
+import { decodeBase64 } from 'jsr:@std/encoding@1/base64'
 import { corsHeaders } from '../_shared/cors.ts'
 import {
   asObject,
@@ -37,8 +37,6 @@ import {
   inspectPdfTemplate,
   type ClaimFormFieldMap,
 } from '../_shared/claimIntimationPdf.ts'
-import { contentPartFor } from '../bodyshop-doc-read/extract.ts'
-import { cleanPaper, PAPER_KIND, PAPER_SYSTEM } from './paper.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
@@ -856,85 +854,6 @@ async function handleTranscribeAccident(sb: SupabaseClient, body: Record<string,
   })
 }
 
-const MAX_PAPER_BYTES = 15 * 1024 * 1024
-
-/**
- * Reads the driving licence or PAN card saved on a repair card ("Receive the car"). Staff only; the paper is found and
- * downloaded with the caller's own access. Nothing is saved here: the form fills the answers and the advisor checks them.
- */
-async function handleReadPaper(sb: SupabaseClient, actor: Actor, req: Request, body: Record<string, unknown>): Promise<Response> {
-  if (actor.kind !== 'staff' || !actor.canModify) {
-    return jsonResponse({ ok: false, error: 'You do not have permission to change claim details.' }, 403)
-  }
-  const cardId = Number(body.repair_card_id)
-  const docKey = cleanText(body.doc_key)
-  const kind = Object.hasOwn(PAPER_KIND, docKey) ? PAPER_KIND[docKey] : null
-  if (!Number.isInteger(cardId) || cardId <= 0 || !kind) return jsonResponse({ ok: false, error: 'This paper cannot be read.' }, 400)
-
-  const user = createClient(SUPABASE_URL, ANON_KEY, {
-    auth: { persistSession: false },
-    global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
-  })
-  // the back of a licence is read together with its front
-  const { data: rows, error } = await user
-    .from('bodyshop_repair_card_documents')
-    .select('doc_key, storage_bucket, storage_path, content_type')
-    .eq('repair_card_id', cardId)
-    .in('doc_key', kind === 'licence' ? ['doc_dl', 'doc_dl_back'] : [docKey])
-    .order('doc_key')
-  if (error) return jsonResponse({ ok: false, error: error.message }, 500)
-  if (!rows?.some((r) => r.doc_key === docKey && r.storage_path)) return jsonResponse({ ok: false, error: 'The photo is not saved on this car.' }, 404)
-
-  const parts: unknown[] = []
-  for (const row of rows) {
-    if (!row.storage_bucket || !row.storage_path) continue
-    const { data: blob } = await user.storage.from(row.storage_bucket).download(row.storage_path)
-    const part = blob && blob.size <= MAX_PAPER_BYTES
-      ? contentPartFor(row.content_type || blob.type, encodeBase64(new Uint8Array(await blob.arrayBuffer())), 'paper.pdf')
-      : null
-    if (part) parts.push(part)
-    else if (row.doc_key === docKey) {
-      return jsonResponse({ ok: false, error: 'This file cannot be read. Take a photo (JPG or PNG) or upload a PDF, up to 15 MB.' }, 422)
-    }
-  }
-
-  const { data: cfg } = await sb.from('wa_agent_config').select('openai_api_key').eq('id', 1).maybeSingle()
-  const key = String(cfg?.openai_api_key ?? '').trim()
-  if (!key) return jsonResponse({ ok: false, error: 'AI reading is not set up (Settings -> WA Agent).' }, 500)
-  const res = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-    signal: AbortSignal.timeout(45_000),
-    body: JSON.stringify({
-      model: 'gpt-4o',
-      temperature: 0,
-      max_tokens: 500,
-      response_format: { type: 'json_object' },
-      messages: [
-        { role: 'system', content: PAPER_SYSTEM[kind] },
-        { role: 'user', content: [{ type: 'text', text: 'Copy the details of this document.' }, ...parts] },
-      ],
-    }),
-  })
-  if (!res.ok) {
-    console.error('[claim-intimation-form] paper read error', res.status, (await res.text()).slice(0, 300))
-    return jsonResponse({ ok: false, error: `The photo could not be read right now (AI ${res.status}). Try again.` }, 502)
-  }
-  const answer = await res.json().catch(() => ({}))
-  let raw: unknown = null
-  try {
-    raw = JSON.parse(answer?.choices?.[0]?.message?.content ?? '')
-  } catch {
-    return jsonResponse({ ok: false, error: 'The photo could not be read. Try again.' }, 502)
-  }
-  const today = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10)
-  const found = cleanPaper(kind, raw, today)
-  if (!found) {
-    return jsonResponse({ ok: false, error: `This does not look like a ${kind === 'pan' ? 'PAN card' : 'driving licence'}. Check the photo.` }, 422)
-  }
-  return jsonResponse({ ok: true, found })
-}
-
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
   if (req.method !== 'POST') return jsonResponse({ ok: false, error: 'POST only' }, 405)
@@ -967,8 +886,6 @@ Deno.serve(async (req) => {
         return await handleFetchRc(sb, actor, body)
       case 'transcribe_accident':
         return await handleTranscribeAccident(sb, body)
-      case 'read_paper':
-        return await handleReadPaper(sb, actor, req, body)
       case 'save': {
         const saved = await saveApplication(sb, actor, body, body.status === 'submitted')
         if (saved instanceof Response) return saved

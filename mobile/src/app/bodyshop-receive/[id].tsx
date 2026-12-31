@@ -13,8 +13,7 @@ import { VoiceNoteRecorder } from '../../components/driver/VoiceNotes'
 import { Choices, FieldInput, Label, PaperRow, PickOne, S as I, type PaperState } from '../../components/bodyshopTracker/receive/ReceiveInputs'
 import { Button, C, Pill, U } from '../../components/bodyshopTracker/ui'
 import { listInsurers } from '../../lib/api/bodyshopInsurance'
-import { fetchCarDetails, getReceive, printReceiveForm, saveReceive, voiceToText } from '../../lib/api/bodyshopReceive'
-import { readPaper } from '../../lib/api/claimIntimationForm'
+import { fetchCarDetails, getReceive, printReceiveForm, readPaper, saveReceive, voiceToText } from '../../lib/api/bodyshopReceive'
 import {
   getStepTiming, loadReceiveCard, moveStepForward, saveJobCardNo, savePaymentTypeAndGroup, setPromisedDelivery, uploadReceiveDocument,
   type ReceiveCard, type StepTiming,
