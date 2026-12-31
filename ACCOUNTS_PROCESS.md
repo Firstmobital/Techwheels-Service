@@ -32,7 +32,7 @@ SA marks the job done (enters the bill)
 | Service Advisor | Service Advisor: modify | Mark the job done, enter the bill, pick a No-charge reason for a ₹0 bill. |
 | Accounts (view) | Accounts: view | See every Accounts tab, print nothing, change nothing. Download the clean-up report. |
 | Accounts | Accounts: modify | Enter the invoice number, capture and void payments, request credit, log follow-ups, issue and print gatepasses. |
-| Credit approver | Accounts Credit Approve | Approve, reject or revoke credit requests that are within the limit, and cancel a wrong gatepass. Can't approve their own request. |
+| Credit approver | Accounts Credit Approve | Approve, reject or revoke credit requests that are within the limit, and cancel a wrong gatepass. Can't approve their own request (one exception, see step 4 rules: the login `admin@firstmobital.com`). |
 | Senior manager | Accounts Credit Senior | Everything a credit approver can do, plus requests that need a senior. Sets credit limits and customer types. |
 | Override | Accounts Override | Save a payment that takes "received" above the bill, with a written reason. |
 | Admin | (admin) | All of the above, plus the desk settings (round-off %, cap, follow-up and escalation days). |
@@ -68,7 +68,7 @@ Today only admins hold Accounts Credit Senior and Accounts Override. Grant them 
   - the total goes over the customer type's limit;
   - the expected date is beyond the maximum days.
 - Default limit: corporate ₹2,00,000 / 30 days. Customers are matched by the owner's mobile number. A senior manager marks a customer corporate or insurance.
-- The approver can't be the person who raised the request.
+- The approver can't be the person who raised the request. **One exception (2026-12-31):** the login `admin@firstmobital.com` may decide its own requests. The audit log marks these `self_decided`.
 - Approve and Reject are in **Credit approvals** and on the job card's own row in **Mechanical · Mark Done**, under the "Credit requested" status.
 - **Reject** needs a note. The job card's SA gets a high-priority task (due next day) to follow up with the customer.
 - **Revoke** (approved credit only) needs a reason.
