@@ -1,4 +1,4 @@
--- Rollback for DBL-0390. Puts the old invoice back only where the card still has what the correction wrote.
+-- Rollback for DBL-0391. Puts the old invoice back only where the card still has what the correction wrote.
 BEGIN;
 SELECT set_config('bodyshop.bypass_operational_write_guard', '1', true), set_config('bodyshop.insurance_recon_defer', '1', true),
        set_config('bodyshop.stage_reconcile_active', '1', true);

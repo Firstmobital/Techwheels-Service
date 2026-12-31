@@ -453,15 +453,30 @@ const OPS = {
     await tab(page, "Applicable Campaign");
     const cells = () => rowsOf(page, "TM_SR_Campaign_Status", ["TM_SR_Campaign_Reason", "TM_SR_Campaign_Status"]);
     const want = done === true ? "Done" : "Not Completed";
-    if (!(await cells()).some((r) => r.TM_SR_Campaign_Status === want)) {
-      await press(page, "Service Campaign Reason:New");
+    const why = done === true ? null : need(reason, "The reason", 80);
+    // A car may have several campaigns; each has its own list of reasons below it.
+    const list = page.locator("tr.jqgrow:visible").filter({ has: page.locator('td[id$="_l_TM_Campaign_Id"]') });
+    const choose = async (n) => { await list.nth(n).locator('td[id$="_l_TM_Campaign_Name"]').click({ timeout: 15_000 }); await page.waitForTimeout(1500); await idle(page); };
+    const count = await list.count();
+    if (!count) fail("The DMS shows no campaign on this service request.");
+    const ok = async () => (await cells()).some((r) => r.TM_SR_Campaign_Status === want);
+    for (let n = 0; n < count; n++) {
+      await choose(n);
+      if (await ok()) continue;
+      // An earlier answer is corrected in its own line, so that the DMS never holds two answers for one campaign.
+      if (!(await cells()).length) { await press(page, "Service Campaign Reason:New"); await page.waitForTimeout(1500); }
       const row = await pinned(page, page.locator("tr.jqgrow:visible").filter({ has: page.locator('td[id$="_l_TM_SR_Campaign_Status"]') }));
-      if (done !== true) await cellWrite(page, row, "TM_SR_Campaign_Reason", need(reason, "The reason", 80));
+      if (why) { await cellWrite(page, row, "TM_SR_Campaign_Reason", why); await page.waitForTimeout(1200); }
       await cellWrite(page, row, "TM_SR_Campaign_Status", want);
+      await page.waitForTimeout(1200);
       await save(page);
     }
-    const saved = await cells();
-    if (!saved.some((r) => r.TM_SR_Campaign_Status === want)) fail("The DMS did not keep the campaign status.");
+    // Seen again from the DMS, not from what was typed.
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await idle(page, 60_000);
+    await tab(page, "Applicable Campaign");
+    const saved = [];
+    for (let n = 0; n < count; n++) { await choose(n); if (!(await ok())) fail(`The DMS did not keep the status of campaign ${n + 1} of ${count}.`); saved.push(...(await cells())); }
     return { campaign: saved };
   },
 

@@ -16,8 +16,10 @@
  */
 import {
   PDFCheckBox,
+  PDFDict,
   PDFDocument,
   PDFDropdown,
+  PDFName,
   PDFRadioGroup,
   PDFTextField,
   rgb,
@@ -30,6 +32,7 @@ import {
   resolveAcroFormFieldKey,
   type ClaimIntimationFormPayload,
 } from './claimIntimationSchema.ts'
+import { claimFormValues, findClaimFormMap, type ClaimFormMap } from './claimFormMaps.ts'
 
 export type CoordinateFieldSpec = {
   key: string
@@ -371,6 +374,89 @@ export async function inspectPdfTemplate(templateBytes: Uint8Array): Promise<Pdf
   }
 }
 
+/** Largest size, from `size` down to 5 pt, at which the text fits in the rows; at 5 pt the rest is cut with "...". */
+function fitRows(text: string, font: PDFFont, size: number, widths: number[]): { lines: string[]; size: number } {
+  const words = text.split(' ')
+  for (let s = size; ; s -= 0.5) {
+    const lines: string[] = []
+    let i = 0
+    for (const width of widths) {
+      let line = ''
+      while (i < words.length) {
+        const next = line ? `${line} ${words[i]}` : words[i]
+        if (font.widthOfTextAtSize(next, s) > width) break
+        line = next
+        i++
+      }
+      lines.push(line)
+    }
+    if (i >= words.length) return { lines, size: s }
+    if (s <= 5) {
+      const last = lines.length - 1
+      let rest = [lines[last], ...words.slice(i)].filter(Boolean).join(' ')
+      while (rest && font.widthOfTextAtSize(`${rest}...`, s) > widths[last]) rest = rest.slice(0, -1)
+      lines[last] = `${rest}...`
+      return { lines, size: s }
+    }
+  }
+}
+
+/** Fillable boxes would cover the printed details, and some insurers' boxes are too broken to flatten. */
+function removeFormFields(doc: PDFDocument): void {
+  for (const page of doc.getPages()) {
+    const annots = page.node.Annots()
+    if (!annots) continue
+    for (let i = annots.size() - 1; i >= 0; i--) {
+      if (annots.lookupMaybe(i, PDFDict)?.lookupMaybe(PDFName.of('Subtype'), PDFName) === PDFName.of('Widget')) annots.remove(i)
+    }
+  }
+  doc.catalog.delete(PDFName.of('AcroForm'))
+}
+
+/** Print the details on the insurer's own form. Returns how many details were printed. */
+function drawClaimFormMap(doc: PDFDocument, map: ClaimFormMap, values: Record<string, string>, font: PDFFont): number {
+  const pages = doc.getPages()
+  const u = map.unit
+  let filled = 0
+  for (const [p, x, y] of map.emptyBoxes ?? []) {
+    const r = 5
+    pages[p].drawRectangle({
+      x: x * u - r, y: pages[p].getHeight() - y * u - r, width: r * 2, height: r * 2, borderColor: INK, borderWidth: 0.7,
+    })
+  }
+  for (const item of map.items) {
+    const page = pages[item.page]
+    const value = pdfPlain(values[item.key] ?? '')
+    if (!page || !value) continue
+    filled++
+    const top = page.getHeight()
+    if (item.kind === 'tick') {
+      const x = item.x * u
+      const y = top - item.y * u
+      const r = 3.6
+      page.drawLine({ start: { x: x - r, y: y - r }, end: { x: x + r, y: y + r }, thickness: 1.4, color: FILL_INK })
+      page.drawLine({ start: { x: x - r, y: y + r }, end: { x: x + r, y: y - r }, thickness: 1.4, color: FILL_INK })
+    } else if (item.kind === 'circle') {
+      page.drawEllipse({ x: item.x * u, y: top - item.y * u, xScale: 7, yScale: 5.5, borderColor: FILL_INK, borderWidth: 1.1 })
+    } else if (item.kind === 'boxes' && value.length <= item.count) {
+      for (let i = 0; i < value.length; i++) {
+        const w = font.widthOfTextAtSize(value[i], map.size)
+        page.drawText(value[i], {
+          x: (item.x + (i + 0.5) * item.pitch) * u - w / 2, y: top - item.y * u, size: map.size, font, color: FILL_INK,
+        })
+      }
+    } else {
+      const rows: Array<[number, number, number]> = item.kind === 'text' ? item.rows : [[item.x + 3, item.y, item.pitch * item.count - 6]]
+      // the measured width counts kerning, the printed text does not and comes out a little wider
+      const fit = fitRows(value, font, map.size, rows.map((r) => r[2] * u * 0.98))
+      fit.lines.forEach((line, i) => {
+        if (line) page.drawText(line, { x: rows[i][0] * u, y: top - rows[i][1] * u, size: fit.size, font, color: FILL_INK })
+      })
+    }
+  }
+  return filled
+}
+
 /**
  * Generate the filled Motor Claim Form PDF for a given Claim Intimation application.
  */
@@ -381,6 +467,23 @@ export async function fillInsurerClaimFormPdf(args: {
 }): Promise<GeneratedClaimPdfResult> {
   const { payload, templateBytes, fieldMap } = args
   const values = buildSemanticFieldValues(payload)
+
+  // The insurer's own form with exact positions: only that form is printed, no page of ours. An error here is
+  // reported to the user; it must not turn into a form in our own format.
+  const formMap = templateBytes ? await findClaimFormMap(templateBytes) : null
+  if (templateBytes && formMap) {
+    const doc = await PDFDocument.load(templateBytes, { ignoreEncryption: true })
+    const font = await doc.embedFont(StandardFonts.HelveticaBold)
+    removeFormFields(doc)
+    const filled = drawClaimFormMap(doc, formMap, claimFormValues(payload), font)
+    return {
+      bytes: await doc.save(),
+      mode: 'overlay',
+      filledFieldCount: filled,
+      pageCount: doc.getPageCount(),
+      matchedAcroFields: [],
+    }
+  }
 
   // Case A: Template PDF provided -> attempt Tier 1 (AcroForm) or Tier 2 (Coordinate Map) or Tier 3 (Schedule + Official Template)
   if (templateBytes && templateBytes.byteLength > 100) {

@@ -1,4 +1,4 @@
--- Checks for DBL-0390 (read only). Every row must say true.
+-- Checks for DBL-0391 (read only). Every row must say true.
 SELECT 'every corrected invoice is on its card' AS check_name, NOT EXISTS (
   SELECT 1 FROM public.bodyshop_invoice_corrections k JOIN public.bodyshop_settlements s USING (repair_card_id)
    WHERE k.undone_at IS NULL AND (s.invoice_number, s.invoice_date, s.invoice_amount) IS DISTINCT FROM (k.invoice_number, k.invoice_date, k.invoice_amount)) AS ok

@@ -23,6 +23,32 @@ import {
 
 import type { ClaimIntimationAccidentData } from '../src/lib/api/claimIntimationForm.ts'
 import { claimIntimationProblems, savedPoliceCase, savedThirdParty, tmiByHandReasons } from '../src/lib/claimIntimationTmi.ts'
+import { CLAIM_FORM_MAPS, claimFormValues, findClaimFormMap, formDate } from '../supabase/functions/_shared/claimFormMaps.ts'
+
+// 0) Insurer's own claim forms
+assert.equal(formDate('2026-12-30'), '30/12/2026')
+assert.equal(formDate('02-01-2025'), '02/01/2025')
+assert.equal(formDate('5-Mar-2024'), '05/03/2024')
+assert.equal(formDate('12/2024'), '12/2024')
+assert.equal(await findClaimFormMap(new Uint8Array([1, 2, 3])), null, 'an unknown or changed form gets no positions')
+{
+  const values = (over: object) => claimFormValues({
+    application_no: 'CI-1', reg_no: 'RJ14AB1234', insurer_display_name: 'ACKO',
+    rc_data: { owner_name: 'Ramesh Sharma', class: 'Motor Car(Lmv)', present_address: 'Tonk Road' },
+    accident_data: buildEmptyAccidentData({ accident_time: '00:05', driver_name: 'Suresh', customer_mobile: '9876543210', ...over }),
+  })
+  const v = values({})
+  for (const map of Object.values(CLAIM_FORM_MAPS)) {
+    for (const item of map.items) assert.ok(item.key in v, `${map.insurer}: ${item.key} has no value`)
+  }
+  assert.deepEqual([v.accident_time12, v.is_am, v.is_pm], ['12:05', 'X', ''])
+  assert.deepEqual([values({ accident_time: '12:30' }).accident_time12, values({ accident_time: '12:30' }).is_pm], ['12:30', 'X'])
+  assert.deepEqual([values({ accident_time: '' }).is_am, values({ accident_time: '' }).is_pm], ['', ''])
+  assert.deepEqual([v.police_yes, v.police_no, v.third_party_no, v.is_own_damage], ['', '', '', ''], 'unanswered is not No')
+  assert.deepEqual([v.driver_name, v.driver_address, v.driver_mobile], ['SURESH', '', ''], 'owner details are not given for another driver')
+  assert.equal(values({ police_case: 'no', police_fir_no: '1/26' }).fir_no, '')
+  assert.equal(values({ driver_same_as_owner: true, driver_name: '' }).driver_mobile, '9876543210')
+}
 
 // 1) Registration normalization & formatting
 assert.equal(normalizeRegNo(' rj-14 ab 1234 '), 'RJ14AB1234')
