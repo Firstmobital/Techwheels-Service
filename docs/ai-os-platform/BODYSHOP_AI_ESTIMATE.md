@@ -152,6 +152,7 @@ These replace what this page says elsewhere about 10 photos and receiving photos
 ## Defaults until the owner says otherwise
 
 - Approve: the advisor the car is allotted to (`sa_employee_code` linked to the login), admins and `approver_user_ids`, any amount; a bodyshop manager up to Rs. 50,000 (`manager_limit`). Owner's decision, 31 Dec 2026, DBL-0383.
+- "New photos: AI makes it again" (DBL-0385, steps 2 to 4, for a person who can approve): the car goes back to step 2, amount and customer's OK are cleared, photos and video open again (`needs_staff`), and staff send it to the AI. The approved version stays in `bodyshop_ai_estimate_versions`.
 - "Print to check" on the estimate screen prints the draft before approval, marked "DRAFT - NOT APPROVED". Nothing is saved by it.
 - The PDF is the format of the DMS "Estimate" print (owner's sample, 31 Dec 2026), one template for EV and PV. Labour stands under "Extra chrg" as in the DMS. The customer's address is printed only from an RC in the customer's name; unknown values stay empty.
 - Possible hidden damage is **inside** the estimate total (owner's decision, 28 Dec 2026, DBL-0331): one parts list and one labour list, its lines are marked on the screen (not on the PDF, whose format is fixed since DBL-0383); `possible_total` says how much of the total it is.
