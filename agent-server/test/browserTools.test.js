@@ -761,3 +761,14 @@ test("a New Job Card click the DMS refused is told as refused to our own models,
   r = await run("Self-Hosted AI / Ollama", []); assert.match(r.first, /Recorded: job_card/); assert.match(r.second, /already recorded/);
   r = await run("Cursor", alert); assert.match(r.first, /Recorded: job_card/); assert.match(r.second, /already recorded/);
 });
+
+test("our own models see input fields called textbox, and whether they are empty; other providers see the page's own words", async () => {
+  const elements = ['[0-1] text "Registration No."', '[0-2] text "SR #" value="SR-1" (readonly)', '[0-3] button "Search:Go"', '[0-4] combobox "Status"'];
+  const view = async (provider) => {
+    const clientFactory = () => ({ ...fakeClient({}).factory(), snapshot: async () => ({ url: "u", title: "t", frames: [{ frame: 0, elements, text: "Search" }] }) });
+    return (await browserTools({ agent: { ...AGENT, provider }, cfg: CFG, store: {}, clientFactory }).find((t) => t.name === "browser_snapshot").execute({})).content;
+  };
+  const own = await view("Self-Hosted AI / Ollama");
+  for (const l of ['[0-1] textbox "Registration No." (empty)', '[0-2] textbox "SR #" value="SR-1" (readonly)', elements[2], elements[3]]) assert.ok(own.includes(l), l);
+  const other = await view("Cursor"); for (const l of elements) assert.ok(other.includes(l), l);
+});

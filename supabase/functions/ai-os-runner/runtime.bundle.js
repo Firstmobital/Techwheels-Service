@@ -2138,6 +2138,7 @@ function reuseSignedInPage(currentUrl, target, startUrl = "") {
   const isStart = startUrl && String(target || startUrl) === startUrl || START_PATHS.has(want.pathname.replace(/\/+$/, "")) && (!cmd || /^start$/i.test(cmd));
   return !!isStart;
 }
+var plainFields = (snap) => ({ ...snap, frames: (snap.frames || []).map((f) => ({ ...f, elements: (f.elements || []).map((l) => l.replace(/^(\[\d+-\d+\]) (?:text|tel|email|number) (".*)$/s, (_m, ref, rest) => `${ref} textbox ${rest}${/" value="/.test(rest) ? "" : " (empty)"}`)) })) });
 function formatSnapshot(snap, limit = clip2) {
   const head = [`URL: ${snap.url}`, `Title: ${snap.title}`, snap.pages > 1 ? `Open pages: ${snap.pages} (browser_switch_page to change)` : "", ...(snap.dialogs || []).map((d) => `Dialog (${d.action}): ${d.message}`), snap.note ? `Note: ${snap.note}` : ""].filter(Boolean);
   const body = (snap.frames || []).map((f) => `--- frame ${f.frame}${f.frame ? ` (${f.url})` : ""}
@@ -2354,14 +2355,14 @@ Take a new browser_snapshot before using element refs again.`;
     },
     {
       name: "browser_snapshot",
-      description: `Read the current page: URL, title, any dialogs, the clickable/editable elements with ${isSelfHosted(agent) ? "their ref in brackets in front (text, textbox and combobox entries ARE the input fields: type into that ref)" : "refs like [0-12]"}, and the visible text. Refs change when the page changes.`,
+      description: `Read the current page: URL, title, any dialogs, the clickable/editable elements with ${isSelfHosted(agent) ? "their ref in brackets in front (textbox and combobox entries are the input fields)" : "refs like [0-12]"}, and the visible text. Refs change when the page changes.`,
       input_schema: { type: "object", additionalProperties: false, properties: {} },
       operation: op,
       execute: () => run2(async () => {
         await client.open(id, { allowedHosts: policy.allowedHosts });
         const snap = await client.snapshot(id, { full: isSelfHosted(agent) });
         const recovered = await noteBusy(snap, "the page stayed busy for two snapshots");
-        return recovered || { content: formatSnapshot(snap, textLimit(agent)) };
+        return recovered || { content: formatSnapshot(isSelfHosted(agent) ? plainFields(snap) : snap, textLimit(agent)) };
       })
     },
     {
