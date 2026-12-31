@@ -11,6 +11,10 @@ const EMPTY = /^no (search )?results|^no (matching )?records?/i;
 
 export class LovError extends Error {}
 
+// Questions the DMS asks when a choice is made (seen for Service Type "Accident", 31 Dec 2026). Each is only a reminder
+// to the user; with Cancel the DMS takes the choice back. Nothing else is ever answered with OK here.
+export const LOV_REMINDERS = ["kindly ensure to re-check correct contact details of this customer"];
+
 // Where the field is: its cell (list row) or itself (form). Never a data-twref, a redraw drops that.
 function place(ref) {
   const el = document.querySelector(`[data-twref="${CSS.escape(ref)}"]`);

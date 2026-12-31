@@ -33,3 +33,7 @@ finish their running tasks (up to 13 minutes) and the browser server signs out. 
 
 Cause of the warnings of 30 Dec 2026: the browser server was replaced by a deploy one second after an employee clicked New; the reopened
 browser loaded the last page and so opened a second session. "Recover browser" and a sign-out that was never checked did the same.
+
+### The question behind "Accident" (31 Dec 2026)
+
+When Service Type "Accident" is picked, the DMS asks "Kindly Ensure to re-check correct contact details of this Customer (Contact No & Email id)…". With Cancel it takes the choice back, and the save then says "'Service Type' is a required field". The pick list step answers this one reminder with OK (`LOV_REMINDERS` in `browser-host/src/lov.js`) and tells the employee, who writes it in the report. Every other question is still answered with Cancel, and the error names it.
