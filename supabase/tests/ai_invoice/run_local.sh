@@ -13,6 +13,8 @@ run supabase/tests/ai_invoice/00_stub.sql
 run "$M"; run "$M" # safe to re-run
 N=supabase/migrations/20261232080000_bodyshop_ai_invoice_tracker_facts_DBL_0381.sql
 run "$N"; run "$N"
+P=supabase/migrations/20261232094000_bodyshop_ai_invoice_pv_insurers_DBL_0384.sql
+run "$P"; run "$P"
 run supabase/tests/ai_invoice/10_ai_invoice.test.sql
 echo "ok  AI invoice"
 run supabase/sql_checks/rollback/bodyshop_ai_invoice_tracker_facts_rollback_DBL_0381.sql

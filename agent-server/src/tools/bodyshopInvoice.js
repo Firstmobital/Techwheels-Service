@@ -205,7 +205,7 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
       let number = card.invoices[0]?.Invoice_Number || null;
       if (card.invoices.length > 1) staff(`The DMS has ${card.invoices.length} live invoices on this job card. Please check them.`);
       if (!number && card.other_invoice_rows) staff("The DMS shows an unfinished invoice on this job card. Please check it.");
-      const billOk = () => (insurance ? card.bill.gstin === ins.gstin && card.bill.payment === "CREDIT" && (card.bill.account || "").startsWith(`${ins.account} C/O `) : !!card.bill.contact && !card.bill.account);
+      const billOk = () => (insurance ? card.bill.gstin === ins.gstin && card.bill.payment === "CREDIT" && / C\/O \S/.test(card.bill.account || "") && insurerFor([ins], card.bill.account.split(" C/O ")[0]) === ins : !!card.bill.contact && !card.bill.account);
       if (!number) {
         const qcDone = card.qc.some((q) => q.TM_Sub_Type === "Repair QC" && q.Status === "Done");
         if (!qcDone && live) later("Repair QC is not done in the DMS yet.");
