@@ -230,6 +230,7 @@ export function evEstimateTools({ agent, cfg, store, task, clientFactory = creat
             if (clock() > end) break;
             const r = await jobCodes({ code: a.code(), desc: a.desc }, car.family);
             const rows = r.rows.filter(a.keep);
+            if (rows.length) (run.looked ||= new Set()).add(a.label.replace(/^paint /i, ""));
             known.jobs.set(key(a.label), `${a.label}:\n${rows.map((x) => JSON.stringify(isAmount(x) ? { job_code: x.code, name: x.desc, amount: x.billing, sac: x.sac } : { job_code: x.code, name: x.desc, hours: x.billing, sac: x.sac })).join("\n") || "no job code found"}${r.more ? "\n(there are more rows: search with more words if the right one is missing)" : ""}`);
           }
         });
