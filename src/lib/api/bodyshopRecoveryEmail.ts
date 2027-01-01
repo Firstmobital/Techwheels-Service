@@ -181,6 +181,9 @@ export const fetchRecoveryBulkStatus = () => bulkRpc<RecoveryBulkStatus>('bodysh
 export const listRecoveryReplies = (cardIds?: number[]) =>
   bulkRpc<RecoveryReply[]>('bodyshop_recovery_replies_list', { p_card_ids: cardIds ?? null })
 
+/** A person still has to look at it. */
+export const replyIsOpen = (r: RecoveryReply) => Boolean(r.attention && !r.handled_at)
+
 /** Answers the insurer's mail in the same conversation. */
 export async function answerRecoveryReply(input: {
   replyId: number

@@ -1,5 +1,21 @@
 # Project Handbook Change Log
 
+## 2027-01-01 (A payment confirmed in an insurer's reply is posted on the case, DBL-0399; replies on the outstanding list)
+
+- Owner's decision: when the insurer's reply says it has paid, the payment is posted on that case by itself, within a minute after the mail is read. Without a date in the mail, the date of the mail is used. It can be undone in the Payment Inbox like any other.
+- Left for a person, with the reason on the case: sender outside the insurer's own domain, more than what is due, no DO amount, the same UTR or amount already on a file, or one total for several UTRs that does not work out exactly.
+- Off switch: `recovery_reply_post` in `insurance_recon_settings`.
+- "Insurance Company Outstanding" has a "Mail replies" button and a column with the replies per company.
+- Data/schema change: Yes (DBL-0399).
+
+## 2027-01-01 (Replies with UTR and amount go to the Payment Inbox, DBL-0398)
+
+- An insurer's reply with UTR and amount now goes to the Payment Inbox also when the mail has no payment date, the case has no claim number, or the figures stand in the attached file.
+- These wait for a person: the 6 am run and "Clear matches" leave them out. A UTR that is already in the inbox is not added again.
+- One total beside several UTRs (Bajaj) is never used for each UTR. Only when one UTR is new and the rest is exactly the GST of the payment we know, it goes in as that GST.
+- Still left to staff: senders outside the insurer's own mail domain, and UTRs without an amount.
+- Data/schema change: Yes (DBL-0398).
+
 ## 2026-12-31 (AI OS: no artificial limits for employees on our own AI servers, DBL-0394)
 
 - What changed: for provider "Self-Hosted AI / Ollama" there is no limit on turns, tool calls, task time, answer time, answer length, instructions, knowledge or page text. Context follows the model. A task stops only when cancelled, when it goes round in circles, or for a real fault, and says which.

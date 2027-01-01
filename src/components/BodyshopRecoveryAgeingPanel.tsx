@@ -17,6 +17,7 @@ import { RecoveryReplyList } from './BodyshopRecoveryReplies'
 import {
   listRecoveryEmailSummaries,
   listRecoveryReplies,
+  replyIsOpen,
   type RecoveryReply,
   type RecoveryEmailSummary,
 } from '../lib/api/bodyshopRecoveryEmail'
@@ -97,7 +98,8 @@ export function BodyshopRecoveryAgeingPanel({
   const [exporting, setExporting] = useState<'summary' | 'detail' | null>(null)
   const [emailCard, setEmailCard] = useState<{ id: number; jobCardNo: string } | null>(null)
   const [caseReplies, setCaseReplies] = useState<RecoveryReply[]>([])
-  const [bulkEmail, setBulkEmail] = useState(false)
+  const [allReplies, setAllReplies] = useState<RecoveryReply[]>([])
+  const [mailDialog, setMailDialog] = useState<{ tab: 'send' | 'replies'; only?: { label: string; cardIds: number[] } } | null>(null)
   const [emailSummaries, setEmailSummaries] = useState<Map<number, RecoveryEmailSummary>>(new Map())
 
   const mergedRecoveryRows = useMemo(() => {
@@ -233,6 +235,31 @@ export function BodyshopRecoveryAgeingPanel({
   }, [canSendRecoveryEmail, drill, party, drillCases])
   useEffect(loadCaseReplies, [loadCaseReplies])
 
+  // For the counts on the list; read again when the mail window or a company's cases are closed.
+  useEffect(() => {
+    if (!canSendRecoveryEmail || party !== 'insurance' || mailDialog || drill) return
+    let live = true
+    listRecoveryReplies()
+      .then((x) => live && setAllReplies(x))
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [canSendRecoveryEmail, party, mailDialog, drill])
+  const showReplies = Boolean(canSendRecoveryEmail) && party === 'insurance'
+  const repliesByCompany = useMemo(() => {
+    const out = new Map<string, { cardIds: number[]; all: number; open: number }>()
+    if (!showReplies) return out
+    for (const row of summaryRows) {
+      const cardIds = recoveryAgeingCasesForDrill(partyFilteredCases, 'insurance', row.key, 'total').map((c) => c.repair_card_id)
+      const ids = new Set(cardIds)
+      const own = allReplies.filter((x) => ids.has(x.repair_card_id))
+      out.set(row.key, { cardIds, all: own.length, open: own.filter(replyIsOpen).length })
+    }
+    return out
+  }, [showReplies, summaryRows, partyFilteredCases, allReplies])
+  const openReplies = allReplies.filter(replyIsOpen).length
+
   function toggleSort(key: RecoveryAgeingSortKey) {
     if (sortKey === key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
     else {
@@ -356,10 +383,15 @@ export function BodyshopRecoveryAgeingPanel({
         >
           Insurance Company Outstanding
         </button>
-        {canSendRecoveryEmail && party === 'insurance' ? (
-          <button type="button" className="btn brx-recov-bulk__open" disabled={loadingRecovery || enrichLoading || !enrichment} onClick={() => setBulkEmail(true)}>
-            Email insurance companies
-          </button>
+        {showReplies ? (
+          <div className="brx-recov-bulk__open">
+            <button type="button" className="btn" onClick={() => setMailDialog({ tab: 'replies' })}>
+              Mail replies ({allReplies.length}){openReplies ? ` · ${openReplies} to check` : ''}
+            </button>
+            <button type="button" className="btn" disabled={loadingRecovery || enrichLoading || !enrichment} onClick={() => setMailDialog({ tab: 'send' })}>
+              Email insurance companies
+            </button>
+          </div>
         ) : null}
       </div>
 
@@ -471,6 +503,7 @@ export function BodyshopRecoveryAgeingPanel({
                       JC Count
                     </button>
                   </th>
+                  {showReplies ? <th>Mail Replies</th> : null}
                   {RECOVERY_AGEING_BUCKET_DEFS.map((def) => (
                     <th key={def.key}>
                       <button type="button" className="brx-recov-ageing__sort" onClick={() => toggleSort(def.key)}>
@@ -491,6 +524,22 @@ export function BodyshopRecoveryAgeingPanel({
                     <td className="brx-recov-ageing__sticky-col">{r.label}</td>
                     {party === 'customer' ? <td>{r.mobile || '—'}</td> : null}
                     <td>{r.jc_count}</td>
+                    {showReplies ? (
+                      <td>
+                        {repliesByCompany.get(r.key)?.all ? (
+                          <button
+                            type="button"
+                            className="brx-recov-ageing__link"
+                            onClick={() => setMailDialog({ tab: 'replies', only: { label: r.label, cardIds: repliesByCompany.get(r.key)!.cardIds } })}
+                          >
+                            {repliesByCompany.get(r.key)!.all}
+                            {repliesByCompany.get(r.key)!.open ? ` · ${repliesByCompany.get(r.key)!.open} to check` : ''}
+                          </button>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                    ) : null}
                     {RECOVERY_AGEING_BUCKET_DEFS.map((def) => {
                       const amt = r.buckets[def.key]
                       const warn =
@@ -550,6 +599,7 @@ export function BodyshopRecoveryAgeingPanel({
                   <td>
                     <strong>{jcCount}</strong>
                   </td>
+                  {showReplies ? <td /> : null}
                   {RECOVERY_AGEING_BUCKET_DEFS.map((def) => (
                     <td key={def.key}>
                       <strong>{inr(bucketTotals[def.key])}</strong>
@@ -716,11 +766,13 @@ export function BodyshopRecoveryAgeingPanel({
         </div>
       ) : null}
 
-      {bulkEmail ? (
+      {mailDialog ? (
         <BodyshopRecoveryBulkEmailDialog
+          startTab={mailDialog.tab}
+          only={mailDialog.only}
           cardIds={bulkCardIds}
           filtered={branch !== 'all' || insurer !== BODYSHOP_INSURER_FILTER_ALL || search.trim() !== ''}
-          onClose={() => setBulkEmail(false)}
+          onClose={() => setMailDialog(null)}
         />
       ) : null}
 
