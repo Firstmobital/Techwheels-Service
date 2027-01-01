@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2027-01-01 (A payment confirmed in an insurer's reply is posted on the case, DBL-0399; replies on the outstanding list)
+
+- Owner's decision: when the insurer's reply says it has paid, the payment is posted on that case by itself, within a minute after the mail is read. Without a date in the mail, the date of the mail is used. It can be undone in the Payment Inbox like any other.
+- Left for a person, with the reason on the case: sender outside the insurer's own domain, more than what is due, no DO amount, the same UTR or amount already on a file, or one total for several UTRs that does not work out exactly.
+- Off switch: `recovery_reply_post` in `insurance_recon_settings`.
+- "Insurance Company Outstanding" has a "Mail replies" button and a column with the replies per company.
+- Data/schema change: Yes (DBL-0399).
+
 ## 2027-01-01 (Replies with UTR and amount go to the Payment Inbox, DBL-0398)
 
 - An insurer's reply with UTR and amount now goes to the Payment Inbox also when the mail has no payment date, the case has no claim number, or the figures stand in the attached file.
