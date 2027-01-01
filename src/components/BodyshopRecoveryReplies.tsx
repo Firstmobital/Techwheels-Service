@@ -4,6 +4,7 @@ import {
   answerRecoveryReply,
   listRecoveryReplies,
   markRecoveryReplyHandled,
+  replyIsOpen,
   type RecoveryReply,
 } from '../lib/api/bodyshopRecoveryEmail'
 
@@ -31,7 +32,7 @@ function ReplyItem({ r, onChanged }: { r: RecoveryReply; onChanged: () => void }
   const [attachInvoice, setAttachInvoice] = useState(false)
   const [busy, setBusy] = useState(false)
   const [flash, setFlash] = useState<{ ok: boolean; msg: string } | null>(null)
-  const open = Boolean(r.attention && !r.handled_at)
+  const open = replyIsOpen(r)
   const lines = (r.excerpt ?? '').split('\n').map((l) => l.trim()).filter(Boolean)
   const long = lines.length > 5 || lines.join(' ').length > 450
 

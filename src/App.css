@@ -2444,6 +2444,11 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   margin-top: 0.25rem;
 }
 .brx-recov-bulk__open {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.brx-recov-bulk__open > .btn {
   border: 1px solid currentColor;
 }
 .brx-recov-bulk__ask {

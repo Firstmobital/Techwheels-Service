@@ -4,6 +4,7 @@ import {
   listRecoveryReplies,
   previewRecoveryBulk,
   queueRecoveryBulk,
+  replyIsOpen,
   stopRecoveryBulk,
   type RecoveryBulkRow,
   type RecoveryBulkStatus,
@@ -20,11 +21,15 @@ type Props = {
   /** Open insurance cases under the page's branch, insurer and search filters. */
   cardIds: number[]
   filtered: boolean
+  startTab?: 'send' | 'replies'
+  /** Show the replies of these cases first. */
+  only?: { label: string; cardIds: number[] }
   onClose: () => void
 }
 
-export function BodyshopRecoveryBulkEmailDialog({ cardIds, filtered, onClose }: Props) {
-  const [tab, setTab] = useState<'send' | 'replies'>('send')
+export function BodyshopRecoveryBulkEmailDialog({ cardIds, filtered, startTab = 'send', only, onClose }: Props) {
+  const [tab, setTab] = useState<'send' | 'replies'>(startTab)
+  const [narrow, setNarrow] = useState(Boolean(only))
   const [above, setAbove] = useState<number | null>(null)
   const [preview, setPreview] = useState<{ above: number; rows: RecoveryBulkRow[] } | null>(null)
   const [status, setStatus] = useState<RecoveryBulkStatus | null>(null)
@@ -32,11 +37,12 @@ export function BodyshopRecoveryBulkEmailDialog({ cardIds, filtered, onClose }: 
   const [busy, setBusy] = useState(false)
   const [flash, setFlash] = useState<{ ok: boolean; msg: string } | null>(null)
 
+  const onlyIds = narrow ? only?.cardIds : undefined
   const refresh = useCallback(async () => {
-    const [s, r] = await Promise.all([fetchRecoveryBulkStatus(), listRecoveryReplies()])
+    const [s, r] = await Promise.all([fetchRecoveryBulkStatus(), listRecoveryReplies(onlyIds)])
     setStatus(s)
     setReplies(r)
-  }, [])
+  }, [onlyIds])
 
   useEffect(() => {
     let live = true
@@ -73,7 +79,7 @@ export function BodyshopRecoveryBulkEmailDialog({ cardIds, filtered, onClose }: 
     }
   }, [preview, above])
   const loadingPreview = above != null && preview?.above !== above
-  const open = (replies ?? []).filter((r) => r.attention && !r.handled_at).length
+  const open = (replies ?? []).filter(replyIsOpen).length
 
   async function run(action: () => Promise<string>) {
     setBusy(true)
@@ -185,7 +191,17 @@ export function BodyshopRecoveryBulkEmailDialog({ cardIds, filtered, onClose }: 
           ) : replies.length === 0 ? (
             <p className="brx-settle-status">No replies yet. New replies appear here a few minutes after they arrive.</p>
           ) : (
-            <RecoveryReplyList rows={replies} onChanged={() => void refresh().catch((e) => setFlash({ ok: false, msg: message(e) }))} />
+            <>
+              {narrow && only ? (
+                <p>
+                  <strong>{only.label}</strong> · {replies.length} replies ·{' '}
+                  <button type="button" className="brx-recov-ageing__link" onClick={() => setNarrow(false)}>
+                    Show all companies
+                  </button>
+                </p>
+              ) : null}
+              <RecoveryReplyList rows={replies} onChanged={() => void refresh().catch((e) => setFlash({ ok: false, msg: message(e) }))} />
+            </>
           )}
         </div>
         <div className="modal__foot">
