@@ -301,6 +301,7 @@ export function createServer(cfg, store, overrides = {}) {
         every(2000, "provider ops", () => agentHost.tick(), work);
         every(60_000, "host publish", () => agentHost.publish(), { idleMs: 110_000 }); // the CRM shows a host offline after 3 minutes
         every(30 * 60_000, "account checks", () => agentHost.recheckAll());
+        every(5 * 60_000, "missing CLIs", () => agentHost.redetectMissing());
         every(10 * 60_000, "account cleanup", () => agentHost.collectGarbage());
         // Persistent browsers: staff commands, live view and session state.
         const b = cfg.env?.AI_OS_BROWSER_URL && cfg.env?.BROWSER_HOST_TOKEN ? { url: cfg.env.AI_OS_BROWSER_URL.replace(/\/$/, ""), token: cfg.env.BROWSER_HOST_TOKEN } : null;

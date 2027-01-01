@@ -35,4 +35,7 @@ AI OS never uses the CRM's own AI keys. Agents run on **AI OS provider accounts*
   setup in `deploy/agent-host`): the official CLIs (Claude Code, Codex, Gemini CLI,
   Cursor, GitHub Copilot, OpenCode) signed in with the person's provider account,
   or a pasted token/key. Many accounts per provider, each in its own home under
-  `/data/accounts`. Code is in `src/runtimes/`.
+  `/data/accounts`. Code is in `src/runtimes/`. A CLI not found at startup is
+  looked for again every 5 minutes; when it answers, the host row is published
+  and its accounts are re-checked. The log tells "version check timed out" from
+  "binary not found", once per reason.

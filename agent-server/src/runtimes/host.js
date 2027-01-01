@@ -56,13 +56,13 @@ export function runProcess(file, args, { env, cwd, stdin = null, timeoutMs = 60_
     if (signal?.aborted) { setImmediate(onAbort); } else signal?.addEventListener?.("abort", onAbort, { once: true });
     child.stdout.on("data", (c) => { if (stdout.length < maxBytes) stdout += c; });
     child.stderr.on("data", (c) => { if (stderr.length < 64 * 1024) stderr += c; });
-    child.on("error", (err) => end({ code: null, error: err.code === "ENOENT" ? `${file} is not installed on this host` : err.message }));
+    child.on("error", (err) => end({ code: null, missing: err.code === "ENOENT", error: err.code === "ENOENT" ? `${file} is not installed on this host` : err.message }));
     child.on("close", (code) => end({ code }));
     if (stdin != null) child.stdin.end(stdin); else child.stdin.end();
   });
 }
 
-export function createAgentHost({ cfg: _cfg, store, env = process.env, spawnImpl = spawn, profiles = PROFILES, dataDir, log = console }) {
+export function createAgentHost({ cfg: _cfg, store, env = process.env, spawnImpl = spawn, profiles = PROFILES, dataDir, log = console, versionTimeoutMs = 20_000 }) {
   const root = ensureDir(dataDir || env.AI_OS_HOST_DATA || "/data");
   const accountsDir = ensureDir(path.join(root, "accounts"));
   const workspacesDir = ensureDir(path.join(root, "workspaces"));
@@ -71,6 +71,9 @@ export function createAgentHost({ cfg: _cfg, store, env = process.env, spawnImpl
   let hostId = null;
   let key = null;
   let runtimes = {};
+  let stopping = false;
+  const notFoundWhy = new Map(); // runtime → the reason last logged, so a retry repeats nothing
+  const cameBack = new Set(); // runtimes found again whose accounts are not re-checked yet
 
   function readOrCreate(file, make) {
     try { return fs.readFileSync(file, "utf8").trim(); } catch { /* new */ }
@@ -101,18 +104,52 @@ export function createAgentHost({ cfg: _cfg, store, env = process.env, spawnImpl
     return (args, opts = {}) => runProcess(pr.bin, args, { env: envFor(account, p), cwd: p.home, spawnImpl, ...opts });
   }
 
+  async function detectRuntime(id) {
+    const pr = profiles[id];
+    // Under the data volume, not /tmp: the container's /tmp is noexec and
+    // some CLIs (Copilot) unpack and load native addons into their home.
+    const tmp = fs.mkdtempSync(path.join(ensureDir(path.join(root, "tmp")), "aios-ver-"));
+    const clean = () => fs.rmSync(tmp, { recursive: true, force: true });
+    const r = await runProcess(pr.bin, pr.versionArgs, { env: { ...base, HOME: tmp }, cwd: tmp, timeoutMs: versionTimeoutMs, spawnImpl });
+    // A CLI that timed out may still be writing there until it is killed.
+    try { clean(); } catch { /* again below */ }
+    if (r.timedOut) setTimeout(() => { try { clean(); } catch { /* best effort */ } }, 5000).unref();
+    if (r.code === 0) {
+      notFoundWhy.delete(id);
+      return { installed: true, version: (r.stdout || "").trim().split("\n")[0]?.slice(0, 60) || null };
+    }
+    const why = r.missing ? "binary not found"
+      : r.timedOut ? `version check timed out after ${versionTimeoutMs / 1000}s (the CLI may be installed)`
+        : `version check failed: ${(r.error || r.tail || `exit code ${r.code}`).slice(0, 200)}`;
+    const kind = r.missing ? "missing" : r.timedOut ? "timeout" : "error";
+    if (notFoundWhy.get(id) !== kind) {
+      notFoundWhy.set(id, kind);
+      log.warn?.(`[agent-host] ${id} (${pr.bin}) not available: ${why}`);
+    }
+    return { installed: false };
+  }
+
   async function detectRuntimes() {
-    const out = {};
-    await Promise.all(Object.entries(profiles).map(async ([id, pr]) => {
-      // Under the data volume, not /tmp: the container's /tmp is noexec and
-      // some CLIs (Copilot) unpack and load native addons into their home.
-      const tmp = fs.mkdtempSync(path.join(ensureDir(path.join(root, "tmp")), "aios-ver-"));
-      const r = await runProcess(pr.bin, pr.versionArgs, { env: { ...base, HOME: tmp }, cwd: tmp, timeoutMs: 20_000, spawnImpl });
-      fs.rmSync(tmp, { recursive: true, force: true });
-      const version = (r.stdout || "").trim().split("\n")[0]?.slice(0, 60) || null;
-      out[id] = r.code === 0 ? { installed: true, version } : { installed: false };
-    }));
-    return out;
+    return Object.fromEntries(await Promise.all(Object.keys(profiles).map(async (id) => [id, await detectRuntime(id)])));
+  }
+
+  // A CLI missed at startup (e.g. too slow while the machine booted) is looked
+  // for again. CLIs already found are left alone. One at a time: running tasks
+  // share this machine.
+  async function redetectMissing() {
+    for (const id of Object.keys(profiles)) {
+      if (stopping) return;
+      if (runtimes[id]?.installed) continue;
+      const found = await detectRuntime(id);
+      if (!found.installed) continue;
+      runtimes = { ...runtimes, [id]: found };
+      cameBack.add(id);
+      log.log?.(`[agent-host] ${id} ${found.version} found again`);
+    }
+    if (!cameBack.size || stopping) return; // never "online" after the host said offline
+    await publish();
+    await recheck((a) => cameBack.has(a.runtime));
+    cameBack.clear(); // kept when the database failed above: the next pass tries again
   }
 
   async function publish(status = "online") {
@@ -346,8 +383,10 @@ export function createAgentHost({ cfg: _cfg, store, env = process.env, spawnImpl
   }
 
   // Periodic sign-in checks (no prompt, no cost).
-  async function recheckAll() {
+  const recheckAll = () => recheck(() => true);
+  async function recheck(wanted) {
     for (const a of await store.listHostAccounts(hostId)) {
+      if (!wanted(a)) continue;
       if (["signing_in", "signed_out", "pending"].includes(a.status)) continue;
       const st = await checkAccount(a);
       if (st.status !== a.status || (st.identity && st.identity !== a.identity)) await saveStatus(a, st);
@@ -356,13 +395,13 @@ export function createAgentHost({ cfg: _cfg, store, env = process.env, spawnImpl
   }
 
   return {
-    init, tick, publish, collectGarbage, recheckAll, runTurn, detectRuntimes,
+    init, tick, publish, collectGarbage, recheckAll, redetectMissing, runTurn, detectRuntimes,
     get hostId() { return hostId; },
     get busy() { return inflight.size > 0; }, // provider work or a sign-in in progress
     get keyId() { return key?.keyId; },
     get runtimes() { return runtimes; },
     remember,
-    cancelAll(reason = "Host stopping") { for (const h of active.values()) h.cancel(reason); },
+    cancelAll(reason = "Host stopping") { stopping = true; for (const h of active.values()) h.cancel(reason); },
     openFor,
   };
 }

@@ -8356,6 +8356,7 @@ function createServer(cfg, store, overrides = {}) {
         every(2e3, "provider ops", () => agentHost.tick(), work);
         every(6e4, "host publish", () => agentHost.publish(), { idleMs: 11e4 });
         every(30 * 6e4, "account checks", () => agentHost.recheckAll());
+        every(5 * 6e4, "missing CLIs", () => agentHost.redetectMissing());
         every(10 * 6e4, "account cleanup", () => agentHost.collectGarbage());
         const b = cfg.env?.AI_OS_BROWSER_URL && cfg.env?.BROWSER_HOST_TOKEN ? { url: cfg.env.AI_OS_BROWSER_URL.replace(/\/$/, ""), token: cfg.env.BROWSER_HOST_TOKEN } : null;
         if (b && store.client) {

@@ -1,5 +1,14 @@
 # Project Handbook Change Log
 
+## 2027-01-01 (AI OS agent host: a CLI missed at startup is found again)
+
+- What changed: the agent host looks every 5 minutes for the agent CLIs it did not find at startup. When one answers, the host row is published and that provider's accounts are checked again. CLIs already found are not touched.
+- What changed: the log tells "version check timed out" from "binary not found", once per reason.
+- Why: after the VM reboot on 2026-12-31 Cursor and Copilot were marked not installed (likely a timeout under boot load), and the Cursor account stayed "failed" for 13 hours.
+- Status: not deployed. It works once the agent host image is rebuilt. The `ai-os-runner` bundle is rebuilt only to match the source; it does not use this code.
+- Impacted files: `agent-server/src/runtimes/host.js`, `agent-server/src/index.js`, `supabase/functions/ai-os-runner/runtime.bundle.js`.
+- Data/schema change: No.
+
 ## 2026-12-31 (AI OS: no artificial limits for employees on our own AI servers, DBL-0394)
 
 - What changed: for provider "Self-Hosted AI / Ollama" there is no limit on turns, tool calls, task time, answer time, answer length, instructions, knowledge or page text. Context follows the model. A task stops only when cancelled, when it goes round in circles, or for a real fault, and says which.
