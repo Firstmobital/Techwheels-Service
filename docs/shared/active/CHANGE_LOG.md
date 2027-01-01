@@ -1,5 +1,13 @@
 # Project Handbook Change Log
 
+## 2027-01-01 (Replies with UTR and amount go to the Payment Inbox, DBL-0398)
+
+- An insurer's reply with UTR and amount now goes to the Payment Inbox also when the mail has no payment date, the case has no claim number, or the figures stand in the attached file.
+- These wait for a person: the 6 am run and "Clear matches" leave them out. A UTR that is already in the inbox is not added again.
+- One total beside several UTRs (Bajaj) is never used for each UTR. Only when one UTR is new and the rest is exactly the GST of the payment we know, it goes in as that GST.
+- Still left to staff: senders outside the insurer's own mail domain, and UTRs without an amount.
+- Data/schema change: Yes (DBL-0398).
+
 ## 2026-12-31 (AI OS: no artificial limits for employees on our own AI servers, DBL-0394)
 
 - What changed: for provider "Self-Hosted AI / Ollama" there is no limit on turns, tool calls, task time, answer time, answer length, instructions, knowledge or page text. Context follows the model. A task stops only when cancelled, when it goes round in circles, or for a real fault, and says which.

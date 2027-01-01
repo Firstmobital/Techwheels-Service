@@ -14,7 +14,7 @@ export type ReplyJob = {
   invoice_no: string | null
   files: ReplyFile[]
 }
-export type Payment = { kind: 'main' | 'gst'; net: number | null; gst: number | null; tds: number | null; utr: string | null; paid_on: string | null; sure: boolean }
+export type Payment = { kind: 'main' | 'gst'; net: number | null; gst: number | null; tds: number | null; utr: string | null; paid_on: string | null; sure: boolean; basis: 'text' | 'file' | null }
 export type Found = { excerpt: string; outcome: string; summary: string; expected_on: string | null; needs: string[]; payments: Payment[] }
 
 const OUTCOMES = ['paid', 'in_process', 'needs_documents', 'rejected', 'wrong_address', 'acknowledged', 'other']
@@ -32,6 +32,7 @@ outcome:
  "acknowledged"    only an automatic receipt or ticket number
  "other"           anything else
 payments: only transfers already made for OUR claim or vehicle, each one once. Not our outstanding amount, not a liability or approved amount without a transfer, not other claims.
+If one amount stands beside several UTRs, give each UTR with that same amount.
 If the GST was transferred separately, that transfer has kind "gst" and its amount in "net".
 
 Reply ONLY with JSON:
@@ -115,22 +116,29 @@ export function cleanReply(raw: unknown, j: ReplyJob): Found {
   const outcome = OUTCOMES.includes(String(r.outcome)) ? String(r.outcome) : 'other'
   const seen = new Set<string>()
   const payments: Payment[] = []
-  for (const x of outcome === 'paid' && Array.isArray(r.payments) ? r.payments.slice(0, 6) : []) {
+  const list = (outcome === 'paid' && Array.isArray(r.payments) ? r.payments.slice(0, 6) : []) as Record<string, unknown>[]
+  // One total beside several UTRs: every UTR carries it, and the database knows it is the total (DBL-0398).
+  const nets = new Set(list.map((x) => money(x?.net)).filter((n) => n !== null))
+  const only = nets.size === 1 ? [...nets][0] : null
+  for (const x of list) {
     const p = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>
     const utr = text(p.utr, 40).toUpperCase().replace(/[^0-9A-Z]/g, '') || null
-    const net = money(p.net)
+    const net = money(p.net) ?? (utr ? only : null)
     const kind = p.kind === 'gst' ? 'gst' : 'main'
     if (!utr && !net) continue
     const key = `${utr}|${net}`
     if (seen.has(key)) continue
     seen.add(key)
-    const paid_on = day(p.paid_on)
+    const read_on = day(p.paid_on)
     const gst = kind === 'main' ? money(p.gst) : null
     const tds = kind === 'main' ? money(p.tds) : null
-    // Money is only passed on when every figure of it stands in the new text itself.
-    const sure = Boolean(utr && utr.length >= 10 && (utr.match(/\d/g) ?? []).length >= 6 && packed.includes(utr) && net && hasMoney(hay, net) &&
-      paid_on && hasDay(hay, paid_on) && (gst === null || hasMoney(hay, gst)) && (tds === null || hasMoney(hay, tds)))
-    payments.push({ kind, net, gst, tds, utr, paid_on, sure })
+    // UTR and every figure stand in the new text itself. "sure" needs the date there too: only that may be posted without a person.
+    const real = Boolean(utr && utr.length >= 10 && (utr.match(/\d/g) ?? []).length >= 6 && net)
+    const inText = real && packed.includes(utr!) && hasMoney(hay, net!) && (gst === null || hasMoney(hay, gst)) && (tds === null || hasMoney(hay, tds))
+    const dated = Boolean(read_on && hasDay(hay, read_on))
+    const basis = inText ? 'text' : real && filesToRead(j).length ? 'file' : null
+    const paid_on = basis === 'text' && !dated ? null : read_on
+    payments.push({ kind, net, gst, tds, utr, paid_on, sure: inText && dated, basis })
   }
   const needs = (Array.isArray(r.needs) ? r.needs : []).map((n) => text(n, 200)).filter(Boolean).slice(0, 8)
   return { excerpt: excerpt(j), outcome, summary: text(r.summary, 400), expected_on: day(r.expected_on), needs, payments }

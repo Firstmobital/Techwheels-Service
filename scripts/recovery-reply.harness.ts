@@ -17,6 +17,15 @@ assert.equal(read('Paid Rs.12,345.50 on 12-05-2026 UTR SBIN123456789012').sure, 
 assert.equal(read('Paid Rs.112,345.50 on 05-12-2026 UTR SBIN123456789012').sure, false, 'another amount')
 assert.equal(read('Paid Rs.12,345.50 on 05-12-2026').sure, false, 'made-up UTR')
 assert.equal(read('Paid Rs.12,345.50 on 05-12-2026 UTR SBIN123456789012', { ...pay, tds: 99 }).sure, false, 'TDS not in the mail')
+// without a date it still goes to the Payment Inbox, for a person
+const undated = read('claim amount of ₹{12,345.50} credited. UTR No: {SBIN123456789012}')
+assert.deepEqual([undated.sure, undated.basis, undated.paid_on], [false, 'text', null])
+assert.equal(read('Paid Rs.12,345.50 on 05-12-2026').basis, null, 'made-up UTR, no file')
+const total = cleanReply({ outcome: 'paid', payments: [{ net: 41013, utr: 'SCBLN52026110900643817' }, { net: null, utr: 'SCBLN52026121900692281' }] },
+  job('Final Payment Amount: INR 41,013\nUTR Number 1: SCBLN52026110900643817\nUTR Number 2: SCBLN52026121900692281')).payments
+assert.deepEqual(total.map((p) => [p.net, p.basis]), [[41013, 'text'], [41013, 'text']], 'one total beside two UTRs')
+const pdf = cleanReply({ outcome: 'paid', payments: [pay] }, job('FYA', { files: [{ name: 'a.pdf', type: 'application/pdf', bytes: 9000, bucket: 'b', path: 'p' }] })).payments[0]
+assert.deepEqual([pdf.sure, pdf.basis, pdf.paid_on], [false, 'file', '2026-12-05'])
 // our own figures, quoted below the answer, prove nothing
 assert.equal(read('Paid on 05-12-2026 UTR SBIN123456789012\n\nOn Mon, 29 Dec 2026 at 18:23, Techwheels <b@g.com> wrote:\n> Outstanding Amount: 12,345.50').sure, false)
 assert.equal(newestPart('Hello\nFrom: x\nold').trim(), 'Hello')

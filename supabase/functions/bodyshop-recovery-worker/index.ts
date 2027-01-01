@@ -110,7 +110,7 @@ async function readReply(j: ReplyJob) {
 
 async function readReplies(): Promise<number> {
   const jobs = ((await rpc('bodyshop_recovery_reply_take')) ?? []) as ReplyJob[]
-  await Promise.all(jobs.map(async (j) => {
+  const done = await Promise.all(jobs.map(async (j) => {
     let found: unknown = {}
     let problem: string | null = null
     try {
@@ -119,8 +119,12 @@ async function readReplies(): Promise<number> {
       problem = why(e)
       console.error('recovery reply', j.id, problem)
     }
-    await rpc('bodyshop_recovery_reply_finish', { p_id: j.id, p_found: found, p_error: problem })
+    return { p_id: j.id, p_found: found, p_error: problem }
   }))
+  // One after the other: two mails can name the same payment. One must not stop the others.
+  let failed: unknown = null
+  for (const d of done) await rpc('bodyshop_recovery_reply_finish', d).catch((e) => { failed = e })
+  if (failed) throw failed
   return jobs.length
 }
 
