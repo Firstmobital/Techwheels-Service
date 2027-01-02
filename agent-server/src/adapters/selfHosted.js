@@ -16,7 +16,7 @@ export const UNAVAILABLE = new Set(["server_offline", "server_lost", "queue_full
 const TEXT = {
   server_offline: "is offline", server_lost: "stopped answering", server_timeout: "did not finish in time",
   queue_full: "has too many requests waiting", queue_timeout: "stayed busy for too long", gateway_offline: "cannot be reached: the private AI gateway is down",
-  model_loop: "is repeating itself without end", too_large: "was not asked: the request is larger than the memory of the AI gateway", no_memory: "does not have enough free memory for this model",
+  model_loop: "is repeating itself without end", bad_call: "wrote a tool call that cannot be read", too_large: "was not asked: the request is larger than the memory of the AI gateway", no_memory: "does not have enough free memory for this model",
   endpoint_refused: "is not in the authorised inference network", unauthorized: "refused: the AI gateway does not know this runner",
 };
 
@@ -34,7 +34,7 @@ const KIND = {
   queue_full: "queue", queue_timeout: "queue",
   server_offline: "network", server_lost: "network", gateway_offline: "network",
   server_timeout: "gateway_limit", too_large: "gateway_limit", endpoint_refused: "setup", unauthorized: "setup",
-  too_long: "context_full", thought_too_long: "context_full", no_memory: "memory", model_loop: "model", bad_reply: "model",
+  too_long: "context_full", thought_too_long: "context_full", no_memory: "memory", model_loop: "model", bad_call: "model", bad_reply: "model",
 };
 // An answer, and its wait in the queue, may take as long as they take: the gateway then makes no timer at all.
 export const NO_LIMIT = "none";
@@ -145,7 +145,8 @@ export function toOllamaMessages(system, transcript) {
   for (const e of transcript) {
     if (e.role === "user") out.push({ role: "user", content: e.text, ...(e.images?.length ? { images: e.images.map((i) => i.data) } : {}) });
     else if (e.role === "assistant") {
-      out.push({ role: "assistant", content: e.text || "", ...(e.tool_calls?.length ? { tool_calls: e.tool_calls.map((c) => ({ id: c.id, function: { name: c.name, arguments: c.input || {} } })) } : {}) });
+      // Between tool calls these models build on their own earlier thinking; without it they forget their plan.
+      out.push({ role: "assistant", content: e.text || "", ...(e.raw?.ollama_thinking ? { thinking: e.raw.ollama_thinking } : {}), ...(e.tool_calls?.length ? { tool_calls: e.tool_calls.map((c) => ({ id: c.id, function: { name: c.name, arguments: c.input || {} } })) } : {}) });
     } else if (e.role === "tool") {
       for (const r of e.results) out.push({ role: "tool", tool_name: r.name, tool_call_id: r.id, content: r.is_error ? `ERROR: ${r.content}` : String(r.content) });
       if (e.note) out.push({ role: "user", content: e.note });
@@ -187,11 +188,13 @@ export function contextFor(server, model, caps, need, held = 0) {
   const most = modelLimit(server, model, caps);
   if (server.context_auto === false) return most;
   let c = FIRST_STEP;
-  while (c < need + Math.max(4096, need / 4)) c *= 2;
+  // Small steps: context that is not needed pushes the model out of the graphics card and makes every answer slower.
+  while (c < need + Math.max(4096, need / 4)) c += c < 32768 ? 8192 : 16384;
   return Math.min(most, Math.max(c, held));
 }
 
 const TOO_LONG = /exceeds? (the )?(available |maximum |model'?s )?context|context (length|window|size)|prompt is too long|input length/i;
+const BAD_CALL = /error parsing tool call|failed to parse (tool|function) call/i;
 const NO_MEMORY = /more system memory|out of memory|(unable|failed) to allocate|insufficient memory|not enough memory/i;
 
 // ── Watching a running answer ────────────────────────────────────────────────
@@ -318,6 +321,7 @@ async function ollamaTurn(client, server, { model, caps, system, transcript, too
         held = 0;
         continue;
       }
+      if (BAD_CALL.test(problem)) throw full("bad_call", problem.slice(0, 200));
       if (TOO_LONG.test(problem)) { if (ctx < most) { held = ctx * 2; continue; } throw tooLong(); }
       throw new InferenceError("bad_reply", server.label, { status: r.status, detail: r.status === 404 ? `model ${model} is not installed` : `HTTP ${r.status}${problem ? `: ${problem.slice(0, 200)}` : ""}` });
     }
@@ -336,6 +340,7 @@ async function ollamaTurn(client, server, { model, caps, system, transcript, too
         if (typeof input === "string") { try { input = JSON.parse(input); } catch { input = { __invalid_json: input }; } }
         return { id: c.id || `call_${crypto.randomUUID().slice(0, 12)}`, name: String(c.function?.name || ""), input };
       }),
+      ...(enableThink && j.message.thinking ? { raw: { ollama_thinking: String(j.message.thinking) } } : {}),
       stop: j.done_reason === "length" ? "max_tokens" : j.message.tool_calls?.length ? "tool_use" : "end",
       model: j.model || model,
       context: ctx, tokenRatio: j.prompt_eval_count > 1000 ? Math.min(1.5, Math.max(0.3, (j.prompt_eval_count / guess) * 1.03)) : undefined,

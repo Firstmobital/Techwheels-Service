@@ -343,3 +343,11 @@ test("settings checks for the employee form", () => {
   assert.match(validateAgentSecurity({ ...base, provider: "Claude Code" }).join(), /AI OS agent host/);
   assert.match(validateAgentSecurity({ ...base, engine_config: { response_schema: [] } }).join(), /JSON Schema/);
 });
+
+test("an employee with long tasks can start at the context size it needs; never more than the model holds", async () => {
+  for (const [start, want] of [[undefined, 8192], [32768, 32768], [999999, 40960]]) {
+    const f = fakeOllama();
+    const { run } = await setup(f, { agent: { engine_config: start ? { start_context: start } : {} }, account: { context_auto: true } });
+    assert.equal((await run()).status, "completed"); assert.equal(chats(f).at(-1).options.num_ctx, want);
+  }
+});

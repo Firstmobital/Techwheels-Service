@@ -9,6 +9,34 @@
 - Impacted files: `agent-server/src/runtimes/host.js`, `agent-server/src/index.js`, `supabase/functions/ai-os-runner/runtime.bundle.js`.
 - Data/schema change: No.
 
+## 2027-01-02 (AI OS: job card numbers are proven in the DMS before they are saved, for every AI provider, DBL-0400)
+
+- Why: on 2 January an AI employee found the right service request of RJ60CB4821, but reported the job card of another, old one that the DMS had selected by itself. The number was saved on Reception and had to be removed.
+- The browser tools now also give facts read from the page's own data: the selected service request, whose job card list is shown, type, status, chassis and date of each row, and whether more pages exist. The full page stays available.
+- "New" and "New Job Card" are refused while pages of the list are not read, or when the page is at another car, at a request that is not Accident, or at one that already has a job card.
+- After a report OPENED or EXISTS the program itself searches the DMS and compares registration, chassis, type, visit and job card. A wrong report goes back to the AI with what the DMS shows; when the same wrong report comes a third time the task fails and nothing is saved. A changed report starts fresh.
+- Employees on our own servers are held to this at once. For Cursor and other providers it only watches and logs (`job_card.mismatch`, `job_card.unverified`, `job_card.would_block`) until `ai_os_settings.job_card_proof` is `enforce`, so their work does not change before the check is proven.
+- Order: browser host, then runners (each works with the old version of the other), then the check is seen working in the real EV and PV DMS, then DBL-0400.
+- DBL-0400 (not applied yet): Reception takes a number only with this proof, and the switch goes to `enforce`. Way back at once: set it to `observe`.
+- Simulator: long unsorted lists, an old selected row, wrong kilometres, missing Gate In, another open request, an interruption; each run gives a verdict.
+- Impacted files: `browser-host/src/lists.js`, `siebel.js`, `pool.js`, `agent-server/src/pageFacts.js`, `jobCardProof.js`, `harness.js`, `tools/browser.js`, `scripts/aiOs/job-card-benchmark/`.
+
+## 2027-01-01 (A payment confirmed in an insurer's reply is posted on the case, DBL-0399; replies on the outstanding list)
+
+- Owner's decision: when the insurer's reply says it has paid, the payment is posted on that case by itself, within a minute after the mail is read. Without a date in the mail, the date of the mail is used. It can be undone in the Payment Inbox like any other.
+- Left for a person, with the reason on the case: sender outside the insurer's own domain, more than what is due, no DO amount, the same UTR or amount already on a file, or one total for several UTRs that does not work out exactly.
+- Off switch: `recovery_reply_post` in `insurance_recon_settings`.
+- "Insurance Company Outstanding" has a "Mail replies" button and a column with the replies per company.
+- Data/schema change: Yes (DBL-0399).
+
+## 2027-01-01 (Replies with UTR and amount go to the Payment Inbox, DBL-0398)
+
+- An insurer's reply with UTR and amount now goes to the Payment Inbox also when the mail has no payment date, the case has no claim number, or the figures stand in the attached file.
+- These wait for a person: the 6 am run and "Clear matches" leave them out. A UTR that is already in the inbox is not added again.
+- One total beside several UTRs (Bajaj) is never used for each UTR. Only when one UTR is new and the rest is exactly the GST of the payment we know, it goes in as that GST.
+- Still left to staff: senders outside the insurer's own mail domain, and UTRs without an amount.
+- Data/schema change: Yes (DBL-0398).
+
 ## 2026-12-31 (AI OS: no artificial limits for employees on our own AI servers, DBL-0394)
 
 - What changed: for provider "Self-Hosted AI / Ollama" there is no limit on turns, tool calls, task time, answer time, answer length, instructions, knowledge or page text. Context follows the model. A task stops only when cancelled, when it goes round in circles, or for a real fault, and says which.

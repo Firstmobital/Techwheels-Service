@@ -21,12 +21,13 @@ import { LIVE_BOOKING_CLI_TURNS } from "./stepLimit.js";
 import { isProviderLimitError, providerLimitRetryMs } from "./providerLimit.js";
 import { answerProblem } from "./adapters/selfHosted.js";
 import { dmsLoginCredential } from "./dmsBrowser.js";
+import { proofEnforced, proveJobCard } from "./jobCardProof.js";
 import { DmsWait, endedCleanly, managedDms, scriptedDms, withDmsLogin } from "./dmsLogin.js";
 import { deferMs, isEstimateInfraError } from "./estimateInfra.js";
 import { shapeInput } from "./toolInput.js";
 import { browserConfig } from "./browser/client.js";
 import { endInvoiceRun, invoiceTask, runInvoiceScript } from "./tools/bodyshopInvoice.js";
-import { answered, HELD_TEXT, heldBrowserCalls, inferenceReporter, isSelfHosted, modelView, noteBatch, recoverAnswer, textLimit, waitForServer } from "./selfHostedPolicy.js";
+import { answered, checkResult, HELD_TEXT, heldBrowserCalls, inferenceReporter, isSelfHosted, modelView, noteBatch, plainResult, recoverAnswer, textLimit, waitForServer } from "./selfHostedPolicy.js";
 
 const TERMINAL = new Set(["completed", "failed", "cancelled"]);
 const MAX_GUARDRAIL_RETRIES = 2;
@@ -809,7 +810,7 @@ async function runTaskNow(task, deps, agent) {
     const isRead = (name) => toolMap.get(name)?.operation == null || toolMap.get(name)?.operation === "read";
     const elapsed = () => priorMs + (Date.now() - started);
     let spent = agentSpend;
-    const doneResult = () => ({ turns: state.turns, cost_usd: Number((state.spent || 0).toFixed(6)) });
+    const doneResult = () => ({ ...(state.verified ? { verified: state.verified } : {}), turns: state.turns, cost_usd: Number((state.spent || 0).toFixed(6)) });
 
     for (;;) {
       if (state.final) return await finish(task, agent, deps, { status: "completed", output: state.final, result: doneResult() });
@@ -919,7 +920,7 @@ async function runTaskNow(task, deps, agent) {
       if (!toolCalls.length) {
         if (res.stop === "max_tokens" && !res.text) return await finish(task, agent, deps, { status: "failed", error: "The model ran out of output tokens." });
         const schema = agent.engine_config?.response_schema;
-        const text = String(res.text || "").trim();
+        const text = local && !schema ? plainResult(res.text).trim() : String(res.text || "").trim();
         if (!text) {
           const usedTools = transcriptUsedTools(state.transcript);
           if (!usedTools) return await finish(task, agent, deps, { status: "failed", error: "The model returned an empty response." });
@@ -972,6 +973,32 @@ async function runTaskNow(task, deps, agent) {
           }
           return await finish(task, agent, deps, { status: "failed", error: "The estimate ended without save_estimate_draft or estimate_needs_staff after several reminders." });
         }
+        // A reported job card number counts only when the program finds it in the DMS itself, whichever AI reports it.
+        // Until that is switched on for the other providers (proofEnforced), their runs are only watched.
+        const enforce = proofEnforced(settings, local);
+        const proof = schema ? null : await (deps.proveJobCard || proveJobCard)({ agent, task, answer: text, cfg: deps.cfg, store, ...(deps.wait ? { wait: deps.wait } : {}) }).catch((err) => ({ unable: clip(String(err.message || err), 250) }));
+        if (proof?.ok) {
+          state.verified = proof.ok;
+          await policyLog("job_card.verified", `Checked in the DMS: ${proof.ok.jc} is the job card of ${proof.ok.sr}.`, proof.ok);
+        } else if (proof?.wrong && enforce) {
+          await policyLog("job_card.refused", `The report was refused, the DMS says otherwise: ${proof.wrong}.`);
+          // Only the same wrong report, refused for the same reason, counts. A changed report, or a DMS that shows something new, starts fresh.
+          const key = `${(text.match(/^(SR|JC):.*$/gm) || []).join(" ")} ${proof.wrong}`;
+          const told = (state.proof_refusals ||= {}); told[key] = (told[key] || 0) + 1;
+          if (told[key] > 2 || state.turns >= maxTurns) return await finish(task, agent, deps, { status: "failed", error: `The reported job card is not right in the DMS: ${proof.wrong}. Nothing was saved.` });
+          state.transcript.push(userEntry(`[AI OS runner] Your report was checked in the DMS and refused: ${proof.wrong}. Nothing was saved and the work is not finished. The page is now at the Service Request list. Take a browser_snapshot, go on with your instructions from the search of the car, never repeat a New button that was clicked, and then give the report again with what the DMS really shows.`));
+          state.elapsed_ms = elapsed();
+          await persist();
+          continue;
+        } else if (proof) {
+          await policyLog(proof.wrong ? "job_card.mismatch" : "job_card.unverified", proof.wrong ? `Only watched, nothing was changed: the DMS says otherwise: ${proof.wrong}.` : `The reported job card could not be checked in the DMS: ${proof.unable}.`);
+        }
+        // With the proof in hand, what the employee wrote needs no second opinion.
+        const wrong = local && !schema && !proof?.ok ? checkResult(state, text, { log: policyLog }) : null;
+        if (wrong?.error) return await finish(task, agent, deps, { status: "failed", error: wrong.error });
+        if (wrong) { state.transcript.push(userEntry(wrong.note)); state.elapsed_ms = elapsed(); await persist(); continue; }
+        // A failed task is tried again by itself; an unproven number is never saved.
+        if (proof?.unable && enforce) return await finish(task, agent, deps, { status: "failed", error: `The reported job card could not be checked in the DMS: ${proof.unable}. Nothing was saved.` });
         const output = text || "(no reply)";
         if (!autoReply) return await finish(task, agent, deps, { status: "completed", output, result: doneResult(), txnId: `task:${task.id}:${seq.n + 1}` });
         // Reply to an external channel: guardrail, then approval if required.
@@ -1009,11 +1036,11 @@ async function runTaskNow(task, deps, agent) {
       // Stop before running tools if the task is no longer ours.
       state.elapsed_ms = elapsed();
       await persist();
-      const held = local ? heldBrowserCalls(toolCalls) : new Set();
+      const held = local ? heldBrowserCalls(toolCalls, state.transcript) : new Map();
       const batch = await processCalls(toolCalls.filter((c) => !held.has(c.id)), ctx);
       if (held.size) {
         batch.calls = toolCalls;
-        for (const id of held) batch.results[id] = { content: HELD_TEXT, is_error: true };
+        for (const [id, content] of held) batch.results[id] = { content, is_error: true };
       }
       if (Object.keys(batch.approvals).length || Object.keys(batch.waits).length) {
         state.batch = batch;
@@ -1022,7 +1049,7 @@ async function runTaskNow(task, deps, agent) {
         return await pause(task, agent, deps, state, Object.keys(batch.approvals).length ? "awaiting_approval" : "waiting");
       }
       // Going round in circles is what ends a task on our own servers, not a number of turns.
-      const { hint, stuck } = local ? noteBatch(state, toolCalls.filter((c) => !held.has(c.id)), batch.results, { log: policyLog }) : {};
+      const { hint, stuck } = local ? noteBatch(state, toolCalls.filter((c) => held.get(c.id) !== HELD_TEXT), batch.results, { log: policyLog }) : {};
       state.transcript.push(batchToEntry(batch, hint));
       if (stuck && !state.final) return await finish(task, agent, deps, { status: "failed", error: stuck });
       state.elapsed_ms = elapsed();

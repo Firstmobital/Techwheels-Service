@@ -23,6 +23,8 @@
 import { clip } from "../adapters/transcript.js";
 import { frameUntrusted } from "../untrusted.js";
 import { isSelfHosted, textLimit } from "../selfHostedPolicy.js";
+import { counter, factsText, isJobCardTask, jobCardBlock, ownerSr, SR_LIST } from "../pageFacts.js";
+import { proofEnforced } from "../jobCardProof.js";
 import { createBrowserClient, browserConfig } from "../browser/client.js";
 import { browserSessionId, dmsLoginCredential } from "../dmsBrowser.js";
 import { managedDms, noteClick, noteEdit, noteTyped } from "../dmsLogin.js";
@@ -152,10 +154,51 @@ export function reuseSignedInPage(currentUrl, target, startUrl = "") {
   return !!isStart;
 }
 
-export function formatSnapshot(snap, limit = clip) {
+// The page's own word for an input field is "text". Our small models read that as a label and look for "the real field".
+export const plainFields = (snap) => ({ ...snap, frames: (snap.frames || []).map((f) => ({ ...f, elements: (f.elements || []).map((l) =>
+  l.replace(/^(\[\d+-\d+\]) (?:text|tel|email|number) (".*)$/s, (_m, ref, rest) => `${ref} textbox ${rest}${/" value="/.test(rest) ? "" : " (empty)"}`)) })) });
+
+// A Siebel list shows 10 rows and says "Service Requests 1 - 10 of 10+" somewhere in a long page. Our own small models
+// overlook that and report "nothing there" from the first rows. Returns the rows shown of each list that has more than this.
+export const listRows = (snap, title) => (snap?.frames || []).flatMap((f) => [...String(f.text || "").matchAll(/((?:[A-Z][\w.#/]*\s+){0,3}[A-Z][\w.#/]*)\s+(\d+) - (\d+) of (\d+)(\+?)/g)]
+  .map((m) => ({ list: m[1].replace(/\s+/g, " "), from: +m[2], to: +m[3], of: +m[4], open: m[5] === "+", next: (f.elements || []).some((l) => /"(Next|Last) record set"/.test(l)) })))
+  .filter((x) => !title || x.list.endsWith(title));
+// The cells of a long list are left out of the elements: the text has the same values, and a page is then half as long.
+// Links stay. Once a new row was made, its own cells are shown: it is the row with a number in none of the pages read before.
+// Only the service request list above its "… record set" buttons is shortened; the lists under it stay whole.
+const SR_LINK = /^\[\d+-\d+\] link "(SR-[^"]+)"/;
+const shortList = (snap, known, made) => ({ ...snap, frames: (snap.frames || []).map((f) => {
+  const all = f.elements || []; const end = all.findIndex((l) => / record set"/.test(l));
+  if (end < 0) return f;
+  let keep = () => false;
+  if (made) {
+    const links = all.slice(0, end).flatMap((l, k) => (SR_LINK.test(l) ? [[k, SR_LINK.exec(l)[1]]] : []));
+    const at = links.findIndex(([, no]) => !known.has(no));
+    if (at < 0) return f; // the new row cannot be told apart: show everything
+    const next = links[at + 1]?.[0] ?? end;
+    keep = (k) => k >= links[at][0] - 4 && k < next;
+  }
+  return { ...f, elements: all.filter((l, k) => k >= end || keep(k) || !/^\[\d+-\d+\] (?:gridcell(?! "SR-)|grid) /.test(l)) }; // one cell per row stays, to select the row
+}) });
+// The lists under the service request list belong to the selected row, which only the page title names.
+export const selectedSr = (snap) => ownerSr(snap?.title);
+const ownerNote = (snap) => {
+  const sr = selectedSr(snap);
+  if (!sr || !listRows(snap, "Service Requests").length) return snap;
+  return { ...snap, note: [snap.note, `THE SELECTED ROW IS ${sr}. The lists under the Service Requests list (Customer Complaints, Job Card, Performed Jobs) belong to ${sr} only. For another row, click its SR number cell first, wait and take a new browser_snapshot.`].filter(Boolean).join(" ") };
+};
+const moreRows = (snap) => {
+  const cut = listRows(snap).filter((x) => x.next && (x.open || x.to < x.of));
+  if (!cut.length) return snap;
+  const say = cut.map((x) => `"${x.list}" shows only rows ${x.from} - ${x.to} of ${x.of}${x.open ? "+ (the + means: more rows exist)" : ""}`).join("; ");
+  return { ...snap, note: [snap.note, `NOT ALL ROWS ARE ON THIS PAGE. ${say}. The rows are not sorted by date: the newest can be on another page. Click "Next record set" and read each page, until the counter has no "+" and you have read up to the last row, before you decide that something does not exist.`].filter(Boolean).join(" ") };
+};
+
+// facts: what the program itself read from the page. They come first, so they are never cut off.
+export function formatSnapshot(snap, limit = clip, facts = "") {
   const head = [`URL: ${snap.url}`, `Title: ${snap.title}`, snap.pages > 1 ? `Open pages: ${snap.pages} (browser_switch_page to change)` : "", ...(snap.dialogs || []).map((d) => `Dialog (${d.action}): ${d.message}`), snap.note ? `Note: ${snap.note}` : ""].filter(Boolean);
   const body = (snap.frames || []).map((f) => `--- frame ${f.frame}${f.frame ? ` (${f.url})` : ""}\nElements:\n${f.elements.join("\n") || "(none)"}\nText:\n${f.text}`).join("\n");
-  return `${head.join("\n")}\n${frameUntrusted(limit(body, 26000), `the web page ${snap.url}`)}`;
+  return `${head.join("\n")}\n${frameUntrusted(`${facts ? `${facts}\n` : ""}${limit(body, 26000)}`, `the web page ${snap.url}`)}`;
 }
 
 export function browserTools({ agent, cfg, store, task = null, clientFactory = createBrowserClient }) {
@@ -209,6 +252,50 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
       : `An earlier ${u.kind} step for ${subject} has an uncertain outcome (${u.status}). Find it in the application and record it; if it is not there, stop and report: a person decides.`;
   };
   const after = (r) => `${r.note ? `${r.note}\n` : ""}Now at: ${r.title || ""} ${r.url || ""}${(r.dialogs || []).length ? `\nRecent dialogs: ${r.dialogs.map((d) => `${d.action} "${d.message}"`).join("; ")}` : ""}\nTake a new browser_snapshot before using element refs again.`;
+
+  // Our own small models take "recorded" for "made". When the application's own error (SBL-…) answered the click, they are
+  // told that nothing was made. The rule stays: the button works once.
+  const refusals = new Map(); // kind → the application's message
+  const refusedText = (kind) => `The application REFUSED this ${kind} click, so nothing was made: there is no number, and the result is not OPENED or EXISTS. It said: "${refusals.get(kind)}". The button is not allowed again in this run. Do what your instructions say for a refused click, with this message as the reason.`;
+
+  // The job card button works once, and our own small models sometimes skip a step before it. So their first click is
+  // answered with what the page they read still shows as missing. After one more look at the page the click goes through,
+  // whatever they decide.
+  let pageRead = null; let checkedPage;
+  const checkFirst = (name) => {
+    if (checkedPage !== undefined && checkedPage !== pageRead) return null;
+    checkedPage = pageRead;
+    const frames = plainFields(pageRead || {}).frames;
+    const empty = [...new Set(frames.flatMap((f) => f.elements).filter((l) => / (textbox|combobox) "/.test(l) && !/ value="/.test(l) && !/readonly|disabled/.test(l))
+      .map((l) => / (?:textbox|combobox) "(.*?)"/s.exec(l)?.[1]).filter(Boolean))].slice(0, 60);
+    const lists = frames.flatMap((f) => [...String(f.text || "").matchAll(/((?:\S+\s+){0,5})No Records/g)].map((m) => `"${clip(m[0].replace(/\s+/g, " "), 120)}"`)).slice(0, 10);
+    return `AI OS held this click on purpose. Nothing is wrong with the page, and the click is not used up. ${selectedSr(pageRead) ? `The page is at ${selectedSr(pageRead)}: the job card would be made for that one. ` : ""}"${name}" works only once, and the page you read last still shows:\n- Lists without a line: ${lists.join("; ") || "none"}\n- Empty fields: ${empty.join(", ") || "none"}\nWhich of these do your instructions tell you to fill or add BEFORE this click? Do those now and save. Then call browser_snapshot, see that they are there, and click "${name}" again: it will then be done.`;
+  };
+
+  // A new service request needs the whole search result: an accident SR on an unread page would be made a second time.
+  let rowsRead = new Set(); let lastRow = 0; let moreToRead = false;
+  const knownSrs = new Set(); let srMade = false; // SR numbers seen before the New click
+  const forgetRows = () => { rowsRead = new Set(); lastRow = 0; moreToRead = false; };
+  const noteRows = (snap) => {
+    const own = (snap.lists || []).find((l) => l.name === SR_LIST); const c = counter(own);
+    const x = c ? { ...c, next: own.more } : isSelfHosted(agent) ? listRows(snap, "Service Requests")[0] : null;
+    if (!x) return;
+    if (!srMade) for (const l of (snap.frames || []).flatMap((f) => f.elements || [])) if (SR_LINK.test(l)) knownSrs.add(SR_LINK.exec(l)[1]);
+    for (let k = x.from; k <= x.to; k++) rowsRead.add(k);
+    if (!x.open) lastRow = x.of;
+    moreToRead = x.next || moreToRead;
+  };
+  const unreadRows = () => {
+    if (!moreToRead || (lastRow && rowsRead.size >= lastRow)) return null;
+    return `Nothing was clicked: you have read only ${rowsRead.size} rows of the search result${lastRow ? ` of ${lastRow}` : ", and there are more"}. The service request you need may already exist on a page you have not read. Click "Next record set" (or "Previous record set") in the Service Requests list, take a browser_snapshot, and go on until you have read every row. Only then decide.`;
+  };
+
+  // For other providers than our own these two checks only watch and log until job_card_proof is "enforce" (jobCardProof.js).
+  const held = async (button, why) => {
+    const on = proofEnforced(await Promise.resolve(store.getSettings?.()).catch(() => null), false);
+    if (!on) await Promise.resolve(store.log?.({ actor_type: "runner", actor_agent: agent.id, action: "job_card.would_block", entity_type: "task", entity_id: task?.id, summary: clip(`Only watched, "${button}" was allowed: ${why}`, 480) })).catch(() => {});
+    return on;
+  };
 
   const describeForPolicy = async (ref) => {
     const d = await client.describe(id, String(ref));
@@ -357,14 +444,16 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
     },
     {
       name: "browser_snapshot",
-      description: "Read the current page: URL, title, any dialogs, the clickable/editable elements with refs like [0-12], and the visible text. Refs change when the page changes.",
+      description: `Read the current page: URL, title, any dialogs, the clickable/editable elements with ${isSelfHosted(agent) ? "their ref in brackets in front (textbox and combobox entries are the input fields)" : "refs like [0-12]"}, and the visible text. Refs change when the page changes.`,
       input_schema: { type: "object", additionalProperties: false, properties: {} },
       operation: op,
       execute: () => run(async () => {
         await client.open(id, { allowedHosts: policy.allowedHosts });
         const snap = await client.snapshot(id, { full: isSelfHosted(agent) });
+        pageRead = snap;
+        noteRows(snap);
         const recovered = await noteBusy(snap, "the page stayed busy for two snapshots");
-        return recovered || { content: formatSnapshot(snap, textLimit(agent)) };
+        return recovered || { content: formatSnapshot(isSelfHosted(agent) ? ownerNote(moreRows(plainFields(moreToRead && listRows(snap, "Service Requests").length ? shortList(snap, knownSrs, srMade) : snap))) : snap, textLimit(agent), factsText(snap, task)) };
       }),
     },
     {
@@ -387,6 +476,7 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
           if (!subject) return `"${d.name}" is a transactional step (${kind}) but this task names no subject (booking). Stop and report.`;
           if (!store.txnActive) return `"${d.name}" cannot be checked against the transaction ledger, so it was not done.`;
           const live = await store.txnActive(subject, kind).catch(() => ({ status: "unavailable" }));
+          if (live && refusals.has(kind)) return refusedText(kind);
           if (live) return recovery
             ? `A ${kind} step for ${subject} is already recorded (${live.status}). Never create a second one. If the screen shows the earlier click created nothing (auto-cancelled +, an alert, SBL-EXL-00151, not in the list), record that with booking_progress "not_created" and then try once more; otherwise continue with the existing one.`
             : kind === "service_request" && /^(pv|ev)-jc:\d+$/.test(subject)
@@ -394,6 +484,14 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
             : `A ${kind} step for ${subject} is already recorded (${live.status}). It must never be repeated: check it in the application, and ask a person to clear the ledger entry only if it truly has to be redone.`;
           const unsure = await uncertainTxn(kind);
           if (unsure) return unsure;
+          if (kind === "service_request" && unreadRows() && (isSelfHosted(agent) || (isJobCardTask(task) && await held(d.name, `only ${rowsRead.size} rows of the search result were read`)))) return unreadRows();
+          if (kind === "job_card" && isJobCardTask(task)) {
+            // Asked of the page as it is at this moment, not of the page the AI remembers.
+            const now = (await client.act(id, { action: "siebel", step: "read", all: true, allowedHosts: policy.allowedHosts }).catch(() => null))?.data;
+            const block = now?.all && jobCardBlock(now.all, now.view, task);
+            if (block && (isSelfHosted(agent) || await held(d.name, block))) return `Nothing was clicked, and the button is not used up: ${block}. Take a browser_snapshot, select the Accident service request of this task's car and go on with your instructions.`;
+          }
+          if (kind === "job_card" && isSelfHosted(agent)) return checkFirst(d.name);
         }
         return null;
       },
@@ -445,6 +543,8 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
         let r;
         try {
           noteClick(task?.id, d);
+          if (/:Go$/.test(d?.name || "")) forgetRows();
+          if (kind === "service_request") srMade = true;
           if (kind || /(:New\b|:Submit\b|:Update\b|New Job Card)/i.test(d?.name || "")) noteEdit(task?.id);
           r = await client.act(id, { action: "click", ref: String(ref), double: !!double, acceptDialog: !!accept_dialog, ...(dialogTexts.length ? { dialogTexts } : {}), allowedHosts: policy.allowedHosts });
         } catch (err) {
@@ -453,6 +553,8 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
         }
         if (entry) await store.txnFinish(entry.id, "done", { ...startDetail, url: r.url, title: r.title, dialogs: r.dialogs || [] }).catch(() => {});
         if (entry && recovery && store.bookingStep) await store.bookingStep(agent.id, subject, task?.id || null, kind, { status: "clicked", clicked: true }).catch(() => {});
+        const refused = entry && isSelfHosted(agent) && (r.dialogs || []).find((x) => x.type === "alert" && /SBL-[A-Z]{3}-\d+/.test(x.message))?.message;
+        if (refused) { refusals.set(kind, clip(String(refused).replace(/\s+/g, " "), 400)); return { content: `${after(r)}\n${refusedText(kind)}` }; }
         return { content: `${after(r)}${entry ? `\nRecorded: ${kind} for ${subject}. It will not be allowed again.${recovery ? " Read the number it shows and record it with booking_progress." : ""}` : ""}` };
       }),
     },
@@ -546,7 +648,10 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
       async authorize({ key }) { const auth = await authorised(); return auth && keyNeedsApproval(key, auth.policy.keys) ? auth : null; },
       summarize: ({ key, accept_dialog }) => `${agent.name} wants to press ${key} in its browser (this can save or submit the open record)${accept_dialog ? " and confirm the dialog it raises" : ""}.`,
       approvalPayload: ({ key }) => ({ preview: { kind: "browser_press", key } }),
-      execute: ({ key, accept_dialog }) => run(async () => ({ content: after(await client.act(id, { action: "press", key: String(key), acceptDialog: !!accept_dialog })) })),
+      execute: ({ key, accept_dialog }) => run(async () => {
+        if (/^enter$/i.test(String(key))) forgetRows(); // a new search
+        return { content: after(await client.act(id, { action: "press", key: String(key), acceptDialog: !!accept_dialog })) };
+      }),
     },
     {
       name: "browser_siebel_lov",

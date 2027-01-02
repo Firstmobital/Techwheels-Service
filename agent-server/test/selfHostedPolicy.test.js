@@ -5,7 +5,7 @@ import http from "node:http";
 import { createMemoryStore, makeAgent } from "./memoryStore.js";
 import { buildSystemPrompt, runTask } from "../src/harness.js";
 import { contextFor, createGatewayClient, endless, foldStream, forgetMemory, InferenceError, plainRefs, runTurn } from "../src/adapters/selfHosted.js";
-import { heldBrowserCalls, modelView, nextCompaction, noteStep, outlinePage } from "../src/selfHostedPolicy.js";
+import { foreignJobCard, heldBrowserCalls, madeUpNumbers, modelView, plainResult, nextCompaction, noteStep, outlinePage } from "../src/selfHostedPolicy.js";
 import { formatSnapshot } from "../src/tools/browser.js";
 import { textLimit } from "../src/selfHostedPolicy.js";
 
@@ -84,14 +84,14 @@ test("going round in circles: told, then stopped with the reason; one new result
 test("several calls in one answer: none is lost, a second browser action waits for the new page", async () => {
   const ran = [];
   const tool = (name) => async () => { ran.push(name); return { content: name }; };
-  const { t, seen } = await run(local(), (n) => (n === 1 ? ans(call("look", {}, "a"), call("browser_click", { ref: "1" }, "b"), call("browser_click", { ref: "2" }, "c"), call("browser_snapshot", {}, "d")) : done("ok")),
-    { tools: { look: tool("look"), browser_click: tool("click"), browser_snapshot: tool("snap") } });
+  const { t, seen } = await run(local(), (n) => (n === 1 ? ans(call("browser_snapshot")) : n === 2 ? ans(call("look", {}, "a"), call("browser_click", { ref: "0-1" }, "b"), call("browser_click", { ref: "0-2" }, "c"), call("browser_snapshot", {}, "d")) : done("ok")),
+    { tools: { look: tool("look"), browser_click: tool("click"), browser_snapshot: async () => { ran.push("snap"); return { content: page(1) }; } } });
   assert.equal(t.status, "completed");
-  assert.deepEqual(ran, ["look", "click", "snap"]);
+  assert.deepEqual(ran, ["snap", "look", "click", "snap"]);
   const results = seen.at(-1).transcript.at(-1).results;
   assert.deepEqual(results.map((r) => r.id), ["a", "b", "c", "d"]);
   assert.match(results[2].content, /^Not run/);
-  assert.deepEqual([...heldBrowserCalls([call("browser_wait"), call("browser_fill", {}, "x"), call("browser_press_key", {}, "y")])], ["y"]);
+  assert.deepEqual([...heldBrowserCalls([call("browser_wait"), call("browser_fill", {}, "x"), call("browser_press_key", {}, "y")]).keys()], ["y"]);
 });
 
 const page = (n) => `URL: https://dms/${n}\nTitle: Page ${n}\nBEGIN UNTRUSTED CONTENT ab\n[0-1] textbox "Chassis" value="MAT${n}"\n[0-2] button "New"\n${"filler ".repeat(500)}\nEND UNTRUSTED CONTENT ab`;
@@ -236,6 +236,7 @@ test("context follows the model: grows when full, falls back when memory is shor
   const s = { id: "x", context_auto: true, context_tokens: 8192 };
   assert.equal(contextFor(s, "m", { context: 262144 }, 1000), 8192);
   assert.equal(contextFor(s, "m", { context: 262144 }, 50_000), 65536);
+  assert.equal(contextFor(s, "m", { context: 40960 }, 12_400), 24576, "no more than needed: it costs speed");
   assert.equal(contextFor(s, "m", { context: 40960 }, 39_000), 40960);
   assert.equal(contextFor(s, "m", { context: 262144 }, 1000, 65536), 65536, "never smaller within a task");
   assert.equal(contextFor({ ...s, context_auto: false, context_tokens: 32768 }, "m", { context: 262144 }, 1000), 32768, "a person's fixed size is kept");
@@ -267,4 +268,87 @@ test("a browser ref copied with its label is understood; anything else stays as 
   assert.deepEqual(plainRefs({ name: "browser_fill_fields", input: { fields: [{ ref: "[1-2] text KM", text: "[1-2] a" }] } }).input.fields, [{ ref: "1-2", text: "[1-2] a" }]);
   const o = await ollama((_b, res) => { res.writeHead(200); end(res, { message: { content: "", tool_calls: [{ function: { name: "browser_click", arguments: { ref: "[0-30] tab Service Request" } } }] } }); });
   assert.equal((await o.turn()).toolCalls[0].input.ref, "0-30"); o.close();
+});
+
+test("a browser element is used only when it is on the newest page the model read", async () => {
+  const clicked = [];
+  const { t, seen } = await run(local(), (n) => [
+    ans(call("browser_open")), ans(call("browser_click", { ref: "0-12" })), // nothing read yet
+    ans(call("browser_snapshot")), ans(call("browser_click", { ref: "0-12" })), ans(call("browser_click", { ref: "0-2" })), // not there; there
+    ans(call("browser_click", { ref: "0-2" })), // the click may have opened another page
+    ans(call("browser_snapshot")), ans(call("browser_type", { ref: "0-1", text: "a" })), ans(call("browser_type", { ref: "0-2", text: "b" })), // typing keeps the page
+    ans(call("browser_fill_fields", { fields: [{ ref: "0-1", text: "a" }, { ref: "0-77", text: "b" }] })), done("RESULT: HOLD"),
+  ][n - 1], { tools: { browser_open: async () => ({ content: "Now at" }), browser_snapshot: async () => ({ content: page(1) }), browser_click: async (i) => { clicked.push(i.ref); return { content: "Now at" }; },
+    browser_type: async (i) => { clicked.push(i.ref); return { content: "ok" }; }, browser_fill_fields: async () => { clicked.push("fields"); return { content: "ok" }; } } });
+  assert.equal(t.status, "completed", t.error);
+  assert.deepEqual(clicked, ["0-2", "0-1", "0-2"]);
+  const said = seen.at(-1).transcript.flatMap((e) => (e.role === "tool" ? e.results : [])).filter((r) => r.is_error).map((r) => r.content);
+  assert.equal(said.length, 4); assert.match(said[0], /not read it yet/); assert.match(said[1], /no element 0-12/); assert.match(said[3], /no element 0-77/);
+});
+
+test("a RESULT with a made-up record number is refused; the employee goes on, or the task fails", async () => {
+  const tools = { browser_snapshot: async () => ({ content: 'SR-MbtPlt/JP2-2627-011623 | Open\n[0-1] link "JC-MbtPlt-JP2-2627-010961"' }) };
+  const ok = "RESULT: OPENED\nREG: RJ45CR5863\nSR: SR-MbtPlt/JP2-2627-011623\nJC: JC-MbtPlt-JP2-2627-010961\nREASON:";
+  const lie = ok.replace("010961", "011623");
+  let r = await run(local(), (n) => [ans(call("browser_snapshot")), done(lie), ans(call("browser_snapshot", { again: 1 })), done(ok)][n - 1], { tools });
+  assert.equal(r.t.status, "completed", r.t.error); assert.equal(r.t.output, ok); assert.equal(r.acts("answer.refused").length, 1);
+  assert.match(r.seen.at(-1).transcript.findLast((e) => e.role === "user").text, /refused: JC-MbtPlt-JP2-2627-011623/);
+  r = await run(local(), (n) => (n === 1 ? ans(call("browser_snapshot")) : done(lie)), { tools });
+  assert.equal(r.t.status, "failed"); assert.match(r.t.error, /JC-MbtPlt-JP2-2627-011623/); assert.equal(r.seen.length, 4);
+  // A part of a real number is not a real number; the task's own numbers and plain answers are fine.
+  const tr = [{ role: "user", text: "Find SR-MbtPlt/JP2-2627-011623" }, { role: "user", text: "[AI OS runner] JC-X-9999" }];
+  assert.deepEqual(madeUpNumbers(tr, "RESULT: OPENED\nSR: SR-MbtPlt/JP2-2627-011623\nREASON: JC-X-9999 SR-MbtPlt/JP2-2627-0116"), ["JC-X-9999", "SR-MbtPlt/JP2-2627-0116"]);
+  assert.deepEqual(madeUpNumbers(tr, "RESULT: HOLD\nJC:\nREASON: could not find JC-X-9999"), []);
+  assert.deepEqual(madeUpNumbers(tr, "RESULT: HOLD\nJC: JC-X-9999\nREASON:"), ["JC-X-9999"]);
+  assert.deepEqual(madeUpNumbers(tr, "I read about JC-Z-12345."), []);
+});
+
+test("an unreadable tool call is asked again without doing anything; the task fails only when it goes on", async () => {
+  const o = await ollama((_b, res) => { res.writeHead(500); res.end(JSON.stringify({ error: "error parsing tool call: raw='{\"ref\"}', err=invalid character '}' after object key" })); });
+  await assert.rejects(o.turn(), (e) => e.code === "bad_call" && e.kind === "model"); assert.equal(o.got.length, 1); o.close();
+  const bad = () => { throw new InferenceError("bad_call", "S"); };
+  let r = await run(local(), (n) => (n === 1 ? ans(call("look")) : n <= 6 ? bad() : done("ok")), { tools: { look: async () => ({ content: "ok" }) } });
+  assert.equal(r.t.status, "completed", r.t.error); assert.match(JSON.stringify(r.seen.at(-1).transcript), /not valid JSON/);
+  r = await run(local(), bad); assert.equal(r.t.status, "failed"); assert.match(r.t.error, /cannot be read/); assert.equal(r.seen.length, 6);
+});
+
+test("a thinking model gets its own earlier thinking back during the task; other models get nothing new", async () => {
+  const caps = { server_info: { models: { m: { chat: true, tools: true, thinking: true, context: 40960 } } } };
+  const reply = (_b, res) => { res.writeHead(200); line(res, { message: { thinking: "first ACR, " }, done: false }); end(res, { message: { content: "", thinking: "then save", tool_calls: [{ function: { name: "look", arguments: {} } }] } }); };
+  const o = await ollama(reply);
+  const a = await o.turn({ thinking: true }, caps); assert.equal(a.raw.ollama_thinking, "first ACR, then save");
+  await o.turn({ thinking: true, transcript: [{ role: "user", text: "go" }, { role: "assistant", text: "", tool_calls: a.toolCalls, raw: a.raw }, { role: "tool", results: [{ id: "1", name: "look", content: "x" }] }] }, caps);
+  assert.equal(o.got.at(-1).body.messages[2].thinking, "first ACR, then save");
+  assert.equal((await o.turn({}, caps)).raw, undefined); o.close();
+  const t = [{ role: "assistant", text: "", tool_calls: [], raw: a.raw }, { role: "tool", results: [] }, { role: "assistant", text: "", tool_calls: [], raw: a.raw }];
+  assert.deepEqual(modelView(t, { before: 2, level: 1 }).map((e) => !!e.raw), [false, false, true]);
+});
+
+test("a RESULT written in bold or as a list is read as what it says; other texts stay as they are", async () => {
+  const plain = "All done.\n\nRESULT: OPENED\nSR: SR-MbtPlt/JP2-2627-1\nJC:\nSIGNED_OUT: yes\nREASON: saved, 2 * 3";
+  assert.equal(plainResult("All done.\n\n**RESULT:** OPENED\n- **SR**: `SR-MbtPlt/JP2-2627-1`\n**JC:**\n**SIGNED_OUT: yes**\n* REASON: saved, 2 * 3"), plain);
+  assert.equal(plainResult(plain), plain);
+  const other = "**NOTE:** 3 cars\n- **SR**: none"; assert.equal(plainResult(other), other);
+  const r = await run(local(), () => done("**RESULT:** HOLD\n**REASON:** x")); assert.equal(r.t.output, "RESULT: HOLD\nREASON: x");
+});
+
+test("a job card counts only when it was read as the one of the reported service request", async () => {
+  // As on 2 Jan 2027: the page is at the first row (an old visit); today's row has no job card yet.
+  const list = (at, jc) => `URL: u\nTitle: Service Request Field Service Details: ${at}\nText:\nSR-MbtPlt/JP1-2425-008581 Accident Closed Workshop SR-MbtPlt/JP1-2627-013175 Accident Open Customer Complaints 1 - 1 of 1 Job Card 1 - 1 of 1 New Job Card ${jc}`;
+  const old = list("SR-MbtPlt/JP1-2425-008581", "JC-MbtPlt-JP1-2425-007661");
+  const say = (jc) => `RESULT: EXISTS\nREG: RJ60CB4821\nSR: SR-MbtPlt/JP1-2627-013175\nJC: ${jc}\nREASON:`;
+  const wrong = say("JC-MbtPlt-JP1-2425-007661"); const right = say("JC-MbtPlt-JP1-2627-012345");
+  const tr = (...pages) => pages.map((content) => ({ role: "tool", results: [{ content }] }));
+  assert.equal(foreignJobCard(tr(old), wrong).owner, "SR-MbtPlt/JP1-2425-008581");
+  const own = list("SR-MbtPlt/JP1-2627-013175", "JC-MbtPlt-JP1-2627-012345");
+  assert.equal(foreignJobCard(tr(old, own), right), null); assert.ok(foreignJobCard(tr(old, own), wrong));
+  // EV: the list has a job card column, so the row itself is proof. A page without an SR in its title proves nothing either way.
+  const row = "Title: Service Request Field Service Details: SR-MbtPlt/JP1-2425-008581\nSR-MbtPlt/JP1-2627-013175 Accident Open JC-MbtPlt-JP1-2627-012345 SR-MbtPlt/JP1-2526-000001";
+  assert.equal(foreignJobCard(tr(row), right), null); assert.equal(foreignJobCard(tr("JC-MbtPlt-JP1-2425-007661"), wrong), null);
+  assert.equal(foreignJobCard(tr(old), "RESULT: HOLD\nSR: SR-MbtPlt/JP1-2627-013175\nJC: JC-MbtPlt-JP1-2425-007661"), null);
+  let page = old; const tools = { browser_snapshot: async () => ({ content: page }) };
+  let r = await run(local(), (n) => { if (n === 3) page = own; return [ans(call("browser_snapshot")), done(wrong), ans(call("browser_snapshot", { again: 1 })), done(right)][n - 1]; }, { tools });
+  assert.equal(r.t.status, "completed", r.t.error); assert.equal(r.t.output, right); assert.equal(r.acts("answer.refused").length, 1);
+  page = old; r = await run(local(), (n) => (n === 1 ? ans(call("browser_snapshot")) : done(wrong)), { tools });
+  assert.equal(r.t.status, "failed"); assert.match(r.t.error, /job card of another service request/);
 });

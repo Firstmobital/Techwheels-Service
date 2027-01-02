@@ -740,3 +740,107 @@ test("the workshop start page is not reloaded while signed in, but log off is op
   assert.equal(reuseSignedInPage(`${app}?SWECmd=GotoView`, `${app}?SWECmd=Start`), true);
   assert.equal(reuseSignedInPage(`${app}?SWECmd=GotoView`, `${app}?SWECmd=Logoff`), false);
 });
+
+test("a New Job Card click the DMS refused is told as refused to our own models, and still works only once", async () => {
+  const message = "Fields are missing: Labour Rate List (SBL-EXL-00151)";
+  const run = async (provider, dialogs) => {
+    let row = null; let clicks = 0;
+    const store = { txnActive: async () => row, txnStart: async (e) => (row = { id: "t1", status: "started", ...e }), txnFinish: async (_id, status) => { row.status = status; } };
+    const agent = { ...AGENT, provider, access: { browser: { ...AGENT.access.browser, approve_texts: [], txn_actions: { "Job Card:New Job Card": "job_card" } } } };
+    const fc = fakeClient({ "0-1": { tag: "button", name: "Job Card:New Job Card" } });
+    const clientFactory = () => ({ ...fc.factory(), act: async (_id, b) => { if (b.action === "click") clicks += 1; return { url: "u", title: "t", dialogs }; } });
+    const tools = browserTools({ agent, cfg: CFG, store, task: { id: "k", input: { supervised: true, subject: "ev-jc:1" } }, clientFactory });
+    const click = tools.find((t) => t.name === "browser_click");
+    if (provider !== "Cursor") {
+      const check = await click.validate({ ref: "0-1" });
+      assert.match(check, /held this click on purpose/); await tools.find((t) => t.name === "browser_snapshot").execute({}); assert.equal(clicks, 0); assert.equal(row, null, "the one click is not used up");
+    }
+    assert.equal(await click.validate({ ref: "0-1" }), null);
+    const first = (await click.execute({ ref: "0-1" }, { approval: { id: "a", payload: { preview: { element: { name: "Job Card:New Job Card" } } } } })).content;
+    return { first, second: await click.validate({ ref: "0-1" }), clicks };
+  };
+  const alert = [{ type: "alert", action: "accepted", message }];
+  let r = await run("Self-Hosted AI / Ollama", alert);
+  assert.match(r.first, /REFUSED this job_card click/); assert.match(r.first, /Labour Rate List/); assert.doesNotMatch(r.first, /Recorded:/);
+  assert.match(r.second, /REFUSED/); assert.equal(r.clicks, 1);
+  r = await run("Self-Hosted AI / Ollama", []); assert.match(r.first, /Recorded: job_card/); assert.match(r.second, /already recorded/);
+  r = await run("Cursor", alert); assert.match(r.first, /Recorded: job_card/); assert.match(r.second, /already recorded/);
+});
+
+test("our own models see input fields called textbox, and whether they are empty; other providers see the page's own words", async () => {
+  const elements = ['[0-1] text "Registration No."', '[0-2] text "SR #" value="SR-1" (readonly)', '[0-3] button "Search:Go"', '[0-4] combobox "Status"'];
+  const view = async (provider) => {
+    const clientFactory = () => ({ ...fakeClient({}).factory(), snapshot: async () => ({ url: "u", title: "t", frames: [{ frame: 0, elements, text: "Search" }] }) });
+    return (await browserTools({ agent: { ...AGENT, provider }, cfg: CFG, store: {}, clientFactory }).find((t) => t.name === "browser_snapshot").execute({})).content;
+  };
+  const own = await view("Self-Hosted AI / Ollama");
+  for (const l of ['[0-1] textbox "Registration No." (empty)', '[0-2] textbox "SR #" value="SR-1" (readonly)', elements[2], elements[3]]) assert.ok(own.includes(l), l);
+  const other = await view("Cursor"); for (const l of elements) assert.ok(other.includes(l), l);
+});
+
+test("before the one job card click our own models are told once what the page still shows as empty", async () => {
+  const elements = ['[0-1] button "Job Card:New Job Card"', '[0-2] text "Labour Rate List"', '[0-3] text "Current KM" value="100"', '[0-4] text "Gate In Date/Time" (readonly)', '[0-5] combobox "Mode"'];
+  const agent = { ...AGENT, provider: "Self-Hosted AI / Ollama", access: { browser: { ...AGENT.access.browser, approve_texts: [], txn_actions: { "Job Card:New Job Card": "job_card" } } } };
+  const fc = fakeClient({ "0-1": { tag: "button", name: "Job Card:New Job Card" } });
+  const clientFactory = () => ({ ...fc.factory(), snapshot: async () => ({ url: "u", title: "t", frames: [{ frame: 0, elements, text: "Service Request SR-1 Customer Complaints New No Records Job Card" }] }) });
+  const tools = browserTools({ agent, cfg: CFG, store: { txnActive: async () => null }, task: { id: "k", input: { supervised: true, subject: "ev-jc:1" } }, clientFactory });
+  await tools.find((t) => t.name === "browser_snapshot").execute({});
+  const click = tools.find((t) => t.name === "browser_click");
+  for (let i = 0; i < 2; i++) { // clicking again without a new look changes nothing
+    const text = await click.validate({ ref: "0-1" });
+    assert.match(text, /Lists without a line: "[^"]*Customer Complaints New No Records"/); assert.match(text, /Empty fields: Labour Rate List, Mode\n/);
+  }
+  await tools.find((t) => t.name === "browser_snapshot").execute({});
+  assert.equal(await click.validate({ ref: "0-1" }), null);
+});
+
+test("our own models are told that a list has more rows, and cannot make a service request before they have read them all", async () => {
+  const pages = ["1 - 10 of 10+", "11 - 20 of 20+", "14 - 23 of 23"]; let page = 0;
+  const spans = ['[0-1] button "Service Requests:New"', '[0-5] gridcell "Closed"', '[0-6] link "SR-1"', '[0-2] span "Next record set"', '[0-3] span "Last record set"', '[0-4] button "Search:Go"', '[0-7] gridcell "ACR"'];
+  const setup = (provider) => {
+    const agent = { ...AGENT, provider, access: { browser: { ...AGENT.access.browser, approve_texts: [], txn_actions: { "Service Requests:New": "service_request" } } } };
+    const fc = fakeClient({ "0-1": { tag: "button", name: "Service Requests:New" }, "0-4": { tag: "button", name: "Search:Go" } });
+    const clientFactory = () => ({ ...fc.factory(), snapshot: async () => ({ url: "u", title: "t", frames: [{ frame: 0, elements: page === 2 ? [spans[0], '[0-2] span "Previous record set"'] : spans, text: `Service Request List Service Requests ${pages[page]} Generate Reports Customer Complaints 1 - 1 of 1 Customer` }] }) });
+    const tools = browserTools({ agent, cfg: CFG, store: { txnActive: async () => null }, task: { id: "k", input: { supervised: true, subject: "ev-jc:1" } }, clientFactory });
+    return { snap: async (p) => { page = p; return (await tools.find((t) => t.name === "browser_snapshot").execute({})).content; }, click: tools.find((t) => t.name === "browser_click") };
+  };
+  let t = setup("Self-Hosted AI / Ollama");
+  const text = await t.snap(0); assert.match(text, /NOT ALL ROWS ARE ON THIS PAGE\. "[^"]*Service Requests" shows only rows 1 - 10 of 10\+/); assert.doesNotMatch(text, /Customer Complaints" shows only/);
+  assert.doesNotMatch(text, /gridcell "Closed"/); assert.match(text, /gridcell "ACR"/, "the lists under it stay whole"); assert.match(text, /link "SR-1"/);
+  assert.match(await t.click.validate({ ref: "0-1" }), /read only 10 rows/);
+  assert.doesNotMatch(await t.snap(2), /NOT ALL ROWS/);
+  assert.match(await t.click.validate({ ref: "0-1" }), /read only 20 rows of the search result of 23/, "the last page alone is not enough");
+  await t.snap(1); assert.equal(await t.click.validate({ ref: "0-1" }), null);
+  await t.click.validate({ ref: "0-4" }); await t.click.execute({ ref: "0-4" }); await t.snap(0);
+  assert.match(await t.click.validate({ ref: "0-1" }), /read only 10 rows/, "a new search starts again");
+  t = setup("Cursor"); assert.doesNotMatch(await t.snap(0), /NOT ALL ROWS/); assert.equal(await t.click.validate({ ref: "0-1" }), null);
+});
+
+test("after a new service request in a long list our own models see the cells of the new row, not of the old ones", async () => {
+  const row = (no, mode) => [`gridcell "${mode}"`, `gridcell "${no}"`, `link "${no}"`, `gridcell "type of ${no}"`];
+  const page = (rows) => [...rows, 'span "Next record set"', 'gridcell "ACR"'].map((l, i) => `[0-${i + 1}] ${l}`);
+  let elements = page([...row("SR-1", "m1"), ...row("SR-2", "m2")]);
+  const agent = { ...AGENT, provider: "Self-Hosted AI / Ollama", access: { browser: { ...AGENT.access.browser, approve_texts: [], txn_actions: { "Service Requests:New": "service_request" } } } };
+  const fc = fakeClient({ "0-9": { tag: "button", name: "Service Requests:New" } });
+  const clientFactory = () => ({ ...fc.factory(), snapshot: async () => ({ url: "u", title: "t", frames: [{ frame: 0, elements, text: "Service Requests 1 - 10 of 10+ Generate" }] }) });
+  const store = { txnActive: async () => null, txnStart: async () => ({ id: "x" }), txnFinish: async () => {} };
+  const tools = browserTools({ agent, cfg: CFG, store, task: { id: "k", input: { supervised: true, subject: "ev-jc:1" } }, clientFactory });
+  const snap = async () => (await tools.find((t) => t.name === "browser_snapshot").execute({})).content; const click = tools.find((t) => t.name === "browser_click");
+  assert.doesNotMatch(await snap(), /gridcell "m1"/);
+  await click.validate({ ref: "0-9" }); await click.execute({ ref: "0-9" }, { approval: { id: "a", payload: { preview: { element: { name: "Service Requests:New" } } } } });
+  elements = page([...row("SR-1", "m1"), ...row("SR-3", "m3"), ...row("SR-2", "m2")]);
+  let text = await snap(); assert.match(text, /gridcell "m3"/); assert.match(text, /gridcell "type of SR-3"/); assert.doesNotMatch(text, /gridcell "type of SR-2"/); assert.match(text, /link "SR-2"/);
+  elements = page([...row("", "m3"), ...row("SR-1", "m1")]); // no number yet: everything is shown
+  text = await snap(); assert.match(text, /gridcell "m3"/); assert.match(text, /gridcell "m1"/);
+});
+
+test("our own models are told which row of the list the job card below belongs to", async () => {
+  const view = async (provider, title, text) => {
+    const clientFactory = () => ({ ...fakeClient({}).factory(), snapshot: async () => ({ url: "u", title, frames: [{ frame: 0, elements: [], text }] }) });
+    return (await browserTools({ agent: { ...AGENT, provider }, cfg: CFG, store: {}, clientFactory }).find((t) => t.name === "browser_snapshot").execute({})).content;
+  };
+  const title = "Service Request Field Service Details: SR-MbtPlt/JP1-2425-008581"; const text = "Service Requests 1 - 2 of 2 Generate Job Card 1 - 1 of 1 New Job Card";
+  assert.match(await view("Self-Hosted AI / Ollama", title, text), /THE SELECTED ROW IS SR-MbtPlt\/JP1-2425-008581\./);
+  assert.doesNotMatch(await view("Self-Hosted AI / Ollama", "Service Requests Home", text), /SELECTED ROW/);
+  assert.doesNotMatch(await view("Cursor", title, text), /SELECTED ROW/);
+});

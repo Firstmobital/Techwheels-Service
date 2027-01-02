@@ -19,16 +19,33 @@ export const textLimit = (agent) => (text, max) => (isSelfHosted(agent) ? (typeo
 // Nothing is dropped. But a page changes with every action, so a second action chosen before the model saw the new page
 // is answered instead of run; waiting and looking are always fine.
 const LOOKS = new Set(["browser_snapshot", "browser_wait"]);
-export function heldBrowserCalls(calls) {
-  const held = new Set();
+/** The calls of this answer that must not run: call id → what the model is told. */
+export function heldBrowserCalls(calls, transcript = []) {
+  const held = new Map();
+  const page = newestPage(transcript);
   let acted = false;
   for (const c of calls) {
     if (!String(c.name).startsWith("browser_") || LOOKS.has(c.name)) continue;
-    if (acted) held.add(c.id);
+    const blind = [c.input?.ref, ...(Array.isArray(c.input?.fields) ? c.input.fields.map((f) => f?.ref) : [])].find((r) => typeof r === "string" && !page.has(r));
+    if (acted) held.set(c.id, HELD_TEXT);
+    else if (blind !== undefined) held.set(c.id, blindText(blind, page.read));
     acted = true;
   }
   return held;
 }
+// A ref counts only when the model has read it: it is on the newest page view, and no step since then opened another page.
+// So a guessed ref never clicks on whatever happens to have that number.
+const OPENS = new Set(["browser_open", "browser_login", "browser_click", "browser_back", "browser_recover", "browser_switch_page"]);
+function newestPage(transcript) {
+  let text = null;
+  for (const e of transcript) if (e.role === "tool") for (const r of e.results || []) {
+    if (r.is_error) continue;
+    if (r.name === "browser_snapshot") text = String(r.content); else if (OPENS.has(r.name)) text = null;
+  }
+  const refs = new Set(text === null ? [] : [...text.matchAll(/^\[(\d+-\d+)\]/gm)].map((m) => m[1]));
+  return { read: text !== null, has: (r) => refs.has(r) };
+}
+const blindText = (ref, read) => `Not run: ${read ? `there is no element ${clip(ref, 40)} on the page you read last` : "the page may have changed and you have not read it yet"}. Call browser_snapshot now, find the element by its name in the list it returns, and use the number in front of it.`;
 export const HELD_TEXT = "Not run: the page may have changed after your first action in this answer. Look at the newest browser_snapshot, then make this call again if it is still right.";
 
 // ── Going round in circles ───────────────────────────────────────────────────
@@ -54,6 +71,69 @@ export function noteStep(state, call, result) {
 }
 export const stuckNote = (n, call) => `[AI OS runner] The last ${n} steps brought nothing new: the same calls gave the same results (last: ${call.name} ${clip(JSON.stringify(call.input || {}), 200)}). Do not repeat them. Read the newest page again from top to bottom, compare it with the step of your instructions you are at, and do the next step in another way. If the task cannot go on, finish with the result your instructions ask for in that case.`;
 
+// ── A result must be true ────────────────────────────────────────────────────
+// Record numbers (SR-…, JC-…, INV/…) in a RESULT answer must come from a tool or from the task. A model that made one up
+// is told so and goes on working; when it insists without doing anything new, the task fails instead of "succeeding".
+const NUMBER = /\b[A-Z]{2,}[-/][\w/-]*\d{3,}[\w/-]*/g;
+export function madeUpNumbers(transcript, answer) {
+  if (!/^RESULT:/m.test(answer || "")) return [];
+  const seen = new Set();
+  const add = (t) => { for (const m of String(t ?? "").match(NUMBER) || []) seen.add(m); };
+  for (const e of transcript) {
+    if (e.role === "tool") for (const r of e.results || []) add(r.content);
+    else if (e.role === "user" && !String(e.text).startsWith("[AI OS runner]")) add(e.text);
+  }
+  // "It is done" must be true as a whole. Any other result (HOLD, WAITING) may name a number in its reason, not as its own.
+  const claims = /^RESULT:[ \t]*(OPENED|EXISTS)\b/m.test(answer) ? answer : (answer.match(/^(SR|JC):.*$/gm) || []).join("\n");
+  return [...new Set(claims.match(NUMBER) || [])].filter((n) => !seen.has(n));
+}
+// The CRM reads "RESULT: OPENED" at the start of a line. Written as "**RESULT:** OPENED" the finished work looked
+// unfinished, and the employee was sent back to the DMS. Only the marks around the labels and values go, never a word.
+export function plainResult(answer) {
+  const LINE = /^[ \t>*_`#-]*([A-Z][A-Z_]{0,14}[A-Z])[*_`]*:[ \t*_`]*(.*?)[ \t*_`]*$/gm;
+  const text = String(answer || "");
+  return [...text.matchAll(LINE)].some((m) => m[1] === "RESULT") ? text.replace(LINE, (_l, k, v) => (v ? `${k}: ${v}` : `${k}:`)) : text;
+}
+// A DMS page shows the job card of the selected service request, and only its title names that one. So the two numbers of a
+// result must have been read together: on a page whose title names the SR, or in the SR's own row of a list.
+export function foreignJobCard(transcript, answer) {
+  if (!/^RESULT:[ \t]*(OPENED|EXISTS)\b/m.test(answer || "")) return null;
+  const sr = /^SR:[ \t]*(SR-\S+)/m.exec(answer)?.[1]; const jc = /^JC:[ \t]*(JC-\S+)/m.exec(answer)?.[1];
+  if (!sr || !jc) return null;
+  const whole = (n) => new RegExp(`(?<![\\w/-])${n.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}(?![\\w/-])`, "g");
+  let titled = false; let owner = "";
+  for (const r of transcript.flatMap((e) => (e.role === "tool" ? e.results || [] : []))) {
+    const text = String(r.content ?? ""); const at = /^Title: .*?(SR-[\w/-]+)\s*$/m.exec(text)?.[1];
+    if (at) titled = true;
+    const jcs = [...text.matchAll(whole(jc))]; if (!jcs.length) continue;
+    if (at === sr) return null;
+    for (const m of jcs) {
+      const before = text.slice(0, m.index); const last = [...before.matchAll(/SR-[\w/-]*\d/g)].at(-1);
+      if (last?.[0] === sr && !/Customer Complaints|New Job Card/.test(before.slice(last.index))) return null;
+    }
+    if (at) owner = at;
+  }
+  return titled ? { sr, jc, owner } : null;
+}
+// Told twice, a third time it ends. Only the SAME claim counts: a changed answer is the employee using what it was told.
+const claims = (state, name, key) => { const c = (state[name] ||= {}); c[key] = (c[key] || 0) + 1; return c[key]; };
+/** Checks a final answer. null: fine. { note }: the employee goes on. { error }: the task ends as failed. */
+export function checkResult(state, answer, { log }) {
+  const bad = madeUpNumbers(state.transcript, answer);
+  const other = bad.length ? null : foreignJobCard(state.transcript, answer);
+  if (other) {
+    const why = `${other.jc} was never read as the job card of ${other.sr}${other.owner ? `: on the page you read it belongs to ${other.owner}` : ""}`;
+    if (claims(state, "foreign_claims", `${other.sr} ${other.jc}`) > 2) return { error: `The employee reported a job card of another service request, also after it was told twice: ${why}. Nothing it reported counts as done.` };
+    log("answer.refused", `The answer was refused: ${why}.`);
+    return { note: `[AI OS runner] Your answer was refused: ${why}. The lists under the Service Requests list belong to the selected row, which the page title names. The work is not finished. If you signed out, sign in again. Search the car, click the SR number cell of ${other.sr}, wait, take a browser_snapshot, check that the title names ${other.sr}, and read its own Job Card list. If that list is empty, ${other.sr} has no job card yet: go on with the step of your instructions for that case.` };
+  }
+  if (!bad.length) return null;
+  const list = clip(bad.join(", "), 200);
+  if (claims(state, "made_up_claims", [...bad].sort().join(" ")) > 2) return { error: `The employee reported ${list}, but that number was never on any page or in any answer it read, also after it was told twice. Nothing it reported counts as done: check in the application what really happened before you start the task again.` };
+  log("answer.refused", `The answer was refused: ${list} was never on any page the employee read.`);
+  return { note: `[AI OS runner] Your answer was refused: ${list} was never on any page you read, so it is not real. The work is not finished. Never write a number you have not read. Call browser_snapshot, see which step of your instructions you are really at, and go on from there. Give the RESULT only after the last step; if the task cannot go on, report that result as your instructions say, and leave a number you do not have empty.` };
+}
+
 // ── When the model itself is full ────────────────────────────────────────────
 // The saved transcript always stays complete. Only what is sent to the model gets shorter, and only page views that a
 // newer view has replaced (their refs no longer work). Instructions, the task, every call the employee made, every
@@ -74,6 +154,7 @@ export function outlinePage(content) {
 export function modelView(transcript, compact, isRead = () => false) {
   if (!compact) return transcript;
   return transcript.map((e, i) => {
+    if (e.role === "assistant" && i < compact.before && e.raw?.ollama_thinking) { const { raw: _old, ...rest } = e; return rest; }
     if (e.role !== "tool" || i >= compact.before) return e;
     return { ...e, results: e.results.map((r) => {
       if (r.is_error) return r;
@@ -140,16 +221,18 @@ export function recoverAnswer(err, state, { isRead, log }) {
     log("context.compacted", "The model was full: older page views are now sent in short form, and marked as such. The task goes on from where it was.", next);
     return true;
   }
-  // The gateway ended the answer (its own limit), or the model repeated itself: the same step is tried again. The third
-  // time in a row at the same step is a real fault, and the task says which.
-  if ((err.code !== "server_timeout" && err.code !== "model_loop") || (state.broken_answers || 0) >= 2) return false;
+  // The gateway ended the answer (its own limit), the model repeated itself or its tool call was unreadable: the same step
+  // is tried again. Nothing was done in the meantime. When it goes on like that at the same step it is a real fault, and the task says which.
+  const again = { server_timeout: 2, model_loop: 2, bad_call: 5 }[err.code] || 0;
+  if ((state.broken_answers || 0) >= again) return false;
   state.broken_answers = (state.broken_answers || 0) + 1;
+  if (err.code === "bad_call" && state.broken_answers === 1) state.transcript.push(userEntry("[AI OS runner] Your last tool call was not run: its arguments were not valid JSON. Make the call again, one call only, with plain JSON arguments."));
   if (err.code === "model_loop") state.transcript.push(userEntry("[AI OS runner] Your last answer repeated itself without end and was stopped; none of it was used. Answer again, shortly: make the next tool call, or give the final answer."));
   return true;
 }
 
 // Reminders that count only while nothing moves. (Each CRM has its own; the others are simply never set.)
-const REMINDERS = ["empty_reply_nudges", "schema_retries", "job_card_footer_nudges", "estimate_finish_nudges"];
+const REMINDERS = ["empty_reply_nudges", "schema_retries", "job_card_footer_nudges", "estimate_finish_nudges", "made_up_claims"];
 /** After the tools ran. { hint }: tell the employee; { stuck }: end the task with this reason. */
 export function noteBatch(state, calls, results, { log }) {
   let hint; let stuck;

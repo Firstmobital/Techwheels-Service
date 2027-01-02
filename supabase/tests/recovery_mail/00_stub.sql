@@ -36,3 +36,11 @@ CREATE FUNCTION bodyshop_mail_list(p text) RETURNS text[] LANGUAGE sql IMMUTABLE
     FROM (SELECT lower(t.x) AS x, min(t.o) AS o FROM regexp_split_to_table(coalesce(p, ''), '[,;\s]+') WITH ORDINALITY t(x, o) WHERE t.x <> '' GROUP BY 1) s $$;
 CREATE FUNCTION bodyshop_surveyor_name_parts(p text) RETURNS text[] LANGUAGE sql IMMUTABLE AS $$
   SELECT coalesce(array_agg(w), '{}') FROM regexp_split_to_table(btrim(lower(coalesce(p, ''))), ' +') w WHERE w <> '' $$;
+
+-- the Payment Inbox: what DBL-0398 reads, and the one line of the clear matches it changes
+CREATE TABLE test_inbox (utr text, card_id integer, net_amount numeric, gst_amount numeric, tds_amount numeric);
+CREATE FUNCTION _payment_inbox_disbursement_rows() RETURNS SETOF test_inbox LANGUAGE sql STABLE AS $$ SELECT * FROM public.test_inbox $$;
+CREATE TABLE insurance_recon_events (id bigint, payload jsonb);
+CREATE TABLE test_clear (event_id bigint, what text, paid_on date, mains integer);
+CREATE FUNCTION _payment_inbox_clear_matches(p_files boolean) RETURNS SETOF bigint LANGUAGE sql STABLE AS $$
+  SELECT one.event_id FROM public.test_clear one WHERE (one.what = 'on_file' OR one.paid_on IS NOT NULL AND one.mains <= 1) $$;
