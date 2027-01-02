@@ -1,5 +1,11 @@
 # Project Handbook Change Log
 
+## 2027-01-02 (EV Accident Job Card: another km reading in the DMS means HOLD)
+
+- Owner's decision: step 2 of the instruction of "EV Accident Job Card" now also has the sentence of the PV employee: "If Current KM is already filled and is not KM, HOLD with both values: one of them is wrong."
+- Why: "Current KM must be KM" alone could be read as "overwrite it"; a model did that in the simulator.
+- Live at once, data only (`ai_control_agent_registry.instructions`, text first made in DBL-0310). Way back: remove that sentence.
+
 ## 2027-01-02 (AI OS: job card numbers are proven in the DMS before they are saved, for every AI provider, DBL-0400)
 
 - Why: on 2 January an AI employee found the right service request of RJ60CB4821, but reported the job card of another, old one that the DMS had selected by itself. The number was saved on Reception and had to be removed.
