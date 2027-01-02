@@ -10,7 +10,7 @@
 - Open: the Go Digit PDF in Settings says it is not an official Go Digit form. It should be replaced.
 - Storage: existing column `settings_insurance_companies.claim_form_field_map`, `{version, sha256, status, unit, size, items}`. The old, never used `{fields}` shape is gone.
 - Impacted files: `supabase/functions/claim-intimation-form/index.ts` (actions `form_setup_*`), `_shared/claimFormSetup.ts`, `_shared/claimFormMaps.ts`, `_shared/claimIntimationPdf.ts`, `src/components/settings/ClaimFormSetup.tsx`, `src/lib/claimForm/`, `src/pages/SettingsPage.tsx`.
-- Status: on the work branch, not live. Needs a push to main and the deploy job for `claim-intimation-form`.
+- Status: live since 2027-01-02 (edge function `claim-intimation-form` v9). The AI reading with the real key is not tested yet.
 - Data/schema change: No.
 
 ## 2027-01-02 (Claim form: SBI General's own form is filled; our own page is never put in front of an insurer's form)
