@@ -339,10 +339,22 @@ async function buildSchedulePdf(
 }
 
 /**
+ * Opens an insurer's blank form. An edited PDF can hold an old and a new copy of one object; pdf-lib would save
+ * both and the result opens nowhere, so such a file is rebuilt from its pages first.
+ */
+async function openTemplate(templateBytes: Uint8Array): Promise<PDFDocument> {
+  const doc = await PDFDocument.load(templateBytes, { ignoreEncryption: true })
+  if (!doc.context.enumerateIndirectObjects().some(([ref]) => ref.generationNumber > 0)) return doc
+  const clean = await PDFDocument.create()
+  for (const page of await clean.copyPages(doc, doc.getPageIndices())) clean.addPage(page)
+  return clean
+}
+
+/**
  * Inspect an insurer PDF template to see page sizes and whether it contains fillable AcroForm fields.
  */
 export async function inspectPdfTemplate(templateBytes: Uint8Array): Promise<PdfTemplateInspection> {
-  const doc = await PDFDocument.load(templateBytes, { ignoreEncryption: true })
+  const doc = await openTemplate(templateBytes)
   const pages = doc.getPages().map((p, index) => {
     const { width, height } = p.getSize()
     return { index, width: Math.round(width * 10) / 10, height: Math.round(height * 10) / 10 }
@@ -438,18 +450,24 @@ function drawClaimFormMap(doc: PDFDocument, map: ClaimFormMap, values: Record<st
       page.drawLine({ start: { x: x - r, y: y + r }, end: { x: x + r, y: y - r }, thickness: 1.4, color: FILL_INK })
     } else if (item.kind === 'circle') {
       page.drawEllipse({ x: item.x * u, y: top - item.y * u, xScale: 7, yScale: 5.5, borderColor: FILL_INK, borderWidth: 1.1 })
-    } else if (item.kind === 'boxes' && value.length <= item.count) {
+    } else if ((item.kind === 'boxes' && value.length <= item.count) || (item.kind === 'cells' && value.length < item.edges.length)) {
       for (let i = 0; i < value.length; i++) {
         const w = font.widthOfTextAtSize(value[i], map.size)
+        const middle = item.kind === 'boxes' ? item.x + (i + 0.5) * item.pitch : (item.edges[i] + item.edges[i + 1]) / 2
         page.drawText(value[i], {
-          x: (item.x + (i + 0.5) * item.pitch) * u - w / 2, y: top - item.y * u, size: map.size, font, color: FILL_INK,
+          x: middle * u - w / 2, y: top - item.y * u, size: map.size, font, color: FILL_INK,
         })
       }
     } else {
-      const rows: Array<[number, number, number]> = item.kind === 'text' ? item.rows : [[item.x + 3, item.y, item.pitch * item.count - 6]]
+      const rows: Array<[number, number, number]> = item.kind === 'text' ? item.rows
+        : item.kind === 'boxes' ? [[item.x + 3, item.y, item.pitch * item.count - 6]]
+        : [[item.edges[0] + 2, item.y, item.edges[item.edges.length - 1] - item.edges[0] - 4]]
       // the measured width counts kerning, the printed text does not and comes out a little wider
       const fit = fitRows(value, font, map.size, rows.map((r) => r[2] * u * 0.98))
       fit.lines.forEach((line, i) => {
+        if (item.kind === 'text' && item.cover) {
+          page.drawRectangle({ x: rows[i][0] * u - 1, y: top - rows[i][1] * u - 2.5, width: rows[i][2] * u + 1, height: map.size + 2, color: WHITE })
+        }
         if (line) page.drawText(line, { x: rows[i][0] * u, y: top - rows[i][1] * u, size: fit.size, font, color: FILL_INK })
       })
     }
@@ -472,7 +490,7 @@ export async function fillInsurerClaimFormPdf(args: {
   // reported to the user; it must not turn into a form in our own format.
   const formMap = templateBytes ? await findClaimFormMap(templateBytes) : null
   if (templateBytes && formMap) {
-    const doc = await PDFDocument.load(templateBytes, { ignoreEncryption: true })
+    const doc = await openTemplate(templateBytes)
     const font = await doc.embedFont(StandardFonts.HelveticaBold)
     removeFormFields(doc)
     const filled = drawClaimFormMap(doc, formMap, claimFormValues(payload), font)
@@ -488,7 +506,7 @@ export async function fillInsurerClaimFormPdf(args: {
   // Case A: Template PDF provided -> attempt Tier 1 (AcroForm) or Tier 2 (Coordinate Map) or Tier 3 (Schedule + Official Template)
   if (templateBytes && templateBytes.byteLength > 100) {
     try {
-      const templateDoc = await PDFDocument.load(templateBytes, { ignoreEncryption: true })
+      const templateDoc = await openTemplate(templateBytes)
       const font = await templateDoc.embedFont(StandardFonts.Helvetica)
       const bold = await templateDoc.embedFont(StandardFonts.HelveticaBold)
 

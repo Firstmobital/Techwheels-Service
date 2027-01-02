@@ -42,6 +42,16 @@ assert.equal(await findClaimFormMap(new Uint8Array([1, 2, 3])), null, 'an unknow
   for (const map of Object.values(CLAIM_FORM_MAPS)) {
     for (const item of map.items) assert.ok(item.key in v, `${map.insurer}: ${item.key} has no value`)
   }
+  assert.equal(Object.keys(CLAIM_FORM_MAPS).length, 23)
+  const full = values({
+    driver_relation: 'Neighbour', third_party: 'yes', tp_name: 'Lalu', tp_vehicle_no: 'RJ45CY2754', police_case: 'yes', police_reported: true,
+    police_fir_no: '12', police_fir_date: '2026-12-31', passengers_count: '3', customer_email: 'A.B@x.co.in',
+  })
+  assert.deepEqual([full.reg_state, full.reg_rto, full.reg_series, full.reg_number], ['RJ', '14', 'AB', '1234'])
+  assert.deepEqual([full.email_user, full.email_domain], ['a.b', 'x.co.in'])
+  assert.deepEqual([full.rel_other, full.rel_other_text, full.driver_other_person, full.driver_not_owner, full.driver_is_owner], ['X', 'NEIGHBOUR', 'X', 'X', ''])
+  assert.deepEqual([full.police_answer, full.fir_ddmmyyyy, full.tp_involved, full.tp_details], ['YES', '31122026', 'X', 'LALU, RJ45CY2754'])
+  assert.deepEqual([v.police_answer, v.tp_involved, v.tp_not_involved, v.is_parked, v.is_moving, v.rel_other], ['', '', '', '', '', ''], 'unanswered stays blank')
   assert.ok(Object.values(CLAIM_FORM_MAPS).some((m) => m.insurer === 'SBI General'))
   assert.deepEqual([values({ loss_types: ['own_damage'] }).is_accident, values({ loss_types: ['theft'] }).is_accident, v.is_accident], ['X', '', ''])
   assert.ok(hasIndianLetters('पीछे से टक्कर') && !hasIndianLetters('Hit from behind – ₹500'), 'Hindi cannot be printed on the form')
