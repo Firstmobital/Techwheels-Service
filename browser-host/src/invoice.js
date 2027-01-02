@@ -303,6 +303,28 @@ const OPS = {
     const free = (loc) => keep.reduce((l, k) => l.filter({ hasNot: page.locator(`xpath=.//td[contains(@id,"_l_TM_Remarks") and normalize-space(@title)=${JSON.stringify(squash(k.remarks).replace(/"/g, ""))} and ../td[contains(@id,"_l_TM_Job_Code_Picked") and @title=${JSON.stringify(String(k.code))}]]`) }), loc);
     let added = false;
     await liveLines(page);
+    // No labour at all (a bill with parts only): every open line is not required, none is made.
+    if (!(Number(amount) > 0) && !(customer > 0)) {
+      const rest = () => page.locator("tr.jqgrow:visible").filter({ has: page.locator('td[id$="_l_TM_Job_Code_Picked"][title]:not([title=""])') }).filter({ hasNot: page.locator('td[id$="_l_Status"][title^="Cancel"], td[id$="_l_Status"][title^="cancel"]') }).filter({ hasNot: page.locator('td[id$="_l_TM_Billing_Type"][title="UPDATION"]') });
+      const left = free(rest());
+      for (let i = await left.count(); i > 0 && (await left.count()); i--) {
+        const row = await pinned(page, left);
+        await selectRow(page, row);
+        await cellWrite(page, row, "Status", "Cancelled-NotRequired");
+        await save(page);
+      }
+      if (await left.count()) fail("The DMS did not keep a labour line as not required.");
+      // A line that was added later waits for an answer even when it is cancelled. Nobody is charged for it: rejected.
+      const asked = page.locator("tr.jqgrow:visible").filter({ has: page.locator('td[id$="_l_TM_Additional_JC_Status"][title="Requested"]') });
+      for (let i = await asked.count(); i > 0 && (await asked.count()); i--) {
+        const row = await pinned(page, asked);
+        await selectRow(page, row);
+        await cellWrite(page, row, "TM_Additional_JC_Comment", "Line not required, no labour charged");
+        await cellWrite(page, row, "TM_Additional_JC_Status", "Rejected");
+        await save(page);
+      }
+      if (await asked.count()) fail("The DMS did not keep the rejected labour line.");
+    } else {
     // Only a cancelled line is left: EV lets it be used again, PV keeps its status locked and needs a new line.
     const usable = async () => {
       const all = free(jobRow(page, code));
@@ -340,6 +362,7 @@ const OPS = {
     if (billing === "INSURANCE" && rupees(now.TM_Depreciation_Percent) !== 100) await cellWrite(page, row, "TM_Depreciation_Percent", "100");
     if (rupees(now.TM_Extra_Charge) !== Number(amount)) await cellWrite(page, row, "TM_Extra_Charge", String(amount));
     await save(page);
+    }
     for (const j of await jobs(page)) {
       if (j.TM_Job_Code_Picked === code || !j.TM_Job_Code_Picked || kept(j) || /^cancel/i.test(j.Status)) continue;
       const want = finished.includes(j.TM_Job_Code_Picked) && /UPDATION/i.test(j.TM_Billing_Type) ? "Done" : "Cancelled-NotRequired";

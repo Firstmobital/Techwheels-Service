@@ -299,3 +299,25 @@ test("the billing login may not change the bill-to: the workshop login does that
   assert.equal(s.status, "staff");
   assert.match(s.message, /set Account "HDFC ERGO/);
 });
+
+test("no labour at all: no labour line is asked for, the parts are billed", async () => {
+  const w = world({ job: { labour_insurance: 0, labour_customer: 0 } });
+  const r = await w.run();
+  assert.equal(r.status, "done", r.message);
+  assert.ok(!w.log.includes("labour"));
+  assert.equal(w.saved.find((s) => s.status === "done").p_amount, 23230);
+});
+
+test("a labour line that waits for an approval is settled when there is no labour; the workshop login opens job entry", async () => {
+  const w = world({ job: { labour_insurance: 0, labour_customer: 0, logins: { manager: "m", adviser: "a" } }, dms: { job_entry: true, jobs: [{ TM_Job_Code_Picked: "980016", TM_Billing_Type: "PAID", Status: "Cancelled-NotRequired", TM_Extra_Charge: "Rs.0.00", TM_Additional_JC_Status: "Requested" }] } });
+  const client = w.deps.clientFactory();
+  w.deps.clientFactory = () => ({ ...client, act: async (id, b) => {
+    if (b.step === "job_entry" && id !== "a") return { data: { job_entry: w.d.job_entry, messages: [] } };
+    if (b.step === "labour") { assert.equal(w.d.job_entry, false); w.log.push("labour"); w.d.jobs[0].TM_Additional_JC_Status = "Rejected"; return { data: { jobs: structuredClone(w.d.jobs), labour: 0, messages: [] } }; }
+    return client.act(id, b);
+  } });
+  const r = await w.run();
+  assert.equal(r.status, "done", r.message);
+  assert.ok(w.log.includes("labour"));
+  assert.equal(w.d.job_entry, true);
+});
