@@ -4745,7 +4745,7 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
         }
         await dms("open", { reg: job.reg, jc: job.jc }, "adviser");
         const r = await writeLabour("adviser").catch((err) => {
-          if (/set to Rejected/.test(err.message)) staff(`${clip2(err.message, 500)} Please do it in the DMS (Performed Jobs, Additional JC Status), then press Try again.`);
+          if (/could not be settled/.test(err.message)) staff(`${clip2(err.message, 500)} Please do it in the DMS (Performed Jobs, Additional JC Status), then press Try again.`);
           throw err;
         });
         await dms("job_entry", { jc: job.jc, on: true }, "adviser");

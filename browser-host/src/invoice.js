@@ -175,6 +175,20 @@ async function cellWrite(page, row, column, value) {
   await page.keyboard.press("Tab");
   await idle(page);
 }
+// Takes a labour line off the bill. A line that waits for an approval is rejected first: once it is cancelled the DMS
+// refuses that ("read only field 'Status'").
+async function dropLine(page, row) {
+  await selectRow(page, row);
+  const waits = row.locator('td[id$="_l_TM_Additional_JC_Status"][title="Requested"]');
+  if (await waits.count()) {
+    await cellWrite(page, row, "TM_Additional_JC_Comment", "Line not required, no labour charged");
+    await cellWrite(page, row, "TM_Additional_JC_Status", "Rejected");
+    await save(page);
+  }
+  const status = row.locator('td[id$="_l_Status"]');
+  const now = squash(await status.evaluate((e) => e.querySelector("input")?.value ?? e.title ?? e.innerText));
+  if (!/^cancel/i.test(now)) { await cellWrite(page, row, "Status", "Cancelled-NotRequired"); await save(page); }
+}
 const selectRow = async (page, row) => { await row.locator('td[id$="_l_TM_Remarks"]').click({ timeout: 10_000 }); await idle(page); };
 async function jobEntry(page, on) {
   await tab(page, "Performed Jobs");
@@ -309,13 +323,11 @@ const OPS = {
       const rest = () => page.locator("tr.jqgrow:visible").filter({ has: page.locator('td[id$="_l_TM_Job_Code_Picked"][title]:not([title=""])') }).filter({ hasNot: page.locator('td[id$="_l_Status"][title^="Cancel"], td[id$="_l_Status"][title^="cancel"]') }).filter({ hasNot: page.locator('td[id$="_l_TM_Billing_Type"][title="UPDATION"]') });
       const left = free(rest());
       for (let i = await left.count(); i > 0 && (await left.count()); i--) {
-        const row = await pinned(page, left);
-        await selectRow(page, row);
-        await cellWrite(page, row, "Status", "Cancelled-NotRequired");
-        await save(page);
+        await dropLine(page, await pinned(page, left));
       }
       if (await left.count()) fail("The DMS did not keep a labour line as not required.");
-      // A line that was added later waits for an answer even when it is cancelled. Nobody is charged for it: rejected.
+      // A line that is cancelled already still waits for an answer, and the DMS takes only "Approved" on it. It stays
+      // cancelled with Rs 0, and the comment says so.
       const since = new Date().toISOString();
       const asked = page.locator("tr.jqgrow:visible").filter({ has: page.locator('td[id$="_l_TM_Additional_JC_Status"][title="Requested"]') });
       // The list is asked for again from the DMS: the screen keeps showing what was typed even if it was refused.
@@ -327,26 +339,17 @@ const OPS = {
         await idle(page, 60_000);
         return asked.count();
       };
-      const reject = async (row) => {
-        await selectRow(page, row);
-        await cellWrite(page, row, "TM_Additional_JC_Comment", "Line not required, no labour charged");
-        await cellWrite(page, row, "TM_Additional_JC_Status", "Rejected");
-        await save(page);
-      };
       for (let i = 0; i < 5 && (await asked.count()); i++) {
-        await reject(await pinned(page, asked));
-        if (!(await again())) break;
-        // A cancelled line may not take the answer: it is opened for it and cancelled again.
         const row = await pinned(page, asked);
+        const amount0 = rupees(await row.locator('td[id$="_l_TM_Extra_Charge"]').getAttribute("title")) || 0;
+        if (amount0 !== 0) fail("A cancelled labour line with an amount waits for an approval.");
         await selectRow(page, row);
-        await cellWrite(page, row, "Status", "Done").catch(() => {});
-        await save(page);
-        await reject(row);
-        await cellWrite(page, row, "Status", "Cancelled-NotRequired").catch(() => {});
+        await cellWrite(page, row, "TM_Additional_JC_Comment", "Line cancelled, Rs 0, no labour charged");
+        await cellWrite(page, row, "TM_Additional_JC_Status", "Approved");
         await save(page);
         if (await again()) {
           const said = [...new Set(s.dialogs.filter((d) => d.at >= since).map((d) => squash(d.message)))].join(" / ");
-          fail(`The labour line that waits for an approval could not be set to Rejected.${said ? ` The DMS says: ${said}` : ""}`);
+          fail(`The cancelled labour line that waits for an approval could not be settled.${said ? ` The DMS says: ${said}` : ""}`);
         }
       }
     } else {
@@ -374,10 +377,7 @@ const OPS = {
     const open = free(jobRow(page, code)).filter({ hasNot: page.locator('td[id$="_l_Status"][title^="Cancel"]') });
     const row = await pinned(page, (await open.count()) ? open : free(jobRow(page, code)));
     for (let i = (await open.count()) - 1; i > 0; i--) {
-      const twin = await pinned(page, open.nth(i));
-      await selectRow(page, twin);
-      await cellWrite(page, twin, "Status", "Cancelled-NotRequired");
-      await save(page);
+      await dropLine(page, await pinned(page, open.nth(i)));
     }
     await selectRow(page, row);
     const now = await row.evaluate((r, cols) => Object.fromEntries(cols.map((c) => { const x = [...r.cells].find((e) => e.id.endsWith(`_l_${c}`)); return [c, (x?.querySelector("input,textarea")?.value ?? (x?.title || x?.innerText || "")).replace(/\s+/g, " ").trim()]; })), JOB);
@@ -393,6 +393,7 @@ const OPS = {
       const want = finished.includes(j.TM_Job_Code_Picked) && /UPDATION/i.test(j.TM_Billing_Type) ? "Done" : "Cancelled-NotRequired";
       if (j.Status === want) continue;
       const other = await pinned(page, free(jobRow(page, j.TM_Job_Code_Picked)).filter({ hasNot: page.locator('td[id$="_l_Status"][title^="Cancel"]') }));
+      if (want !== "Done") { await dropLine(page, other); continue; }
       await selectRow(page, other);
       await cellWrite(page, other, "Status", want);
       await save(page);

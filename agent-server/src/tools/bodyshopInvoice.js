@@ -212,7 +212,7 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
       const setLabour = async () => {
         try { return await writeLabour(); } catch (err) { if (!/"Job Entry Complete\?" is locked/i.test(err.message) || !job.logins.adviser) throw err; }
         await dms("open", { reg: job.reg, jc: job.jc }, "adviser");
-        const r = await writeLabour("adviser").catch((err) => { if (/set to Rejected/.test(err.message)) staff(`${clip(err.message, 500)} Please do it in the DMS (Performed Jobs, Additional JC Status), then press Try again.`); throw err; });
+        const r = await writeLabour("adviser").catch((err) => { if (/could not be settled/.test(err.message)) staff(`${clip(err.message, 500)} Please do it in the DMS (Performed Jobs, Additional JC Status), then press Try again.`); throw err; });
         await dms("job_entry", { jc: job.jc, on: true }, "adviser");
         await reopen();
         return r;
