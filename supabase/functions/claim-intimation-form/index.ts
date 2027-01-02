@@ -24,6 +24,7 @@ import {
 import {
   buildEmptyAccidentData,
   cleanText,
+  hasIndianLetters,
   matchInsurerCompany,
   normalizeRegNo,
   validateAccidentData,
@@ -558,7 +559,19 @@ async function handleGeneratePdf(sb: SupabaseClient, actor: Actor, body: Record<
       templateBytes = new Uint8Array(await blob.arrayBuffer())
     } else {
       console.error('Could not download insurer template PDF:', templatePath, dlErr?.message)
+      return jsonResponse({ ok: false, error: `The blank claim form of ${insurerName} could not be opened. Please try again.` }, 502)
     }
+  }
+
+  // The form is printed in English letters: a cause typed in Hindi would come out empty
+  if (hasIndianLetters(accidentData.cause_of_loss)) {
+    const { data: cfg } = await sb.from('wa_agent_config').select('openai_api_key').eq('id', 1).maybeSingle()
+    const key = String(cfg?.openai_api_key ?? '').trim()
+    const english = key ? await causeInEnglish(key, `Spoken explanation: "${accidentData.cause_of_loss}"`).catch(() => '') : ''
+    if (!english || hasIndianLetters(english)) {
+      return jsonResponse({ ok: false, error: 'Please write "How did the accident happen?" in English. The form cannot print Hindi.' }, 422)
+    }
+    accidentData.cause_of_loss = english
   }
 
   const result = await fillInsurerClaimFormPdf({
@@ -746,6 +759,38 @@ function guessAudioFile(mimeRaw: string, nameRaw: string): { fileName: string; m
   return { fileName: 'accident.m4a', mimeType: 'audio/mp4' }
 }
 
+/** The cause of the accident in English, as the insurer's form needs it. Empty when the AI did not answer. */
+async function causeInEnglish(openaiKey: string, text: string): Promise<string> {
+  const rewriteRes = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${openaiKey}`,
+    },
+    signal: AbortSignal.timeout(30_000),
+    body: JSON.stringify({
+      model: 'gpt-4o-mini',
+      temperature: 0.2,
+      max_tokens: 240,
+      messages: [
+        {
+          role: 'system',
+          content:
+            'You format a customer\'s spoken car accident explanation (which may be in Hindi, Hinglish, or casual English) into a clear, formal, grammatically correct English "Cause of Accident" statement for an Indian motor insurance claim form. Keep it concise (1 to 3 clear sentences, max 350 characters), factual, and ready to print on the claim form. Strictly use ONLY facts stated by the speaker or provided context — NEVER invent dates, times, vehicle numbers, speeds, police reports, or injuries that were not mentioned. Output ONLY the final polished English paragraph with no quotes or preamble.',
+        },
+        { role: 'user', content: text },
+      ],
+    }),
+  })
+
+  if (!rewriteRes.ok) {
+    console.error('[claim-intimation-form] Rewrite error', rewriteRes.status, (await rewriteRes.text()).slice(0, 300))
+    return ''
+  }
+  const rewriteJson = await rewriteRes.json().catch(() => ({}))
+  return cleanText(rewriteJson?.choices?.[0]?.message?.content)
+}
+
 async function handleTranscribeAccident(sb: SupabaseClient, body: Record<string, unknown>): Promise<Response> {
   const audioB64Raw = String(body.audio_base64 ?? '').trim()
   let rawTranscript = cleanText(body.raw_text)
@@ -816,36 +861,7 @@ async function handleTranscribeAccident(sb: SupabaseClient, body: Record<string,
     damagedParts.length ? `Selected damaged areas: ${damagedParts.join(', ')}` : '',
   ].filter(Boolean).join('\n')
 
-  const rewriteRes = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${openaiKey}`,
-    },
-    signal: AbortSignal.timeout(30_000),
-    body: JSON.stringify({
-      model: 'gpt-4o-mini',
-      temperature: 0.2,
-      max_tokens: 240,
-      messages: [
-        {
-          role: 'system',
-          content:
-            'You format a customer\'s spoken car accident explanation (which may be in Hindi, Hinglish, or casual English) into a clear, formal, grammatically correct English "Cause of Accident" statement for an Indian motor insurance claim form. Keep it concise (1 to 3 clear sentences, max 350 characters), factual, and ready to print on the claim form. Strictly use ONLY facts stated by the speaker or provided context — NEVER invent dates, times, vehicle numbers, speeds, police reports, or injuries that were not mentioned. Output ONLY the final polished English paragraph with no quotes or preamble.',
-        },
-        { role: 'user', content: contextLines },
-      ],
-    }),
-  })
-
-  let polishedCause = rawTranscript
-  if (rewriteRes.ok) {
-    const rewriteJson = await rewriteRes.json().catch(() => ({}))
-    const candidate = cleanText(rewriteJson?.choices?.[0]?.message?.content)
-    if (candidate) polishedCause = candidate
-  } else {
-    console.error('[claim-intimation-form] Rewrite error', rewriteRes.status, (await rewriteRes.text()).slice(0, 300))
-  }
+  const polishedCause = await causeInEnglish(openaiKey, contextLines) || rawTranscript
 
   return jsonResponse({
     ok: true,

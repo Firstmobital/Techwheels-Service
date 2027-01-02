@@ -27,7 +27,7 @@ import { claimIntimationProblems, INDIAN_STATES, savedPoliceCase, savedThirdPart
 const PDF_MODE_LABELS: Record<string, string> = {
   acroform: 'Official Insurer Form Auto-Filled',
   overlay: 'Official Insurer Form Stamped',
-  schedule_with_template: 'Auto-Filled Schedule + Official Insurer Form',
+  schedule_with_template: 'Insurer Form (fill by hand) + Details Sheet',
   standard_form: 'Standard Motor Claim Form',
 }
 

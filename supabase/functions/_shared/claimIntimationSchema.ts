@@ -180,6 +180,9 @@ export function cleanText(value: unknown): string {
   return s
 }
 
+/** Hindi and other Indian scripts, which the fonts of a printed form do not have. */
+export const hasIndianLetters = (value: unknown): boolean => /[\u0900-\u0DFF]/.test(String(value ?? ''))
+
 export function normalizeInsurerKey(value: unknown): string {
   return String(value ?? '')
     .toLowerCase()

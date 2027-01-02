@@ -15,6 +15,7 @@ import {
   buildEmptyAccidentData,
   buildSemanticFieldValues,
   formatRegNo,
+  hasIndianLetters,
   matchInsurerCompany,
   normalizeRegNo,
   resolveAcroFormFieldKey,
@@ -41,6 +42,13 @@ assert.equal(await findClaimFormMap(new Uint8Array([1, 2, 3])), null, 'an unknow
   for (const map of Object.values(CLAIM_FORM_MAPS)) {
     for (const item of map.items) assert.ok(item.key in v, `${map.insurer}: ${item.key} has no value`)
   }
+  assert.ok(Object.values(CLAIM_FORM_MAPS).some((m) => m.insurer === 'SBI General'))
+  assert.deepEqual([values({ loss_types: ['own_damage'] }).is_accident, values({ loss_types: ['theft'] }).is_accident, v.is_accident], ['X', '', ''])
+  assert.ok(hasIndianLetters('पीछे से टक्कर') && !hasIndianLetters('Hit from behind – ₹500'), 'Hindi cannot be printed on the form')
+  const rcOnly = (rc_data: object) => claimFormValues({ application_no: '', reg_no: '', insurer_display_name: '', rc_data, accident_data: buildEmptyAccidentData({}) })
+  assert.equal(rcOnly({ present_address: 'Hari Nagar, Jaipur Rajasthan 302017' }).state, 'RAJASTHAN')
+  assert.equal(rcOnly({ present_address: 'Delhi Road, Jaipur' }).state, '')
+  assert.equal(rcOnly({ vehicle_manufacturer_name: 'Tata Motors Passenger Vehicles Pvt. Ltd.' }).make_short, 'TATA MOTORS PASSENGER VEHICLES')
   assert.deepEqual([v.accident_time12, v.is_am, v.is_pm], ['12:05', 'X', ''])
   assert.deepEqual([values({ accident_time: '12:30' }).accident_time12, values({ accident_time: '12:30' }).is_pm], ['12:30', 'X'])
   assert.deepEqual([values({ accident_time: '' }).is_am, values({ accident_time: '' }).is_pm], ['', ''])

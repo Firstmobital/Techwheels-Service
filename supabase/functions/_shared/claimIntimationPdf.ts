@@ -7,10 +7,8 @@
  *      AcroForm fields, automatically fills matching fields and flattens for crisp printing.
  *   2. Overlay mode: if `settings_insurance_companies.claim_form_field_map` defines exact
  *      (page, x, y) coordinates for a flat PDF, stamps every value directly onto the blank lines.
- *   3. Schedule + Official Template mode: for flat insurer PDFs without coordinates yet,
- *      generates a clean, authoritative A4 "Auto-Filled Motor Claim Schedule & Customer
- *      Declaration" page followed seamlessly by the insurer's official Claim Form PDF pages
- *      (with a neat top-margin reference header stamped on Page 1 of the insurer form).
+ *   3. Insurer form + details sheet: for flat insurer PDFs without coordinates yet, the insurer's own
+ *      blank form comes first, followed by a sheet with the details for filling it by hand.
  *   4. Standard Form mode: if the insurer has no uploaded blank PDF yet, generates the complete
  *      standalone A4 Motor Insurance Claim Intimation Form ready for printout and signature.
  */
@@ -135,7 +133,7 @@ async function buildSchedulePdf(
   // Header Banner
   const headerH = 54
   page.drawRectangle({ x: MARGIN, y: y - headerH, width: contentW, height: headerH, color: NAVY })
-  page.drawText(pdfPlain(values.insurer_name || 'MOTOR INSURANCE CLAIM FORM').toUpperCase(), {
+  page.drawText(hasAttachedTemplate ? 'DETAILS FOR FILLING THE FORM BY HAND' : pdfPlain(values.insurer_name || 'MOTOR INSURANCE CLAIM FORM').toUpperCase(), {
     x: MARGIN + 12,
     y: y - 20,
     size: 13,
@@ -145,7 +143,7 @@ async function buildSchedulePdf(
   page.drawText(
     pdfPlain(
       hasAttachedTemplate
-        ? 'AUTO-FILLED MOTOR CLAIM INTIMATION SCHEDULE & DECLARATION (OFFICIAL INSURER FORM ATTACHED)'
+        ? 'FOR THE WORKSHOP ONLY. NOT A PART OF THE CLAIM FORM. DO NOT SIGN OR SEND THIS PAGE.'
         : 'MOTOR INSURANCE CLAIM INTIMATION FORM & CUSTOMER DECLARATION (READY FOR SIGNATURE)',
     ),
     { x: MARGIN + 12, y: y - 34, size: 7.8, font: reg, color: rgb(0.84, 0.91, 0.98) },
@@ -286,6 +284,8 @@ async function buildSchedulePdf(
     { label: 'Repairing Workshop', value: values.workshop_name },
   ], 3)
   y -= 8
+
+  if (hasAttachedTemplate) return doc // the customer signs the insurer's form only
 
   // Section 6: Customer Declaration & Signature Box
   const declH = Math.max(106, Math.min(132, y - MARGIN))
@@ -581,41 +581,25 @@ export async function fillInsurerClaimFormPdf(args: {
         }
       }
 
-      // Tier 3: Flat insurer PDF without coordinate map -> prepend Auto-Filled Motor Claim Schedule & Declaration + append Official Insurer Form
-      const scheduleDoc = await buildSchedulePdf(payload, values, true)
-      const copiedPages = await scheduleDoc.copyPages(templateDoc, templateDoc.getPageIndices())
-      const stampFont = await scheduleDoc.embedFont(StandardFonts.HelveticaBold)
-      copiedPages.forEach((p, idx) => {
-        if (idx === 0) {
-          const { width, height } = p.getSize()
-          const stamp = pdfPlain(
-            `AUTO-FILLED SCHEDULE ATTACHED (PAGE 1) | REF: ${values.application_no || 'DRAFT'} | REG: ${values.reg_no_formatted || values.reg_no} | POLICY: ${values.policy_no || '-'} | INSURED: ${values.owner_name || '-'}`,
-          )
-          p.drawRectangle({ x: 14, y: height - 18, width: width - 28, height: 14, color: rgb(0.93, 0.96, 1) })
-          p.drawText(stamp.slice(0, 125), {
-            x: 18,
-            y: height - 14,
-            size: 6.8,
-            font: stampFont,
-            color: NAVY,
-          })
-        }
-        scheduleDoc.addPage(p)
-      })
-      const bytes = await scheduleDoc.save()
+      // Tier 3: no positions for this exact file yet -> the insurer's own form, untouched, to be filled by hand; our
+      // sheet with the details comes last, without a place to sign, so that it cannot pass for the insurer's form
+      const sheet = await buildSchedulePdf(payload, values, true)
+      for (const p of await templateDoc.copyPages(sheet, sheet.getPageIndices())) templateDoc.addPage(p)
       return {
-        bytes,
+        bytes: await templateDoc.save(),
         mode: 'schedule_with_template',
-        filledFieldCount: Object.values(values).filter(Boolean).length,
-        pageCount: scheduleDoc.getPageCount(),
+        filledFieldCount: 0,
+        pageCount: templateDoc.getPageCount(),
         matchedAcroFields: [],
       }
     } catch (err) {
-      console.error('claimIntimationPdf template load failed, falling back to standard form:', err)
+      // never print a form in our own format in place of the insurer's
+      console.error('claimIntimationPdf template load failed:', err)
+      throw new Error(`The claim form of ${values.insurer_name || 'the insurance company'} could not be filled. Upload the blank form again in Settings, Insurance companies.`)
     }
   }
 
-  // Case B: No uploaded template for this insurer (or corrupt template fallback) -> clean standalone A4 filled Motor Claim Form
+  // Case B: no blank form uploaded for this insurer -> clean standalone A4 filled Motor Claim Form
   const standardDoc = await buildSchedulePdf(payload, values, false)
   const bytes = await standardDoc.save()
   return {

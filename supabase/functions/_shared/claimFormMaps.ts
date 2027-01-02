@@ -179,6 +179,26 @@ export const CLAIM_FORM_MAPS: Record<string, ClaimFormMap> = {
       b(1, 'place', 137, 1079, 18.65, 16), ...dateBoxes(1, 'today', 1113, 133, 180, 228),
     ],
   },
+  '9194fa25501c9b23ddf198617a234f29aea3ec9a500ff4c49b29f7a56110dc1b': {
+    insurer: 'SBI General', unit: 1, size: 8.5,
+    items: [
+      t(0, 'policy_no', [73, 169.5, 207]), t(0, 'policy_upto', [468, 169.5, 86]),
+      t(0, 'owner_name', [102, 185.3, 178]), t(0, 'owner_name', [349, 185.3, 205]), t(0, 'address', [68, 201.2, 486]),
+      t(0, 'pincode', [68, 217.5, 135]), t(0, 'state', [235, 217.5, 103]), t(0, 'email', [374, 217.5, 180]), t(0, 'mobile', [258, 235.5, 133]),
+      t(0, 'reg_no', [93, 280.8, 117]), t(0, 'engine_no', [262, 280.8, 107]), t(0, 'chassis_no', [421, 280.8, 133]),
+      t(0, 'make_short', [56, 299.2, 105]), t(0, 'model', [193, 299.2, 124]), t(0, 'reg_date', [398, 299.2, 156]),
+      tick(0, 'is_private_car', 96.5, 317.4), t(0, 'financer', [362, 318.3, 192]),
+      tick(0, 'is_accident', 30.2, 353.4), tick(0, 'is_theft', 92.7, 353.4),
+      t(0, 'accident_date', [102, 376.8, 59]), t(0, 'accident_time12', [240, 376.8, 38]), circle(0, 'is_am', 289.3, 376.3), circle(0, 'is_pm', 311.3, 376.3),
+      t(0, 'accident_place_city', [104, 395.3, 114]), t(0, 'cause', [120, 419.9, 434], [120, 435.3, 434]),
+      t(0, 'persons', [167, 452.4, 80]), t(0, 'vehicle_use', [363, 452.4, 190]),
+      tick(0, 'police_yes', 125.8, 472.4), tick(0, 'police_no', 158, 472.4), t(0, 'police_station', [240, 473.9, 162]), t(0, 'fir_no_date', [467, 473.9, 87]),
+      t(0, 'driver_name', [91, 535.7, 122]), t(0, 'driver_mobile', [263, 535.7, 93]), t(0, 'driver_relation', [452, 535.7, 102]),
+      t(0, 'dl_no', [105, 555.5, 111]), t(0, 'dl_rto', [440, 555.5, 114]), t(0, 'dl_valid_till', [487, 575, 67]),
+      t(0, 'garage_name', [130, 704.3, 132]), t(0, 'garage_phone', [475, 704.3, 79]), t(0, 'garage_address', [66, 723.9, 306]),
+      t(1, 'place', [51, 453.4, 110]), t(1, 'today', [198, 453.4, 112]),
+    ],
+  },
 }
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
@@ -200,6 +220,9 @@ function ageOn(birth: unknown, day: unknown): string {
   const years = Number(b.slice(0, 4)) - Number(a.slice(0, 4)) - (b.slice(5) < a.slice(5) ? 1 : 0)
   return years > 0 && years < 100 ? String(years) : ''
 }
+/** The RC often has the state only inside the address ("... Jaipur Rajasthan 302017"). */
+const stateIn = (address: string) =>
+  address.match(/\b(Rajasthan|Haryana|Delhi|Uttar Pradesh|Madhya Pradesh|Gujarat|Punjab|Maharashtra|Uttarakhand|Bihar|Karnataka)\W+\d{6}\W*$/i)?.[1] ?? ''
 const digitsOfDate = (s: string) => (/^\d\d\/\d\d\/\d{4}$/.test(s) ? s.replace(/\//g, '') : '')
 const join = (parts: string[], sep = ', ') => parts.filter(Boolean).join(sep)
 
@@ -245,11 +268,11 @@ export function claimFormValues(payload: ClaimIntimationFormPayload): Record<str
 
   const out: Record<string, string> = {
     policy_no: v.policy_no, policy_upto: policyUpto, policy_upto_text: policyUpto && `Up to ${policyUpto}`,
-    reg_no: v.reg_no, chassis_no: v.chassis_no, engine_no: v.engine_no, make: v.manufacturer, model: v.model, colour: v.colour,
+    reg_no: v.reg_no, chassis_no: v.chassis_no, engine_no: v.engine_no, make: v.manufacturer, make_short: v.manufacturer.replace(/[\s,]+(private|pvt\.?|limited|ltd\.?)(?=\W|$)/gi, ''), model: v.model, colour: v.colour,
     mfg_year: v.mfg_month_year, cc: v.cubic_capacity && `${v.cubic_capacity.replace(/\.0+$/, '')} CC`, rto: v.rto_authority, odometer: v.odometer_km,
     reg_date: regDate, reg_ddmmyyyy: digitsOfDate(regDate), financer: v.financer,
     is_private_car: yes(/motor car/i.test(v.vehicle_class) && rc.is_commercial !== true),
-    owner_name: v.owner_name, address: v.present_address, city: v.city, state: v.state, pincode: v.pincode,
+    owner_name: v.owner_name, address: v.present_address, city: v.city, state: v.state || stateIn(v.present_address), pincode: v.pincode,
     owner_and_address: join([v.owner_name, v.present_address]),
     mobile: v.mobile.replace(/\D/g, '').slice(-10), email: v.email.toLowerCase(),
     driver_name: v.driver_name, driver_is_owner: yes(self), driver_relation: self ? 'Self' : relation, other_relation: relation,
@@ -276,6 +299,7 @@ export function claimFormValues(payload: ClaimIntimationFormPayload): Record<str
     accident_place_city: join([cleanText(acc.accident_place), cleanText(acc.accident_city)]), accident_city: cleanText(acc.accident_city),
     accident_state: cleanText(acc.accident_state), accident_pincode: cleanText(acc.accident_pincode),
     cause: v.cause_of_loss, damage: v.damaged_parts,
+    is_accident: yes(loss ? !loss.includes('theft') : Boolean(acc.loss_type) && acc.loss_type !== 'theft'),
     is_theft: yes(acc.loss_type === 'theft'),
     is_own_damage: yes(loss ? loss.some((x) => x === 'own_damage' || x === 'partial' || x === 'total') : Boolean(acc.loss_type) && acc.loss_type !== 'theft'),
     // "No" is ticked only when somebody answered No, never for an unanswered question

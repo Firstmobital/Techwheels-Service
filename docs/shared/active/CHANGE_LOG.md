@@ -1,5 +1,15 @@
 # Project Handbook Change Log
 
+## 2027-01-02 (Claim form: SBI General's own form is filled; our own page is never put in front of an insurer's form)
+
+- Why: for SBI General the print began with a page in our own format and the SBI form behind it was blank. Only 6 insurers had positions.
+- What changed: SBI General's own form is printed, filled (map in `claimFormMaps.ts`).
+- What changed: an insurer without positions, or with a replaced blank form, now gets its own form first and untouched. Our sheet comes last, says "do not sign or send", and has no place to sign. If a blank form cannot be opened, there is an error and not a form of ours.
+- Fix: a cause of the accident typed in Hindi came out empty on the form. It is now printed in English (same AI as the voice button); if that fails, the advisor is asked to write it in English. The saved text stays as typed.
+- Open: 17 insurers have no positions yet: Chola MS, Future Generali, Generali Central, Go Digit, HDFC ERGO, ICICI Lombard, IFFCO Tokio, Kotak General, Liberty General, National, Oriental, Reliance General, Royal Sundaram, Shriram General, United India, Zuno, Zurich Kotak.
+- Status: not deployed. Needs the edge function `claim-intimation-form`.
+- Data/schema change: No.
+
 ## 2027-01-02 (Bodyshop phone app: papers the customer sent are shown in "Receive the car" and "Other papers")
 
 - Fix: the phone app looked only at the "checked" flag of the card, so a paper sent from the customer app looked as if it was missing. It now shows "Received from the customer. Please check it." with View, Approve and Change, as the web does. A rejected paper shows the reason.
