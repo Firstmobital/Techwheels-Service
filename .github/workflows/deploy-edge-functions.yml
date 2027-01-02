@@ -19,14 +19,14 @@ on:
         type: string
       only:
         description: >
-          "all" deploys every function in the list below. Pick one function
-          to deploy only that one and leave the others untouched.
+          Deploys only the function chosen here. "all" replaces every function
+          in the list below with the code on this branch: choose it only on purpose.
         required: true
-        default: all
+        default: claim-intimation-form
         type: choice
         options:
-          - all
           - claim-intimation-form
+          - all
 
 jobs:
   deploy-one:
