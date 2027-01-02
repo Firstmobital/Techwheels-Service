@@ -176,8 +176,15 @@ const shortList = (snap, known, made) => ({ ...snap, frames: (snap.frames || [])
     const next = links[at + 1]?.[0] ?? end;
     keep = (k) => k >= links[at][0] - 4 && k < next;
   }
-  return { ...f, elements: all.filter((l, k) => k >= end || keep(k) || !/^\[\d+-\d+\] (?:gridcell|grid) /.test(l)) };
+  return { ...f, elements: all.filter((l, k) => k >= end || keep(k) || !/^\[\d+-\d+\] (?:gridcell(?! "SR-)|grid) /.test(l)) }; // one cell per row stays, to select the row
 }) });
+// The lists under the service request list belong to the selected row, which only the page title names.
+export const selectedSr = (snap) => /\b(SR-[\w/-]+)\s*$/.exec(String(snap?.title || ""))?.[1] || "";
+const ownerNote = (snap) => {
+  const sr = selectedSr(snap);
+  if (!sr || !listRows(snap, "Service Requests").length) return snap;
+  return { ...snap, note: [snap.note, `THE SELECTED ROW IS ${sr}. The lists under the Service Requests list (Customer Complaints, Job Card, Performed Jobs) belong to ${sr} only. For another row, click its SR number cell first, wait and take a new browser_snapshot.`].filter(Boolean).join(" ") };
+};
 const moreRows = (snap) => {
   const cut = listRows(snap).filter((x) => x.next && (x.open || x.to < x.of));
   if (!cut.length) return snap;
@@ -259,7 +266,7 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
     const empty = [...new Set(frames.flatMap((f) => f.elements).filter((l) => / (textbox|combobox) "/.test(l) && !/ value="/.test(l) && !/readonly|disabled/.test(l))
       .map((l) => / (?:textbox|combobox) "(.*?)"/s.exec(l)?.[1]).filter(Boolean))].slice(0, 60);
     const lists = frames.flatMap((f) => [...String(f.text || "").matchAll(/((?:\S+\s+){0,5})No Records/g)].map((m) => `"${clip(m[0].replace(/\s+/g, " "), 120)}"`)).slice(0, 10);
-    return `AI OS held this click on purpose. Nothing is wrong with the page, and the click is not used up. "${name}" works only once, and the page you read last still shows:\n- Lists without a line: ${lists.join("; ") || "none"}\n- Empty fields: ${empty.join(", ") || "none"}\nWhich of these do your instructions tell you to fill or add BEFORE this click? Do those now and save. Then call browser_snapshot, see that they are there, and click "${name}" again: it will then be done.`;
+    return `AI OS held this click on purpose. Nothing is wrong with the page, and the click is not used up. ${selectedSr(pageRead) ? `The page is at ${selectedSr(pageRead)}: the job card would be made for that one. ` : ""}"${name}" works only once, and the page you read last still shows:\n- Lists without a line: ${lists.join("; ") || "none"}\n- Empty fields: ${empty.join(", ") || "none"}\nWhich of these do your instructions tell you to fill or add BEFORE this click? Do those now and save. Then call browser_snapshot, see that they are there, and click "${name}" again: it will then be done.`;
   };
 
   // A new service request needs the whole search result: an accident SR on an unread page would be made a second time.
@@ -435,7 +442,7 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
         pageRead = snap;
         if (isSelfHosted(agent)) noteRows(snap);
         const recovered = await noteBusy(snap, "the page stayed busy for two snapshots");
-        return recovered || { content: formatSnapshot(isSelfHosted(agent) ? moreRows(plainFields(moreToRead && listRows(snap, "Service Requests").length ? shortList(snap, knownSrs, srMade) : snap)) : snap, textLimit(agent)) };
+        return recovered || { content: formatSnapshot(isSelfHosted(agent) ? ownerNote(moreRows(plainFields(moreToRead && listRows(snap, "Service Requests").length ? shortList(snap, knownSrs, srMade) : snap))) : snap, textLimit(agent)) };
       }),
     },
     {

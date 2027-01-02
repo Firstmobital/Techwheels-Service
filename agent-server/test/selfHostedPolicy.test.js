@@ -5,7 +5,7 @@ import http from "node:http";
 import { createMemoryStore, makeAgent } from "./memoryStore.js";
 import { buildSystemPrompt, runTask } from "../src/harness.js";
 import { contextFor, createGatewayClient, endless, foldStream, forgetMemory, InferenceError, plainRefs, runTurn } from "../src/adapters/selfHosted.js";
-import { heldBrowserCalls, madeUpNumbers, modelView, plainResult, nextCompaction, noteStep, outlinePage } from "../src/selfHostedPolicy.js";
+import { foreignJobCard, heldBrowserCalls, madeUpNumbers, modelView, plainResult, nextCompaction, noteStep, outlinePage } from "../src/selfHostedPolicy.js";
 import { formatSnapshot } from "../src/tools/browser.js";
 import { textLimit } from "../src/selfHostedPolicy.js";
 
@@ -330,4 +330,25 @@ test("a RESULT written in bold or as a list is read as what it says; other texts
   assert.equal(plainResult(plain), plain);
   const other = "**NOTE:** 3 cars\n- **SR**: none"; assert.equal(plainResult(other), other);
   const r = await run(local(), () => done("**RESULT:** HOLD\n**REASON:** x")); assert.equal(r.t.output, "RESULT: HOLD\nREASON: x");
+});
+
+test("a job card counts only when it was read as the one of the reported service request", async () => {
+  // As on 2 Jan 2027: the page is at the first row (an old visit); today's row has no job card yet.
+  const list = (at, jc) => `URL: u\nTitle: Service Request Field Service Details: ${at}\nText:\nSR-MbtPlt/JP1-2425-008581 Accident Closed Workshop SR-MbtPlt/JP1-2627-013175 Accident Open Customer Complaints 1 - 1 of 1 Job Card 1 - 1 of 1 New Job Card ${jc}`;
+  const old = list("SR-MbtPlt/JP1-2425-008581", "JC-MbtPlt-JP1-2425-007661");
+  const say = (jc) => `RESULT: EXISTS\nREG: RJ60CB4821\nSR: SR-MbtPlt/JP1-2627-013175\nJC: ${jc}\nREASON:`;
+  const wrong = say("JC-MbtPlt-JP1-2425-007661"); const right = say("JC-MbtPlt-JP1-2627-012345");
+  const tr = (...pages) => pages.map((content) => ({ role: "tool", results: [{ content }] }));
+  assert.equal(foreignJobCard(tr(old), wrong).owner, "SR-MbtPlt/JP1-2425-008581");
+  const own = list("SR-MbtPlt/JP1-2627-013175", "JC-MbtPlt-JP1-2627-012345");
+  assert.equal(foreignJobCard(tr(old, own), right), null); assert.ok(foreignJobCard(tr(old, own), wrong));
+  // EV: the list has a job card column, so the row itself is proof. A page without an SR in its title proves nothing either way.
+  const row = "Title: Service Request Field Service Details: SR-MbtPlt/JP1-2425-008581\nSR-MbtPlt/JP1-2627-013175 Accident Open JC-MbtPlt-JP1-2627-012345 SR-MbtPlt/JP1-2526-000001";
+  assert.equal(foreignJobCard(tr(row), right), null); assert.equal(foreignJobCard(tr("JC-MbtPlt-JP1-2425-007661"), wrong), null);
+  assert.equal(foreignJobCard(tr(old), "RESULT: HOLD\nSR: SR-MbtPlt/JP1-2627-013175\nJC: JC-MbtPlt-JP1-2425-007661"), null);
+  let page = old; const tools = { browser_snapshot: async () => ({ content: page }) };
+  let r = await run(local(), (n) => { if (n === 3) page = own; return [ans(call("browser_snapshot")), done(wrong), ans(call("browser_snapshot", { again: 1 })), done(right)][n - 1]; }, { tools });
+  assert.equal(r.t.status, "completed", r.t.error); assert.equal(r.t.output, right); assert.equal(r.acts("answer.refused").length, 1);
+  page = old; r = await run(local(), (n) => (n === 1 ? ans(call("browser_snapshot")) : done(wrong)), { tools });
+  assert.equal(r.t.status, "failed"); assert.match(r.t.error, /job card of another service request/);
 });

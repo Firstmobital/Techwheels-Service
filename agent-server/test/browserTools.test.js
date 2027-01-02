@@ -833,3 +833,14 @@ test("after a new service request in a long list our own models see the cells of
   elements = page([...row("", "m3"), ...row("SR-1", "m1")]); // no number yet: everything is shown
   text = await snap(); assert.match(text, /gridcell "m3"/); assert.match(text, /gridcell "m1"/);
 });
+
+test("our own models are told which row of the list the job card below belongs to", async () => {
+  const view = async (provider, title, text) => {
+    const clientFactory = () => ({ ...fakeClient({}).factory(), snapshot: async () => ({ url: "u", title, frames: [{ frame: 0, elements: [], text }] }) });
+    return (await browserTools({ agent: { ...AGENT, provider }, cfg: CFG, store: {}, clientFactory }).find((t) => t.name === "browser_snapshot").execute({})).content;
+  };
+  const title = "Service Request Field Service Details: SR-MbtPlt/JP1-2425-008581"; const text = "Service Requests 1 - 2 of 2 Generate Job Card 1 - 1 of 1 New Job Card";
+  assert.match(await view("Self-Hosted AI / Ollama", title, text), /THE SELECTED ROW IS SR-MbtPlt\/JP1-2425-008581\./);
+  assert.doesNotMatch(await view("Self-Hosted AI / Ollama", "Service Requests Home", text), /SELECTED ROW/);
+  assert.doesNotMatch(await view("Cursor", title, text), /SELECTED ROW/);
+});

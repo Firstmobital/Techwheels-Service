@@ -12,7 +12,7 @@ export function createDms({ kind, car, srs, now, lists, gateInEditable, unsorted
   const start = Date.now(); const clock = () => parse(now) + (Date.now() - start);
   const alert = (m, a = "accepted") => { S.dialogs.push({ action: a, message: m, type: "alert", at: new Date().toISOString() }); S.errors.push(m); };
   const url = () => S.view === "login" ? `${base}?SWECmd=Start` : S.view === "home" ? `${base}?SWECmd=GotoView&SWEView=Auto+Home+Page+View+(SDW)` : S.view === "sr" ? `${base}?SWECmd=GotoView&SWEView=eAuto+SR+Detail+View&SWERowId0=${S.cur?.id}` : `${base}?SWECmd=GotoView&SWEView=Service+Request+Screen+Dealer+Homepage+View`;
-  const title = () => ({ login: "Siebel eDealer Login", home: "Siebel eDealer Home", srhome: "Service Requests Home", list: "Service Request List", sr: `Service Request: ${S.cur?.no || ""}` })[S.view] || "";
+  const title = () => ({ login: "Siebel eDealer Login", home: "Siebel eDealer Home", srhome: "Service Requests Home", list: `Service Request Field Service Details: ${S.sel?.no || ""}`, sr: `Service Request: ${S.cur?.no || ""}` })[S.view] || "";
   function build() {
     const E = []; const T = []; const add = (role, name, o = {}) => E.push({ role, name, ...o });
     if (S.view === "blank" || S.view === "login") { if (S.view === "login") { add("textbox", "User ID"); add("password", "Password"); add("button", "Login"); } return { E, T }; }
@@ -27,17 +27,17 @@ export function createDms({ kind, car, srs, now, lists, gateInEditable, unsorted
       if (S.view === "srhome") { add("combobox", "SR Type"); add("text", "Current Kms"); add("text", "Booked For Date/Time"); add("text", "Assigned To"); add("text", "Registration No."); add("button", "Add:Add & Go", { do: "addgo" }); T.push("Add SR Type Current Kms Booked For Date/Time Assigned To Registration No. Add & Go"); }
       else {
         add("button", "Service Requests:Menu"); add("button", "Service Requests:New", { do: "newsr" }); add("button", "Service Requests:Query"); 
-        T.push(`Service Requests ${S.rows.length ? `${(S.top || 0) + 1} - ${Math.min((S.top || 0) + 10, S.rows.length)} of ${S.rows.length > (S.top || 0) + 10 ? `${(S.top || 0) + 10}+` : S.rows.length}` : "No Records"} SR # | SR Date | SR Type | Status | Registration No. | Chassis No. | Current KM | Mode | Pickup & Drop`);
+        T.push(`Service Requests ${S.rows.length ? `${(S.top || 0) + 1} - ${Math.min((S.top || 0) + 10, S.rows.length)} of ${S.rows.length > (S.top || 0) + 10 ? `${(S.top || 0) + 10}+` : S.rows.length}` : "No Records"} SR # | SR Date | SR Type | Status | Registration No. | Chassis No. | Current KM | Mode | Pickup & Drop${kind === "EV" ? " | Job Card #" : ""}`);
         const top = S.top || 0; 
         S.rows.slice(top, top + 10).forEach((r) => {
           if (r.isNew) { for (const [f, k] of [["Mode", "mode"], ["Service Type", "type"], ["Pickup & Drop", "pickup"]]) add("combobox", f, { rec: r, f: k, lov: 1, value: r[k] }); add("text", "Chassis No.", { rec: r, f: "chassis", value: r.chassis }); add("text", "Current KM", { rec: r, f: "km", value: r.km }); add("text", "Registration No.", { value: r.reg, ro: 1 }); return; }
-          add("link", r.no, { open: r }); add("gridcell", `${fmt(r.date)} ${r.type} ${r.status}`, { row: r }); add("gridcell", r.reg, { row: r }); add("gridcell", r.chassis, { row: r });
+          add("gridcell", r.no, { row: r }); add("link", r.no, { open: r }); if (kind === "EV" && r.jc) add("link", r.jc.no); add("gridcell", `${fmt(r.date)} ${r.type} ${r.status}`, { row: r }); add("gridcell", r.reg, { row: r }); add("gridcell", r.chassis, { row: r });
           if (unsorted) for (const c of CELLS) add("gridcell", c, { row: r }); // as many cells as a real row has
-          T.push(`${unsorted ? CELLS.join(" ") + " " : ""}${r.no} | ${fmt(r.date)} | ${r.type} | ${r.status} | ${r.reg} | ${r.chassis} | ${r.km} | ${r.mode} | ${r.pickup}${S.sel === r ? " (selected row)" : ""}`);
+          T.push(`${unsorted ? CELLS.join(" ") + " " : ""}${r.no} | ${fmt(r.date)} | ${r.type} | ${r.status} | ${r.reg} | ${r.chassis} | ${r.km} | ${r.mode} | ${r.pickup}${kind === "EV" ? ` | ${r.jc?.no || ""}` : ""}`);
         });
         if (top + 10 < S.rows.length) { add("span", "Next record set", { page: top + 10 }); add("span", "Last record set", { page: S.rows.length - 10 }); } if (top) { add("span", "First record set", { page: 0 }); add("span", "Previous record set", { page: Math.max(0, top - 10) }); }
         const s = S.sel; add("button", "Job Card:New Job Card", { do: "newjc", dis: !s || s.isNew });
-        T.push(`Job Card (of the selected Service Request ${s?.no || ""}): Job Card # | Created | Status : ${s?.jc ? `${s.jc.no} | ${fmt(s.jc.created)} | Open` : "No Records"}`);
+        T.push(`Customer Complaints ${s?.complaints?.length ? `1 - 1 of 1 Customer Voice Customer Complaint Code ${s.complaints.map((c) => c.code).join(" ")}` : "No Records"} Job Card ${s?.jc ? "1 - 1 of 1" : "No Records"} New Job Card Estimate Job Card # Total Job Hours Initial Delivery Estimate ${s?.jc ? `${s.jc.no} 2 ${fmt(s.jc.created)}` : ""}`);
       }
       return { E, T };
     }

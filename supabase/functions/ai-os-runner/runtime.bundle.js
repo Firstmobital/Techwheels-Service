@@ -1825,8 +1825,40 @@ function plainResult(answer) {
   const text2 = String(answer || "");
   return [...text2.matchAll(LINE)].some((m) => m[1] === "RESULT") ? text2.replace(LINE, (_l, k, v) => v ? `${k}: ${v}` : `${k}:`) : text2;
 }
+function foreignJobCard(transcript, answer) {
+  if (!/^RESULT:[ \t]*(OPENED|EXISTS)\b/m.test(answer || "")) return null;
+  const sr = /^SR:[ \t]*(SR-\S+)/m.exec(answer)?.[1];
+  const jc = /^JC:[ \t]*(JC-\S+)/m.exec(answer)?.[1];
+  if (!sr || !jc) return null;
+  const whole = (n) => new RegExp(`(?<![\\w/-])${n.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}(?![\\w/-])`, "g");
+  let titled = false;
+  let owner = "";
+  for (const r of transcript.flatMap((e) => e.role === "tool" ? e.results || [] : [])) {
+    const text2 = String(r.content ?? "");
+    const at = /^Title: .*?(SR-[\w/-]+)\s*$/m.exec(text2)?.[1];
+    if (at) titled = true;
+    const jcs = [...text2.matchAll(whole(jc))];
+    if (!jcs.length) continue;
+    if (at === sr) return null;
+    for (const m of jcs) {
+      const before = text2.slice(0, m.index);
+      const last = [...before.matchAll(/SR-[\w/-]*\d/g)].at(-1);
+      if (last?.[0] === sr && !/Customer Complaints|New Job Card/.test(before.slice(last.index))) return null;
+    }
+    if (at) owner = at;
+  }
+  return titled ? { sr, jc, owner } : null;
+}
 function checkResult(state, answer, { log }) {
   const bad = madeUpNumbers(state.transcript, answer);
+  const other = bad.length ? null : foreignJobCard(state.transcript, answer);
+  if (other) {
+    const why = `${other.jc} was never read as the job card of ${other.sr}${other.owner ? `: on the page you read it belongs to ${other.owner}` : ""}`;
+    if ((state.foreign_numbers || 0) >= 2) return { error: `The employee reported a job card of another service request, also after it was told twice: ${why}. Nothing it reported counts as done.` };
+    state.foreign_numbers = (state.foreign_numbers || 0) + 1;
+    log("answer.refused", `The answer was refused: ${why}.`);
+    return { note: `[AI OS runner] Your answer was refused: ${why}. The lists under the Service Requests list belong to the selected row, which the page title names. The work is not finished. If you signed out, sign in again. Search the car, click the SR number cell of ${other.sr}, wait, take a browser_snapshot, check that the title names ${other.sr}, and read its own Job Card list. If that list is empty, ${other.sr} has no job card yet: go on with the step of your instructions for that case.` };
+  }
   if (!bad.length) return null;
   const list4 = clip2(bad.join(", "), 200);
   if ((state.made_up_numbers || 0) >= 2) return { error: `The employee reported ${list4}, but that number was never on any page or in any answer it read, also after it was told twice. Nothing it reported counts as done: check in the application what really happened before you start the task again.` };
@@ -2158,8 +2190,14 @@ var shortList = (snap, known, made) => ({ ...snap, frames: (snap.frames || []).m
     const next = links[at + 1]?.[0] ?? end;
     keep = (k) => k >= links[at][0] - 4 && k < next;
   }
-  return { ...f, elements: all.filter((l, k) => k >= end || keep(k) || !/^\[\d+-\d+\] (?:gridcell|grid) /.test(l)) };
+  return { ...f, elements: all.filter((l, k) => k >= end || keep(k) || !/^\[\d+-\d+\] (?:gridcell(?! "SR-)|grid) /.test(l)) };
 }) });
+var selectedSr = (snap) => /\b(SR-[\w/-]+)\s*$/.exec(String(snap?.title || ""))?.[1] || "";
+var ownerNote = (snap) => {
+  const sr = selectedSr(snap);
+  if (!sr || !listRows(snap, "Service Requests").length) return snap;
+  return { ...snap, note: [snap.note, `THE SELECTED ROW IS ${sr}. The lists under the Service Requests list (Customer Complaints, Job Card, Performed Jobs) belong to ${sr} only. For another row, click its SR number cell first, wait and take a new browser_snapshot.`].filter(Boolean).join(" ") };
+};
 var moreRows = (snap) => {
   const cut = listRows(snap).filter((x) => x.next && (x.open || x.to < x.of));
   if (!cut.length) return snap;
@@ -2240,7 +2278,7 @@ Take a new browser_snapshot before using element refs again.`;
     const frames = plainFields(pageRead || {}).frames;
     const empty = [...new Set(frames.flatMap((f) => f.elements).filter((l) => / (textbox|combobox) "/.test(l) && !/ value="/.test(l) && !/readonly|disabled/.test(l)).map((l) => / (?:textbox|combobox) "(.*?)"/s.exec(l)?.[1]).filter(Boolean))].slice(0, 60);
     const lists = frames.flatMap((f) => [...String(f.text || "").matchAll(/((?:\S+\s+){0,5})No Records/g)].map((m) => `"${clip2(m[0].replace(/\s+/g, " "), 120)}"`)).slice(0, 10);
-    return `AI OS held this click on purpose. Nothing is wrong with the page, and the click is not used up. "${name}" works only once, and the page you read last still shows:
+    return `AI OS held this click on purpose. Nothing is wrong with the page, and the click is not used up. ${selectedSr(pageRead) ? `The page is at ${selectedSr(pageRead)}: the job card would be made for that one. ` : ""}"${name}" works only once, and the page you read last still shows:
 - Lists without a line: ${lists.join("; ") || "none"}
 - Empty fields: ${empty.join(", ") || "none"}
 Which of these do your instructions tell you to fill or add BEFORE this click? Do those now and save. Then call browser_snapshot, see that they are there, and click "${name}" again: it will then be done.`;
@@ -2428,7 +2466,7 @@ Which of these do your instructions tell you to fill or add BEFORE this click? D
         pageRead = snap;
         if (isSelfHosted(agent)) noteRows(snap);
         const recovered = await noteBusy(snap, "the page stayed busy for two snapshots");
-        return recovered || { content: formatSnapshot(isSelfHosted(agent) ? moreRows(plainFields(moreToRead && listRows(snap, "Service Requests").length ? shortList(snap, knownSrs, srMade) : snap)) : snap, textLimit(agent)) };
+        return recovered || { content: formatSnapshot(isSelfHosted(agent) ? ownerNote(moreRows(plainFields(moreToRead && listRows(snap, "Service Requests").length ? shortList(snap, knownSrs, srMade) : snap))) : snap, textLimit(agent)) };
       })
     },
     {

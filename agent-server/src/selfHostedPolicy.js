@@ -94,9 +94,38 @@ export function plainResult(answer) {
   const text = String(answer || "");
   return [...text.matchAll(LINE)].some((m) => m[1] === "RESULT") ? text.replace(LINE, (_l, k, v) => (v ? `${k}: ${v}` : `${k}:`)) : text;
 }
+// A DMS page shows the job card of the selected service request, and only its title names that one. So the two numbers of a
+// result must have been read together: on a page whose title names the SR, or in the SR's own row of a list.
+export function foreignJobCard(transcript, answer) {
+  if (!/^RESULT:[ \t]*(OPENED|EXISTS)\b/m.test(answer || "")) return null;
+  const sr = /^SR:[ \t]*(SR-\S+)/m.exec(answer)?.[1]; const jc = /^JC:[ \t]*(JC-\S+)/m.exec(answer)?.[1];
+  if (!sr || !jc) return null;
+  const whole = (n) => new RegExp(`(?<![\\w/-])${n.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}(?![\\w/-])`, "g");
+  let titled = false; let owner = "";
+  for (const r of transcript.flatMap((e) => (e.role === "tool" ? e.results || [] : []))) {
+    const text = String(r.content ?? ""); const at = /^Title: .*?(SR-[\w/-]+)\s*$/m.exec(text)?.[1];
+    if (at) titled = true;
+    const jcs = [...text.matchAll(whole(jc))]; if (!jcs.length) continue;
+    if (at === sr) return null;
+    for (const m of jcs) {
+      const before = text.slice(0, m.index); const last = [...before.matchAll(/SR-[\w/-]*\d/g)].at(-1);
+      if (last?.[0] === sr && !/Customer Complaints|New Job Card/.test(before.slice(last.index))) return null;
+    }
+    if (at) owner = at;
+  }
+  return titled ? { sr, jc, owner } : null;
+}
 /** Checks a final answer. null: fine. { note }: the employee goes on. { error }: the task ends as failed. */
 export function checkResult(state, answer, { log }) {
   const bad = madeUpNumbers(state.transcript, answer);
+  const other = bad.length ? null : foreignJobCard(state.transcript, answer);
+  if (other) {
+    const why = `${other.jc} was never read as the job card of ${other.sr}${other.owner ? `: on the page you read it belongs to ${other.owner}` : ""}`;
+    if ((state.foreign_numbers || 0) >= 2) return { error: `The employee reported a job card of another service request, also after it was told twice: ${why}. Nothing it reported counts as done.` };
+    state.foreign_numbers = (state.foreign_numbers || 0) + 1;
+    log("answer.refused", `The answer was refused: ${why}.`);
+    return { note: `[AI OS runner] Your answer was refused: ${why}. The lists under the Service Requests list belong to the selected row, which the page title names. The work is not finished. If you signed out, sign in again. Search the car, click the SR number cell of ${other.sr}, wait, take a browser_snapshot, check that the title names ${other.sr}, and read its own Job Card list. If that list is empty, ${other.sr} has no job card yet: go on with the step of your instructions for that case.` };
+  }
   if (!bad.length) return null;
   const list = clip(bad.join(", "), 200);
   if ((state.made_up_numbers || 0) >= 2) return { error: `The employee reported ${list}, but that number was never on any page or in any answer it read, also after it was told twice. Nothing it reported counts as done: check in the application what really happened before you start the task again.` };
