@@ -9,7 +9,7 @@
 - Employees on our own servers are held to this at once. For Cursor and other providers it only watches and logs (`job_card.mismatch`, `job_card.unverified`, `job_card.would_block`) until `ai_os_settings.job_card_proof` is `enforce`, so their work does not change before the check is proven.
 - Order: browser host, then runners (each works with the old version of the other), then the check is seen working in the real EV and PV DMS, then DBL-0400.
 - Live since 2027-01-02. Proven read-only in the real EV DMS (RJ45CR5863, 47 service requests) and PV DMS (RJ60CB4821).
-- DBL-0400 (applied, mode `observe`): with `enforce`, Reception takes a number only with this proof. Way back at once: set it to `observe`.
+- DBL-0400 (applied, mode `enforce`): Reception takes a number only with this proof. Way back at once: set it to `observe`.
 - Simulator: long unsorted lists, an old selected row, wrong kilometres, missing Gate In, another open request, an interruption; each run gives a verdict.
 - Impacted files: `browser-host/src/lists.js`, `siebel.js`, `pool.js`, `agent-server/src/pageFacts.js`, `jobCardProof.js`, `harness.js`, `tools/browser.js`, `scripts/aiOs/job-card-benchmark/`.
 
