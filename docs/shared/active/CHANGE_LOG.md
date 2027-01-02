@@ -7,7 +7,8 @@
 - What changed: an insurer without positions, or with a replaced blank form, now gets its own form first and untouched. Our sheet comes last, says "do not sign or send", and has no place to sign. If a blank form cannot be opened, there is an error and not a form of ours.
 - Fix: a cause of the accident typed in Hindi came out empty on the form. It is now printed in English (same AI as the voice button); if that fails, the advisor is asked to write it in English. The saved text stays as typed.
 - Open: 17 insurers have no positions yet: Chola MS, Future Generali, Generali Central, Go Digit, HDFC ERGO, ICICI Lombard, IFFCO Tokio, Kotak General, Liberty General, National, Oriental, Reliance General, Royal Sundaram, Shriram General, United India, Zuno, Zurich Kotak.
-- Status: not deployed. Needs the edge function `claim-intimation-form`.
+- Status: live since 2027-01-02 (edge function `claim-intimation-form` v8).
+- Deploy job: `deploy-edge-functions.yml` has an input `only`. It deploys one function (default `claim-intimation-form`); choose `all` only on purpose, it replaces every listed function.
 - Data/schema change: No.
 
 ## 2027-01-02 (Bodyshop phone app: papers the customer sent are shown in "Receive the car" and "Other papers")
