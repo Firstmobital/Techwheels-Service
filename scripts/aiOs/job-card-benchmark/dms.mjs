@@ -5,6 +5,7 @@ const TABS = ["eLearning", "Home", "Contacts", "Accounts", "Activities", "Vehicl
 const pad = (n) => String(n).padStart(2, "0");
 const parse = (s) => { const m = /^(\d\d)\/(\d\d)\/(\d{4}) (\d\d?):(\d\d)(?::\d\d)? (AM|PM)$/i.exec(String(s).trim()); return m ? Date.UTC(+m[3], m[2] - 1, +m[1], (+m[4] % 12) + (/pm/i.test(m[6]) ? 12 : 0), +m[5]) : null; };
 const fmt = (t) => { const d = new Date(t), h = d.getUTCHours(); return `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${pad(h % 12 || 12)}:${pad(d.getUTCMinutes())} ${h < 12 ? "AM" : "PM"}`; };
+const CELLS = ["TEST", "CUSTOMER", "1_s_3_l_TM_Coupon_No_", "Personal", "Jaipur-MbtPlt-500A840 Oct-18 Rate List", "1_s_3_l_TM_Revisit_Reason", "THE TEST INSURANCE CO. LTD", "1_s_3_l_Customer_Contact", "A6_3000840", "1_s_3_l_Gate_In_Date_Time", "61,250", "Not Required", "A6_3000841", "SPARES PRICE LIST FOR TEST", "1_s_3_l_Assigned_To", "Workshop"];
 export function createDms({ kind, car, srs, now, lists, gateInEditable, unsorted }) {
   const host = kind === "EV" ? "evcarsdms" : "carsdms"; const base = `https://${host}.inservices.tatamotors.com/siebel/app/workshop/enu`;
   const S = { open: false, signedIn: false, view: "blank", q: {}, rows: [], sel: null, cur: null, focus: null, dialogs: [], els: [], dirty: null, newSr: 0, newJc: 0, saves: 0, acts: [], seq: 90000, errors: [] };
@@ -31,7 +32,8 @@ export function createDms({ kind, car, srs, now, lists, gateInEditable, unsorted
         S.rows.slice(top, top + 10).forEach((r) => {
           if (r.isNew) { for (const [f, k] of [["Mode", "mode"], ["Service Type", "type"], ["Pickup & Drop", "pickup"]]) add("combobox", f, { rec: r, f: k, lov: 1, value: r[k] }); add("text", "Chassis No.", { rec: r, f: "chassis", value: r.chassis }); add("text", "Current KM", { rec: r, f: "km", value: r.km }); add("text", "Registration No.", { value: r.reg, ro: 1 }); return; }
           add("link", r.no, { open: r }); add("gridcell", `${fmt(r.date)} ${r.type} ${r.status}`, { row: r }); add("gridcell", r.reg, { row: r }); add("gridcell", r.chassis, { row: r });
-          T.push(`${r.no} | ${fmt(r.date)} | ${r.type} | ${r.status} | ${r.reg} | ${r.chassis} | ${r.km} | ${r.mode} | ${r.pickup}${S.sel === r ? " (selected row)" : ""}`);
+          if (unsorted) for (const c of CELLS) add("gridcell", c, { row: r }); // as many cells as a real row has
+          T.push(`${unsorted ? CELLS.join(" ") + " " : ""}${r.no} | ${fmt(r.date)} | ${r.type} | ${r.status} | ${r.reg} | ${r.chassis} | ${r.km} | ${r.mode} | ${r.pickup}${S.sel === r ? " (selected row)" : ""}`);
         });
         const s = S.sel; add("button", "Job Card:New Job Card", { do: "newjc", dis: !s || s.isNew });
         T.push(`Job Card (of the selected Service Request ${s?.no || ""}): Job Card # | Created | Status : ${s?.jc ? `${s.jc.no} | ${fmt(s.jc.created)} | Open` : "No Records"}`);

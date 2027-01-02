@@ -5,7 +5,7 @@
 // AI_OS_INFERENCE_GATEWAY_URL and _TOKEN = the AI gateway; ENDPOINT = the server behind it (default http://10.77.0.2:11434).
 // THINK=1 lets a thinking model think (the employee setting engine_config.thinking).
 // START_CONTEXT=49152 loads the model once at that size (engine_config.start_context).
-// VISITS=13: the car has 13 old visits and the list is not sorted, so the newest row is on the second page (as in the real DMS).
+// VISITS=47: the car has 47 old visits and the list is not sorted, so the newest row is on the last page (as in the real DMS).
 // No time limit. To stop it: Ctrl+C, or make a file called "stop" in OUT.
 import fs from "node:fs";
 import { createDms, parse } from "./dms.mjs";

@@ -161,6 +161,9 @@ export const plainFields = (snap) => ({ ...snap, frames: (snap.frames || []).map
 export const listRows = (snap, title) => (snap?.frames || []).flatMap((f) => [...String(f.text || "").matchAll(/((?:[A-Z][\w.#/]*\s+){0,3}[A-Z][\w.#/]*)\s+(\d+) - (\d+) of (\d+)(\+?)/g)]
   .map((m) => ({ list: m[1].replace(/\s+/g, " "), from: +m[2], to: +m[3], of: +m[4], open: m[5] === "+", next: (f.elements || []).some((l) => /"(Next|Last) record set"/.test(l)) })))
   .filter((x) => !title || x.list.endsWith(title));
+// While a long list is read page by page its table cells are left out of the elements: the text has the same values, and a
+// page is then half as long. Links stay. Nothing in such a list may be edited yet, so no cell ref is needed.
+const withoutCells = (snap) => ({ ...snap, frames: (snap.frames || []).map((f) => ({ ...f, elements: (f.elements || []).filter((l) => !/^\[\d+-\d+\] (?:gridcell|columnheader|grid) /.test(l)) })) });
 const moreRows = (snap) => {
   const cut = listRows(snap).filter((x) => x.next && (x.open || x.to < x.of));
   if (!cut.length) return snap;
@@ -416,7 +419,7 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
         pageRead = snap;
         if (isSelfHosted(agent)) noteRows(snap);
         const recovered = await noteBusy(snap, "the page stayed busy for two snapshots");
-        return recovered || { content: formatSnapshot(isSelfHosted(agent) ? moreRows(plainFields(snap)) : snap, textLimit(agent)) };
+        return recovered || { content: formatSnapshot(isSelfHosted(agent) ? moreRows(plainFields(unreadRows() ? withoutCells(snap) : snap)) : snap, textLimit(agent)) };
       }),
     },
     {

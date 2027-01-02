@@ -2145,6 +2145,7 @@ function reuseSignedInPage(currentUrl, target, startUrl = "") {
 }
 var plainFields = (snap) => ({ ...snap, frames: (snap.frames || []).map((f) => ({ ...f, elements: (f.elements || []).map((l) => l.replace(/^(\[\d+-\d+\]) (?:text|tel|email|number) (".*)$/s, (_m, ref, rest) => `${ref} textbox ${rest}${/" value="/.test(rest) ? "" : " (empty)"}`)) })) });
 var listRows = (snap, title2) => (snap?.frames || []).flatMap((f) => [...String(f.text || "").matchAll(/((?:[A-Z][\w.#/]*\s+){0,3}[A-Z][\w.#/]*)\s+(\d+) - (\d+) of (\d+)(\+?)/g)].map((m) => ({ list: m[1].replace(/\s+/g, " "), from: +m[2], to: +m[3], of: +m[4], open: m[5] === "+", next: (f.elements || []).some((l) => /"(Next|Last) record set"/.test(l)) }))).filter((x) => !title2 || x.list.endsWith(title2));
+var withoutCells = (snap) => ({ ...snap, frames: (snap.frames || []).map((f) => ({ ...f, elements: (f.elements || []).filter((l) => !/^\[\d+-\d+\] (?:gridcell|columnheader|grid) /.test(l)) })) });
 var moreRows = (snap) => {
   const cut = listRows(snap).filter((x) => x.next && (x.open || x.to < x.of));
   if (!cut.length) return snap;
@@ -2408,7 +2409,7 @@ Which of these do your instructions tell you to fill or add BEFORE this click? D
         pageRead = snap;
         if (isSelfHosted(agent)) noteRows(snap);
         const recovered = await noteBusy(snap, "the page stayed busy for two snapshots");
-        return recovered || { content: formatSnapshot(isSelfHosted(agent) ? moreRows(plainFields(snap)) : snap, textLimit(agent)) };
+        return recovered || { content: formatSnapshot(isSelfHosted(agent) ? moreRows(plainFields(unreadRows() ? withoutCells(snap) : snap)) : snap, textLimit(agent)) };
       })
     },
     {
