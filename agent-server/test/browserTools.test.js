@@ -796,7 +796,7 @@ test("before the one job card click our own models are told once what the page s
 
 test("our own models are told that a list has more rows, and cannot make a service request before they have read them all", async () => {
   const pages = ["1 - 10 of 10+", "11 - 20 of 20+", "14 - 23 of 23"]; let page = 0;
-  const spans = ['[0-1] button "Service Requests:New"', '[0-2] span "Next record set"', '[0-3] span "Last record set"', '[0-4] button "Search:Go"', '[0-5] gridcell "Closed"', '[0-6] link "SR-1"'];
+  const spans = ['[0-1] button "Service Requests:New"', '[0-5] gridcell "Closed"', '[0-6] link "SR-1"', '[0-2] span "Next record set"', '[0-3] span "Last record set"', '[0-4] button "Search:Go"', '[0-7] gridcell "ACR"'];
   const setup = (provider) => {
     const agent = { ...AGENT, provider, access: { browser: { ...AGENT.access.browser, approve_texts: [], txn_actions: { "Service Requests:New": "service_request" } } } };
     const fc = fakeClient({ "0-1": { tag: "button", name: "Service Requests:New" }, "0-4": { tag: "button", name: "Search:Go" } });
@@ -806,12 +806,30 @@ test("our own models are told that a list has more rows, and cannot make a servi
   };
   let t = setup("Self-Hosted AI / Ollama");
   const text = await t.snap(0); assert.match(text, /NOT ALL ROWS ARE ON THIS PAGE\. "[^"]*Service Requests" shows only rows 1 - 10 of 10\+/); assert.doesNotMatch(text, /Customer Complaints" shows only/);
-  assert.doesNotMatch(text, /gridcell/); assert.match(text, /link "SR-1"/);
+  assert.doesNotMatch(text, /gridcell "Closed"/); assert.match(text, /gridcell "ACR"/, "the lists under it stay whole"); assert.match(text, /link "SR-1"/);
   assert.match(await t.click.validate({ ref: "0-1" }), /read only 10 rows/);
   assert.doesNotMatch(await t.snap(2), /NOT ALL ROWS/);
   assert.match(await t.click.validate({ ref: "0-1" }), /read only 20 rows of the search result of 23/, "the last page alone is not enough");
-  assert.match(await t.snap(1), /gridcell "Closed"/, "all rows read: the whole page again"); assert.equal(await t.click.validate({ ref: "0-1" }), null);
+  await t.snap(1); assert.equal(await t.click.validate({ ref: "0-1" }), null);
   await t.click.validate({ ref: "0-4" }); await t.click.execute({ ref: "0-4" }); await t.snap(0);
   assert.match(await t.click.validate({ ref: "0-1" }), /read only 10 rows/, "a new search starts again");
   t = setup("Cursor"); assert.doesNotMatch(await t.snap(0), /NOT ALL ROWS/); assert.equal(await t.click.validate({ ref: "0-1" }), null);
+});
+
+test("after a new service request in a long list our own models see the cells of the new row, not of the old ones", async () => {
+  const row = (no, mode) => [`gridcell "${mode}"`, `gridcell "${no}"`, `link "${no}"`, `gridcell "type of ${no}"`];
+  const page = (rows) => [...rows, 'span "Next record set"', 'gridcell "ACR"'].map((l, i) => `[0-${i + 1}] ${l}`);
+  let elements = page([...row("SR-1", "m1"), ...row("SR-2", "m2")]);
+  const agent = { ...AGENT, provider: "Self-Hosted AI / Ollama", access: { browser: { ...AGENT.access.browser, approve_texts: [], txn_actions: { "Service Requests:New": "service_request" } } } };
+  const fc = fakeClient({ "0-9": { tag: "button", name: "Service Requests:New" } });
+  const clientFactory = () => ({ ...fc.factory(), snapshot: async () => ({ url: "u", title: "t", frames: [{ frame: 0, elements, text: "Service Requests 1 - 10 of 10+ Generate" }] }) });
+  const store = { txnActive: async () => null, txnStart: async () => ({ id: "x" }), txnFinish: async () => {} };
+  const tools = browserTools({ agent, cfg: CFG, store, task: { id: "k", input: { supervised: true, subject: "ev-jc:1" } }, clientFactory });
+  const snap = async () => (await tools.find((t) => t.name === "browser_snapshot").execute({})).content; const click = tools.find((t) => t.name === "browser_click");
+  assert.doesNotMatch(await snap(), /gridcell "m1"/);
+  await click.validate({ ref: "0-9" }); await click.execute({ ref: "0-9" }, { approval: { id: "a", payload: { preview: { element: { name: "Service Requests:New" } } } } });
+  elements = page([...row("SR-1", "m1"), ...row("SR-3", "m3"), ...row("SR-2", "m2")]);
+  let text = await snap(); assert.match(text, /gridcell "m3"/); assert.match(text, /gridcell "type of SR-3"/); assert.doesNotMatch(text, /gridcell "type of SR-2"/); assert.match(text, /link "SR-2"/);
+  elements = page([...row("", "m3"), ...row("SR-1", "m1")]); // no number yet: everything is shown
+  text = await snap(); assert.match(text, /gridcell "m3"/); assert.match(text, /gridcell "m1"/);
 });

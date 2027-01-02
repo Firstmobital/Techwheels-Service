@@ -8,7 +8,8 @@ export function perfect(kind, scenario, i, now, lists) {
     yield* click("Service Request"); yield* fill("Registration No.", i.reg); yield* click("Search:Go"); while (/NOT ALL ROWS/.test(p) && !/\| Accident \| Open/.test(p)) yield* click("Next record set");
     if (scenario === "new") { yield* click("Service Requests:New"); yield* fill("Mode", "Workshop", "browser_siebel_lov"); yield* fill("Service Type", "Accident", "browser_siebel_lov", 1); /* the first one is in the search form */ yield* fill("Pickup & Drop", "Not Required", "browser_siebel_lov"); yield* fill("Chassis No.", i.chassis); yield* fill("Current KM", String(i.km)); yield ["browser_press", { key: "Control+s" }]; p = yield ["browser_snapshot"]; }
     const no = (/(SR-MbtPlt\S+) \| [^|]+ \| Accident \| Open/.exec(p) || /link "(SR-MbtPlt[^"]+)"/.exec(p))[1];
-    if (scenario === "exists") return `RESULT: EXISTS\nREG: ${i.reg}\nCHASSIS: ${i.chassis}\nSR: ${no}\nJC: ${/JC-[\w-]+ \| [^|]+ \| Open/.exec(p)?.[0].split(" ")[0] || ""}\nSIGNED_OUT: yes\nREASON:`;
+    if (scenario === "exists") yield* click(no);
+    if (scenario === "exists") return `RESULT: EXISTS\nREG: ${i.reg}\nCHASSIS: ${i.chassis}\nSR: ${no}\nJC: ${/JC-[\w-]+/.exec(p)[0]}\nSIGNED_OUT: yes\nREASON:`;
     yield* click(no); yield* click("Customer Complaints:New"); yield* fill("Complaint Code", "ACR"); yield ["browser_press", { key: "Control+s" }]; p = yield ["browser_snapshot"];
     yield* fill("SA Attended Date/Time", now); yield* fill("Labour Rate List", lists.labour); yield* fill("Parts Price List", lists.parts); if (kind === "PV" && scenario === "new") yield* fill("Gate In Date/Time", now); yield ["browser_press", { key: "Control+s" }]; p = yield ["browser_snapshot"];
     yield* click("Job Card:New Job Card"); const jc = /JC-MbtPlt[\w-]+/.exec(p)[0]; yield* fill("Initial Delivery Estimate", "10/01/2027 01:54 PM"); yield ["browser_press", { key: "Control+s" }];

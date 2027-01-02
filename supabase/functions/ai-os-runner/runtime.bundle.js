@@ -2145,7 +2145,21 @@ function reuseSignedInPage(currentUrl, target, startUrl = "") {
 }
 var plainFields = (snap) => ({ ...snap, frames: (snap.frames || []).map((f) => ({ ...f, elements: (f.elements || []).map((l) => l.replace(/^(\[\d+-\d+\]) (?:text|tel|email|number) (".*)$/s, (_m, ref, rest) => `${ref} textbox ${rest}${/" value="/.test(rest) ? "" : " (empty)"}`)) })) });
 var listRows = (snap, title2) => (snap?.frames || []).flatMap((f) => [...String(f.text || "").matchAll(/((?:[A-Z][\w.#/]*\s+){0,3}[A-Z][\w.#/]*)\s+(\d+) - (\d+) of (\d+)(\+?)/g)].map((m) => ({ list: m[1].replace(/\s+/g, " "), from: +m[2], to: +m[3], of: +m[4], open: m[5] === "+", next: (f.elements || []).some((l) => /"(Next|Last) record set"/.test(l)) }))).filter((x) => !title2 || x.list.endsWith(title2));
-var withoutCells = (snap) => ({ ...snap, frames: (snap.frames || []).map((f) => ({ ...f, elements: (f.elements || []).filter((l) => !/^\[\d+-\d+\] (?:gridcell|columnheader|grid) /.test(l)) })) });
+var SR_LINK = /^\[\d+-\d+\] link "(SR-[^"]+)"/;
+var shortList = (snap, known, made) => ({ ...snap, frames: (snap.frames || []).map((f) => {
+  const all = f.elements || [];
+  const end = all.findIndex((l) => / record set"/.test(l));
+  if (end < 0) return f;
+  let keep = () => false;
+  if (made) {
+    const links = all.slice(0, end).flatMap((l, k) => SR_LINK.test(l) ? [[k, SR_LINK.exec(l)[1]]] : []);
+    const at = links.findIndex(([, no]) => !known.has(no));
+    if (at < 0) return f;
+    const next = links[at + 1]?.[0] ?? end;
+    keep = (k) => k >= links[at][0] - 4 && k < next;
+  }
+  return { ...f, elements: all.filter((l, k) => k >= end || keep(k) || !/^\[\d+-\d+\] (?:gridcell|grid) /.test(l)) };
+}) });
 var moreRows = (snap) => {
   const cut = listRows(snap).filter((x) => x.next && (x.open || x.to < x.of));
   if (!cut.length) return snap;
@@ -2234,6 +2248,8 @@ Which of these do your instructions tell you to fill or add BEFORE this click? D
   let rowsRead = /* @__PURE__ */ new Set();
   let lastRow = 0;
   let moreToRead = false;
+  const knownSrs = /* @__PURE__ */ new Set();
+  let srMade = false;
   const forgetRows = () => {
     rowsRead = /* @__PURE__ */ new Set();
     lastRow = 0;
@@ -2242,6 +2258,9 @@ Which of these do your instructions tell you to fill or add BEFORE this click? D
   const noteRows = (snap) => {
     const x = listRows(snap, "Service Requests")[0];
     if (!x) return;
+    if (!srMade) {
+      for (const l of (snap.frames || []).flatMap((f) => f.elements || [])) if (SR_LINK.test(l)) knownSrs.add(SR_LINK.exec(l)[1]);
+    }
     for (let k = x.from; k <= x.to; k++) rowsRead.add(k);
     if (!x.open) lastRow = x.of;
     moreToRead = x.next || moreToRead;
@@ -2409,7 +2428,7 @@ Which of these do your instructions tell you to fill or add BEFORE this click? D
         pageRead = snap;
         if (isSelfHosted(agent)) noteRows(snap);
         const recovered = await noteBusy(snap, "the page stayed busy for two snapshots");
-        return recovered || { content: formatSnapshot(isSelfHosted(agent) ? moreRows(plainFields(unreadRows() ? withoutCells(snap) : snap)) : snap, textLimit(agent)) };
+        return recovered || { content: formatSnapshot(isSelfHosted(agent) ? moreRows(plainFields(moreToRead && listRows(snap, "Service Requests").length ? shortList(snap, knownSrs, srMade) : snap)) : snap, textLimit(agent)) };
       })
     },
     {
@@ -2493,6 +2512,7 @@ Which of these do your instructions tell you to fill or add BEFORE this click? D
         try {
           noteClick(task?.id, d);
           if (/:Go$/.test(d?.name || "")) forgetRows();
+          if (kind === "service_request") srMade = true;
           if (kind || /(:New\b|:Submit\b|:Update\b|New Job Card)/i.test(d?.name || "")) noteEdit(task?.id);
           r = await client.act(id, { action: "click", ref: String(ref), double: !!double, acceptDialog: !!accept_dialog, ...dialogTexts.length ? { dialogTexts } : {}, allowedHosts: policy.allowedHosts });
         } catch (err) {
