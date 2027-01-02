@@ -295,7 +295,7 @@ const OPS = {
     if (!(Number(customer) >= 0) || Number(customer) > 1_000_000) fail("The customer's labour amount is not valid.");
     // One bill, two payers: the customer's share is a second line of the same code, PAID, known by its remark.
     const keep = customer > 0 ? [...others, { code, remarks: OWN_SHARE }] : others;
-    await jobEntry(page, false);
+    if (await jobEntry(page, false)) fail('"Job Entry Complete?" is locked.'); // no line can be changed while it is ticked
     await mustBe(page, jc);
     if ((await totals(page)).status !== "Open") fail("The job card is not open any more.");
     // keep: other lines staff wants on the invoice, by code and remark. They are not touched.
@@ -323,6 +323,8 @@ const OPS = {
         await cellWrite(page, row, "TM_Additional_JC_Status", "Rejected");
         await save(page);
       }
+      await tab(page, "More Info"); // read again what the DMS really kept
+      await tab(page, "Performed Jobs");
       if (await asked.count()) fail("The DMS did not keep the rejected labour line.");
     } else {
     // Only a cancelled line is left: EV lets it be used again, PV keeps its status locked and needs a new line.

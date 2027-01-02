@@ -210,18 +210,14 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
 
       // Labour can only be changed while "Job Entry Complete?" is off; where the billing login may not take it off, the workshop login does.
       const setLabour = async () => {
-        if (card.job_entry) {
-          const args = { jc: job.jc, on: false };
-          const r = await dms("job_entry", args);
-          if (r.job_entry === true && job.logins.adviser) {
-            await dms("open", { reg: job.reg, jc: job.jc }, "adviser");
-            await dms("job_entry", args, "adviser");
-            await reopen();
-          }
-        }
-        return writeLabour();
+        try { return await writeLabour(); } catch (err) { if (!/"Job Entry Complete\?" is locked/i.test(err.message) || !job.logins.adviser) throw err; }
+        await dms("open", { reg: job.reg, jc: job.jc }, "adviser");
+        const r = await writeLabour("adviser");
+        await dms("job_entry", { jc: job.jc, on: true }, "adviser");
+        await reopen();
+        return r;
       };
-      const writeLabour = () => dms("labour", { jc: job.jc, code: job.labour_code, amount, billing: insurance ? "INSURANCE" : "PAID", finished: campaignDone() ? openCampaign() : [], keep: extras.map((j) => ({ code: j.TM_Job_Code_Picked, remarks: squash(j.TM_Remarks) })), ...(share ? { customer: share } : {}) });
+      const writeLabour = (which) => dms("labour", { jc: job.jc, code: job.labour_code, amount, billing: insurance ? "INSURANCE" : "PAID", finished: campaignDone() ? openCampaign() : [], keep: extras.map((j) => ({ code: j.TM_Job_Code_Picked, remarks: squash(j.TM_Remarks) })), ...(share ? { customer: share } : {}) }, which);
       // PV: "Job Entry Complete?" is locked for the billing login; the workshop login ticks it then.
       const jobEntryDone = async () => {
         const args = { jc: job.jc, on: true };

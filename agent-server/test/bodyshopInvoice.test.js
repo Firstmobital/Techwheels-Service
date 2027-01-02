@@ -312,8 +312,11 @@ test("a labour line that waits for an approval is settled when there is no labou
   const w = world({ job: { labour_insurance: 0, labour_customer: 0, logins: { manager: "m", adviser: "a" } }, dms: { job_entry: true, jobs: [{ TM_Job_Code_Picked: "980016", TM_Billing_Type: "PAID", Status: "Cancelled-NotRequired", TM_Extra_Charge: "Rs.0.00", TM_Additional_JC_Status: "Requested" }] } });
   const client = w.deps.clientFactory();
   w.deps.clientFactory = () => ({ ...client, act: async (id, b) => {
-    if (b.step === "job_entry" && id !== "a") return { data: { job_entry: w.d.job_entry, messages: [] } };
-    if (b.step === "labour") { assert.equal(w.d.job_entry, false); w.log.push("labour"); w.d.jobs[0].TM_Additional_JC_Status = "Rejected"; return { data: { jobs: structuredClone(w.d.jobs), labour: 0, messages: [] } }; }
+    if (b.step === "labour") {
+      if (id !== "a") throw new Error('"Job Entry Complete?" is locked.');
+      w.log.push("labour"); w.d.jobs[0].TM_Additional_JC_Status = "Rejected"; w.d.job_entry = false;
+      return { data: { jobs: structuredClone(w.d.jobs), labour: 0, messages: [] } };
+    }
     return client.act(id, b);
   } });
   const r = await w.run();
