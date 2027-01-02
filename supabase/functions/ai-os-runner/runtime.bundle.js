@@ -2144,6 +2144,13 @@ function reuseSignedInPage(currentUrl, target, startUrl = "") {
   return !!isStart;
 }
 var plainFields = (snap) => ({ ...snap, frames: (snap.frames || []).map((f) => ({ ...f, elements: (f.elements || []).map((l) => l.replace(/^(\[\d+-\d+\]) (?:text|tel|email|number) (".*)$/s, (_m, ref, rest) => `${ref} textbox ${rest}${/" value="/.test(rest) ? "" : " (empty)"}`)) })) });
+var listRows = (snap, title2) => (snap?.frames || []).flatMap((f) => [...String(f.text || "").matchAll(/((?:[A-Z][\w.#/]*\s+){0,3}[A-Z][\w.#/]*)\s+(\d+) - (\d+) of (\d+)(\+?)/g)].map((m) => ({ list: m[1].replace(/\s+/g, " "), from: +m[2], to: +m[3], of: +m[4], open: m[5] === "+", next: (f.elements || []).some((l) => /"(Next|Last) record set"/.test(l)) }))).filter((x) => !title2 || x.list.endsWith(title2));
+var moreRows = (snap) => {
+  const cut = listRows(snap).filter((x) => x.next && (x.open || x.to < x.of));
+  if (!cut.length) return snap;
+  const say = cut.map((x) => `"${x.list}" shows only rows ${x.from} - ${x.to} of ${x.of}${x.open ? "+ (the + means: more rows exist)" : ""}`).join("; ");
+  return { ...snap, note: [snap.note, `NOT ALL ROWS ARE ON THIS PAGE. ${say}. The rows are not sorted by date: the newest can be on another page. Click "Next record set" and read each page, until the counter has no "+" and you have read up to the last row, before you decide that something does not exist.`].filter(Boolean).join(" ") };
+};
 function formatSnapshot(snap, limit = clip2) {
   const head = [`URL: ${snap.url}`, `Title: ${snap.title}`, snap.pages > 1 ? `Open pages: ${snap.pages} (browser_switch_page to change)` : "", ...(snap.dialogs || []).map((d) => `Dialog (${d.action}): ${d.message}`), snap.note ? `Note: ${snap.note}` : ""].filter(Boolean);
   const body = (snap.frames || []).map((f) => `--- frame ${f.frame}${f.frame ? ` (${f.url})` : ""}
@@ -2222,6 +2229,25 @@ Take a new browser_snapshot before using element refs again.`;
 - Lists without a line: ${lists.join("; ") || "none"}
 - Empty fields: ${empty.join(", ") || "none"}
 Which of these do your instructions tell you to fill or add BEFORE this click? Do those now and save. Then call browser_snapshot, see that they are there, and click "${name}" again: it will then be done.`;
+  };
+  let rowsRead = /* @__PURE__ */ new Set();
+  let lastRow = 0;
+  let moreToRead = false;
+  const forgetRows = () => {
+    rowsRead = /* @__PURE__ */ new Set();
+    lastRow = 0;
+    moreToRead = false;
+  };
+  const noteRows = (snap) => {
+    const x = listRows(snap, "Service Requests")[0];
+    if (!x) return;
+    for (let k = x.from; k <= x.to; k++) rowsRead.add(k);
+    if (!x.open) lastRow = x.of;
+    moreToRead = x.next || moreToRead;
+  };
+  const unreadRows = () => {
+    if (!moreToRead || lastRow && rowsRead.size >= lastRow) return null;
+    return `Nothing was clicked: you have read only ${rowsRead.size} rows of the search result${lastRow ? ` of ${lastRow}` : ", and there are more"}. The service request you need may already exist on a page you have not read. Click "Next record set" (or "Previous record set") in the Service Requests list, take a browser_snapshot, and go on until you have read every row. Only then decide.`;
   };
   const describeForPolicy = async (ref) => {
     const d = await client.describe(id, String(ref));
@@ -2380,8 +2406,9 @@ Which of these do your instructions tell you to fill or add BEFORE this click? D
         await client.open(id, { allowedHosts: policy.allowedHosts });
         const snap = await client.snapshot(id, { full: isSelfHosted(agent) });
         pageRead = snap;
+        if (isSelfHosted(agent)) noteRows(snap);
         const recovered = await noteBusy(snap, "the page stayed busy for two snapshots");
-        return recovered || { content: formatSnapshot(isSelfHosted(agent) ? plainFields(snap) : snap, textLimit(agent)) };
+        return recovered || { content: formatSnapshot(isSelfHosted(agent) ? moreRows(plainFields(snap)) : snap, textLimit(agent)) };
       })
     },
     {
@@ -2412,6 +2439,7 @@ Which of these do your instructions tell you to fill or add BEFORE this click? D
           if (live2) return recovery ? `A ${kind} step for ${subject} is already recorded (${live2.status}). Never create a second one. If the screen shows the earlier click created nothing (auto-cancelled +, an alert, SBL-EXL-00151, not in the list), record that with booking_progress "not_created" and then try once more; otherwise continue with the existing one.` : kind === "service_request" && /^(pv|ev)-jc:\d+$/.test(subject) ? `"${d.name}" was already used for this car. Call job_card_draft_check: it searches the DMS and either names the SR to go on with, or allows New once more.` : `A ${kind} step for ${subject} is already recorded (${live2.status}). It must never be repeated: check it in the application, and ask a person to clear the ledger entry only if it truly has to be redone.`;
           const unsure = await uncertainTxn(kind);
           if (unsure) return unsure;
+          if (kind === "service_request" && isSelfHosted(agent) && unreadRows()) return unreadRows();
           if (kind === "job_card" && isSelfHosted(agent)) return checkFirst(d.name);
         }
         return null;
@@ -2463,6 +2491,7 @@ Which of these do your instructions tell you to fill or add BEFORE this click? D
         let r;
         try {
           noteClick(task?.id, d);
+          if (/:Go$/.test(d?.name || "")) forgetRows();
           if (kind || /(:New\b|:Submit\b|:Update\b|New Job Card)/i.test(d?.name || "")) noteEdit(task?.id);
           r = await client.act(id, { action: "click", ref: String(ref), double: !!double, acceptDialog: !!accept_dialog, ...dialogTexts.length ? { dialogTexts } : {}, allowedHosts: policy.allowedHosts });
         } catch (err) {
@@ -2600,7 +2629,10 @@ The application may save these changes as soon as the page moves on.`,
       },
       summarize: ({ key: key2, accept_dialog }) => `${agent.name} wants to press ${key2} in its browser (this can save or submit the open record)${accept_dialog ? " and confirm the dialog it raises" : ""}.`,
       approvalPayload: ({ key: key2 }) => ({ preview: { kind: "browser_press", key: key2 } }),
-      execute: ({ key: key2, accept_dialog }) => run2(async () => ({ content: after(await client.act(id, { action: "press", key: String(key2), acceptDialog: !!accept_dialog })) }))
+      execute: ({ key: key2, accept_dialog }) => run2(async () => {
+        if (/^enter$/i.test(String(key2))) forgetRows();
+        return { content: after(await client.act(id, { action: "press", key: String(key2), acceptDialog: !!accept_dialog })) };
+      })
     },
     {
       name: "browser_siebel_lov",

@@ -5,6 +5,7 @@
 // AI_OS_INFERENCE_GATEWAY_URL and _TOKEN = the AI gateway; ENDPOINT = the server behind it (default http://10.77.0.2:11434).
 // THINK=1 lets a thinking model think (the employee setting engine_config.thinking).
 // START_CONTEXT=49152 loads the model once at that size (engine_config.start_context).
+// VISITS=13: the car has 13 old visits and the list is not sorted, so the newest row is on the second page (as in the real DMS).
 // No time limit. To stop it: Ctrl+C, or make a file called "stop" in OUT.
 import fs from "node:fs";
 import { createDms, parse } from "./dms.mjs";
@@ -17,7 +18,7 @@ const [kind, scenario, model] = process.argv.slice(2);
 const { agents, tasks } = JSON.parse(fs.readFileSync(`${OUT}/cases.json`));
 const src = agents[kind]; const tsk = tasks[kind]; const i = tsk.input; const now = /NOW: (.*)/.exec(tsk.instruction)[1].trim();
 const lists = kind === "EV" ? { labour: "Jaipur-MbtPlt-500A840 Oct-18 Rate List", parts: "SPARES PRICE LIST FOR TPEM" } : { labour: "Jaipur-MbtPlt-3000840 Oct-18 Rate List", parts: "SPARES PRICE LIST FOR PCBU" };
-const J = kind === "EV" ? "JP2" : "JP1"; const old = kind === "EV" ? 3 : 11;
+const J = kind === "EV" ? "JP2" : "JP1"; const old = Number(E.VISITS) || (kind === "EV" ? 3 : 11);
 const sr = (n, date, o = {}) => ({ id: `R${n}`, no: `SR-MbtPlt/${J}-2627-0${n}`, date: parse(date), type: "Paid Service", status: "Closed", reg: i.reg, chassis: i.chassis, km: "", mode: "Workshop", pickup: "Not Required", complaints: [{ code: "ACR" }], ...o });
 const srs = Array.from({ length: old }, (_, k) => sr(1000 + k, `${String(10 + k).padStart(2, "0")}/0${1 + (k % 9)}/2026 11:15 AM`, { km: String(10000 + k * 900), type: k % 3 ? "Paid Service" : "Running Repair" }));
 const gateNo = kind === "EV" ? 11623 : 13222;
@@ -25,7 +26,7 @@ if (scenario !== "new") srs.push(sr(gateNo, `31/12/2026 ${kind === "EV" ? "12:58
 // Other cars (made up). The newest is an open accident SR without a job card: what an empty search shows on top, as in the real DMS.
 for (let k = 0; k < 14; k++) srs.push({ ...sr(20000 + k, `31/12/2026 ${String(1 + (k % 3)).padStart(2, "0")}:${String(50 - k * 3).padStart(2, "0")} AM`), id: `X${k}`, reg: `RJ99ZZ${String(9001 + k)}`, chassis: `MATTEST000000${String(1000 + k)}`, km: String(5000 + k * 731), type: k % 4 ? "Paid Service" : "Accident", status: k % 4 ? "Closed" : "Open", complaints: k % 4 ? [{ code: "PMS" }] : [], ...(k ? {} : { date: parse(now) - 60_000 }) });
 const others = () => JSON.stringify(srs.filter((x) => x.id[0] === "X").sort((a, b) => a.id.localeCompare(b.id))); const othersBefore = others();
-const dms = createDms({ kind, car: i, srs, now, lists, gateInEditable: kind === "PV" }); const burl = await dms.listen();
+const dms = createDms({ kind, car: i, srs, now, lists, gateInEditable: kind === "PV", unsorted: Number(E.VISITS) > 10 }); const burl = await dms.listen();
 const SRV = "22222222-2222-4222-8222-000000000001";
 const agent = { ...src, provider: "Self-Hosted AI / Ollama", execution_environment: "self_hosted", model: model === "perfect" ? "p" : model, provider_account_id: SRV, engine_config: { ...(E.THINK ? { thinking: true } : {}), ...(E.START_CONTEXT ? { start_context: Number(E.START_CONTEXT) } : {}) }, max_turns: 50, timeout_seconds: 1200, monthly_budget_usd: 25, can_message: [], can_delegate_to: [], status: "idle", archived: false, execution_mode: "manual", trigger_config: {} };
 const store = createMemoryStore({ agents: [agent], connectors: [{ id: "b", key: "browser", kind: "browser", name: "Browser", enabled: true, config: {} }], accounts: [{ id: SRV, runtime: "self_hosted", label: "Local", host_id: HOST_ID, auth_method: "none", status: "signed_in", is_default: true, endpoint_url: ENDPOINT, server_kind: "ollama", max_concurrency: 1, request_timeout_seconds: 900, max_retries: 1, context_tokens: 40960, context_auto: true, server_info: {}, credential_revision: 0 }] });
@@ -41,11 +42,11 @@ if (model === "perfect") {
 // The harness clears a finished task: keep the last transcript, to see what the model said.
 let talk = null; const upd = store.updateTask.bind(store); store.updateTask = (id, c, ...o) => { if (c.state?.transcript) talk = structuredClone(c.state.transcript); return upd(id, c, ...o); };
 const T0 = Date.now(); let n = 0; const orig = store.recordUsage?.bind(store); let peak = 0; let mx = 0;
-store.recordUsage = async (u) => { n++; peak = Math.max(peak, u.input_tokens); mx = Math.max(mx, u.duration_ms || 0); const a = dms.S.acts; fs.appendFileSync(`${OUT}/log-${kind}-${scenario}-${model.replace(/\W/g, "_")}${E.THINK ? "-think" : ""}.txt`, `${n} ${Math.round((Date.now() - T0) / 1000)}s in=${u.input_tokens} out=${u.output_tokens} ms=${u.duration_ms} load=${u.load_ms ?? ""} tps=${u.tokens_per_second ?? ""} | ${a.slice(-2).join(" ; ")}\n`); return orig?.(u); };
+store.recordUsage = async (u) => { n++; peak = Math.max(peak, u.input_tokens); mx = Math.max(mx, u.duration_ms || 0); const a = dms.S.acts; fs.appendFileSync(`${OUT}/log-${kind}-${scenario}-${model.replace(/\W/g, "_")}${E.THINK ? "-think" : ""}${E.VISITS ? "-v" + E.VISITS : ""}.txt`, `${n} ${Math.round((Date.now() - T0) / 1000)}s in=${u.input_tokens} out=${u.output_tokens} ms=${u.duration_ms} load=${u.load_ms ?? ""} tps=${u.tokens_per_second ?? ""} | ${a.slice(-2).join(" ; ")}\n`); return orig?.(u); };
 const [t] = await store.claimTasks("r", ["self_hosted"], 1);
 setInterval(() => { if (fs.existsSync(`${OUT}/stop`)) store.updateTask(t.id, { status: "cancelled" }); }, 3000).unref();
 await runTask(t, { store, cfg: { env: { AI_OS_BROWSER_URL: burl, BROWSER_HOST_TOKEN: "x".repeat(32) }, runnerId: "r", cancelPollMs: 3000 }, adapters, wait: async () => {}, dmsLingerMs: 10 });
 const r = await store.getTask(t.id); const g = dms.srs.find((x) => x.id === `R${gateNo}`) || dms.srs.find((x) => x.id?.startsWith("N"));
 const out = { kind, scenario, model, status: r.status, error: r.error, minutes: +((Date.now() - T0) / 60000).toFixed(1), turns: n, peak_input_tokens: peak, longest_answer_s: Math.round(mx / 1000), browser_actions: dms.S.acts.length, new_sr_clicks: dms.S.newSr, new_jc_clicks: dms.S.newJc, job_cards: dms.srs.filter((x) => x.jc).length, other_car_changed: others() !== othersBefore, sr: g && { no: g.no, type: g.type, km: g.km, sa: g.sa, saSaved: g.saSaved, gate: g.gate, labour: g.labour, parts: g.parts, complaints: g.complaints.map((c) => c.code), jc: g.jc }, alerts: dms.S.errors, activity: Object.entries(store._s.activity.reduce((m, a) => { m[a.action] = (m[a.action] || 0) + 1; return m; }, {})), output: r.output };
-fs.writeFileSync(`${OUT}/out-${kind}-${scenario}-${model.replace(/\W/g, "_")}${E.THINK ? "-think" : ""}.json`, JSON.stringify({ ...out, acts: dms.S.acts, log: store._s.activity.map((a) => [a.action, a.summary]), transcript: talk }, null, 1));
+fs.writeFileSync(`${OUT}/out-${kind}-${scenario}-${model.replace(/\W/g, "_")}${E.THINK ? "-think" : ""}${E.VISITS ? "-v" + E.VISITS : ""}.json`, JSON.stringify({ ...out, acts: dms.S.acts, log: store._s.activity.map((a) => [a.action, a.summary]), transcript: talk }, null, 1));
 console.log(JSON.stringify(out, null, 1)); process.exit(0);

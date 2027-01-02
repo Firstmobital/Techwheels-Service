@@ -793,3 +793,24 @@ test("before the one job card click our own models are told once what the page s
   await tools.find((t) => t.name === "browser_snapshot").execute({});
   assert.equal(await click.validate({ ref: "0-1" }), null);
 });
+
+test("our own models are told that a list has more rows, and cannot make a service request before they have read them all", async () => {
+  const pages = ["1 - 10 of 10+", "11 - 20 of 20+", "14 - 23 of 23"]; let page = 0;
+  const spans = ['[0-1] button "Service Requests:New"', '[0-2] span "Next record set"', '[0-3] span "Last record set"', '[0-4] button "Search:Go"'];
+  const setup = (provider) => {
+    const agent = { ...AGENT, provider, access: { browser: { ...AGENT.access.browser, approve_texts: [], txn_actions: { "Service Requests:New": "service_request" } } } };
+    const fc = fakeClient({ "0-1": { tag: "button", name: "Service Requests:New" }, "0-4": { tag: "button", name: "Search:Go" } });
+    const clientFactory = () => ({ ...fc.factory(), snapshot: async () => ({ url: "u", title: "t", frames: [{ frame: 0, elements: page === 2 ? [spans[0], '[0-2] span "Previous record set"'] : spans, text: `Service Request List Service Requests ${pages[page]} Generate Reports Customer Complaints 1 - 1 of 1 Customer` }] }) });
+    const tools = browserTools({ agent, cfg: CFG, store: { txnActive: async () => null }, task: { id: "k", input: { supervised: true, subject: "ev-jc:1" } }, clientFactory });
+    return { snap: async (p) => { page = p; return (await tools.find((t) => t.name === "browser_snapshot").execute({})).content; }, click: tools.find((t) => t.name === "browser_click") };
+  };
+  let t = setup("Self-Hosted AI / Ollama");
+  const text = await t.snap(0); assert.match(text, /NOT ALL ROWS ARE ON THIS PAGE\. "[^"]*Service Requests" shows only rows 1 - 10 of 10\+/); assert.doesNotMatch(text, /Customer Complaints" shows only/);
+  assert.match(await t.click.validate({ ref: "0-1" }), /read only 10 rows/);
+  assert.doesNotMatch(await t.snap(2), /NOT ALL ROWS/);
+  assert.match(await t.click.validate({ ref: "0-1" }), /read only 20 rows of the search result of 23/, "the last page alone is not enough");
+  await t.snap(1); assert.equal(await t.click.validate({ ref: "0-1" }), null);
+  await t.click.validate({ ref: "0-4" }); await t.click.execute({ ref: "0-4" }); await t.snap(0);
+  assert.match(await t.click.validate({ ref: "0-1" }), /read only 10 rows/, "a new search starts again");
+  t = setup("Cursor"); assert.doesNotMatch(await t.snap(0), /NOT ALL ROWS/); assert.equal(await t.click.validate({ ref: "0-1" }), null);
+});
