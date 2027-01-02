@@ -104,18 +104,23 @@ export const RC_FIELDS: { key: string; label: string; needed?: boolean; upper?: 
 ]
 
 export type ReceiveDoc = { key: string; label: string; when: 'insurance' | 'always' | 'other_party' | 'firm'; needed?: 'insurance' | 'always' }
+/** Can be added in step 1 already, and in step 2. Needed only before the car goes to the floor. */
+const ID_DOCS: ReceiveDoc[] = [
+  { key: 'doc_aadhaar', label: 'Aadhaar front', when: 'always' },
+  { key: 'doc_aadhaar_back', label: 'Aadhaar back', when: 'always' },
+  { key: 'doc_pan', label: 'PAN card', when: 'always' },
+]
 export const CAR_DOCS: ReceiveDoc[] = [
   { key: 'doc_rc', label: 'RC front', when: 'always', needed: 'always' },
   { key: 'doc_rc_back', label: 'RC back', when: 'always' },
   { key: 'doc_dl', label: 'Licence front', when: 'insurance', needed: 'insurance' },
   { key: 'doc_dl_back', label: 'Licence back', when: 'insurance' },
   { key: 'doc_insurance', label: 'Policy', when: 'insurance', needed: 'insurance' },
+  ...ID_DOCS,
 ]
-/** Asked in step 2 only, with the estimate. */
+/** Asked in step 2, with the estimate. */
 export const OTHER_DOCS: ReceiveDoc[] = [
-  { key: 'doc_aadhaar', label: 'Aadhaar front', when: 'always' },
-  { key: 'doc_aadhaar_back', label: 'Aadhaar back', when: 'always' },
-  { key: 'doc_pan', label: 'PAN card', when: 'always' },
+  ...ID_DOCS,
   { key: 'doc_towing_bill', label: 'Towing bill', when: 'always' },
   { key: 'doc_tp_affidavit', label: 'Third party affidavit', when: 'other_party' },
   { key: 'doc_kyc', label: 'Firm KYC', when: 'firm' },

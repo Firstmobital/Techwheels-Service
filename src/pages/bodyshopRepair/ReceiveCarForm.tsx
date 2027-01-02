@@ -203,6 +203,7 @@ export function ReceiveCarForm(p: Props) {
           </div>
           <h3 className="rrc-sub">Papers</h3>
           {docs(CAR_DOCS)}
+          <p className="rtc-muted">Papers without * can also be added in Step 2. Aadhaar and PAN are needed before the car goes to the floor.</p>
           <h3 className="rrc-sub">Ask the customer</h3>
           {fields(CUSTOMER_FIELDS)}
           {insurance && (
@@ -234,7 +235,7 @@ export function ReceiveCarForm(p: Props) {
         <section className="rtc-card" id="receive-odometer">
           {partHead('odometer', 'Odometer')}
           {fields(ODOMETER_FIELDS)}
-          <p className="rtc-muted">Car photos are not needed here. They come from the estimate (Step 2). Aadhaar, PAN and other papers are asked in Step 2 too.</p>
+          <p className="rtc-muted">Car photos are not needed here. They come from the estimate (Step 2). Towing bill and other papers are asked in Step 2 too.</p>
         </section>
 
         <section className="rtc-card" id="receive-finish">

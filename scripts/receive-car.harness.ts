@@ -19,6 +19,9 @@ const losses = asked.find((f) => f.key === 'loss_types')!
 assert.ok(!losses.optional && losses.kind === 'many')
 assert.deepEqual(losses.options!.map((o) => o.value), JSON.parse(sql.match(/v_loss <@ '(\[.*?\])'/)![1]), 'the types of loss are the ones the database takes')
 assert.ok(asked.find((f) => f.key === 'customer_email')!.optional)
+for (const key of ['doc_aadhaar', 'doc_aadhaar_back', 'doc_pan']) {
+  assert.ok(R.CAR_DOCS.some((d) => d.key === key && !d.needed) && R.OTHER_DOCS.some((d) => d.key === key), `${key}: optional in step 1, and in step 2`)
+}
 const docs = new Set([...R.CAR_DOCS, ...R.OTHER_DOCS].map((d) => d.key))
 const outside = new Set(['job_card_no', 'payment_type', 'customer_group', 'rc_details', 'insurance_company', 'insurance_policy_no', 'insurance_valid_date', 'insurance_type', 'doc_claim_form', 'promised_delivery'])
 for (const [, part, key] of sql.matchAll(/^\s+\(\d+,\s+'(\w+)',\s+'(\w+)'/gm)) {

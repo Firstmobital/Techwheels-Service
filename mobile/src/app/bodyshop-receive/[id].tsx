@@ -198,7 +198,7 @@ export default function ReceiveCarScreen() {
       read={read[d.key]} onRead={canRead(d.key) ? () => void readPhoto(d.key) : undefined}
       onUse={(patch) => { fill(patch); setRead((x) => { const s = x[d.key]; return s && s !== 'reading' && 'differ' in s ? { ...x, [d.key]: { ...s, differ: {}, text: 'Changed to what the photo says.' } } : x }) }} />
   ))
-  const otherThere = shownDocs(OTHER_DOCS, insurance, card.customer_group === 'firm', answers).filter((d) => ['checked', 'waiting'].includes(paperStatus(card, files, d.key).kind))
+  const otherThere = shownDocs(OTHER_DOCS, insurance, card.customer_group === 'firm', answers).filter((d) => !CAR_DOCS.includes(d) && ['checked', 'waiting'].includes(paperStatus(card, files, d.key).kind))
   const tone = timing?.status === 'overdue' ? 'late' : timing?.status === 'due_soon' ? 'warn' : 'ok'
 
   return (
@@ -251,7 +251,7 @@ export default function ReceiveCarScreen() {
               <View style={U.card}>
                 <Text style={U.cardTitle}>Papers</Text>
                 {papers(CAR_DOCS)}
-                <Text style={U.hint}>Aadhaar, PAN and other papers are asked in Step 2, with the estimate.{otherThere.length ? ` Already received: ${otherThere.map((d) => d.label).join(', ')}.` : ''}</Text>
+                <Text style={U.hint}>Papers without * can also be added in Step 2. Aadhaar and PAN are needed before the car goes to the floor.{otherThere.length ? ` Other papers received: ${otherThere.map((d) => d.label).join(', ')}.` : ''}</Text>
               </View>
               <View style={U.card}>
                 <Text style={U.cardTitle}>Ask the customer</Text>
@@ -274,7 +274,7 @@ export default function ReceiveCarScreen() {
           ) : null}
 
           {here === 'odometer' ? (
-            <View style={U.card}>{fields(ODOMETER_FIELDS)}<Text style={U.hint}>Car photos, Aadhaar, PAN and other papers are asked in Step 2.</Text></View>
+            <View style={U.card}>{fields(ODOMETER_FIELDS)}<Text style={U.hint}>Car photos, towing bill and other papers are asked in Step 2.</Text></View>
           ) : null}
 
           {here === 'finish' ? (
