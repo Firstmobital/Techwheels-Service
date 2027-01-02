@@ -244,7 +244,7 @@ export const RC_FIELD_GROUPS: Array<{
   },
 ]
 
-async function invokeClaimFn<T>(payload: Record<string, unknown>): Promise<T> {
+export async function invokeClaimFn<T>(payload: Record<string, unknown>): Promise<T> {
   const { data: sessData } = await supabase.auth.getSession()
   const token = sessData.session?.access_token
   if (!token) throw new Error('Session expired. Please sign in again.')

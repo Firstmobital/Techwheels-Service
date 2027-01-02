@@ -1,5 +1,18 @@
 # Project Handbook Change Log
 
+## 2027-01-02 (Claim form: the forms uploaded in Settings fill by themselves, and Settings can set up new ones)
+
+- What changed: positions for the 16 insurer forms in Settings that printed blank (Future Generali and Generali Central share one). All 23 known forms are now in `claimFormMaps.ts`.
+- What changed: Settings, Insurance companies shows for each form "Fills by itself" or "Not ready: prints blank". After an upload the setup screen opens: the AI reads the form and proposes where each detail goes, an admin drags, adds or removes, opens a test print with invented details, and approves. Before approval the form prints blank.
+- Rule: an approval belongs to one exact file (SHA-256). A replaced PDF prints blank until it is approved again. An approved setup in Settings wins over the built-in positions for the same file.
+- How it works: the browser finds lines, letter boxes and tick boxes (`src/lib/claimForm/scan.ts`, `pdfjs-dist`, loaded only for this screen). Only the text of the blank form goes to the AI (gpt-4o), no customer data. Scanned forms have no text and are set up by hand.
+- Fix: a PDF with an old and a new copy of an object (the Go Digit file) gave a filled file that did not open.
+- Open: the Go Digit PDF in Settings says it is not an official Go Digit form. It should be replaced.
+- Storage: existing column `settings_insurance_companies.claim_form_field_map`, `{version, sha256, status, unit, size, items}`. The old, never used `{fields}` shape is gone.
+- Impacted files: `supabase/functions/claim-intimation-form/index.ts` (actions `form_setup_*`), `_shared/claimFormSetup.ts`, `_shared/claimFormMaps.ts`, `_shared/claimIntimationPdf.ts`, `src/components/settings/ClaimFormSetup.tsx`, `src/lib/claimForm/`, `src/pages/SettingsPage.tsx`.
+- Status: on the work branch, not live. Needs a push to main and the deploy job for `claim-intimation-form`.
+- Data/schema change: No.
+
 ## 2027-01-02 (Claim form: SBI General's own form is filled; our own page is never put in front of an insurer's form)
 
 - Why: for SBI General the print began with a page in our own format and the SBI form behind it was blank. Only 6 insurers had positions.

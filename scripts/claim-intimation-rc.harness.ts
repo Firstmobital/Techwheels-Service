@@ -24,14 +24,31 @@ import {
 
 import type { ClaimIntimationAccidentData } from '../src/lib/api/claimIntimationForm.ts'
 import { claimIntimationProblems, savedPoliceCase, savedThirdParty, tmiByHandReasons } from '../src/lib/claimIntimationTmi.ts'
-import { CLAIM_FORM_MAPS, claimFormValues, findClaimFormMap, formDate } from '../supabase/functions/_shared/claimFormMaps.ts'
+import { CLAIM_FORM_MAPS, claimFormValues, formDate } from '../supabase/functions/_shared/claimFormMaps.ts'
+import { CLAIM_FORM_KEYS, cleanPlaces, fileHash, mapForFile, readSavedMap, sampleFormValues } from '../supabase/functions/_shared/claimFormSetup.ts'
 
 // 0) Insurer's own claim forms
 assert.equal(formDate('2026-12-30'), '30/12/2026')
 assert.equal(formDate('02-01-2025'), '02/01/2025')
 assert.equal(formDate('5-Mar-2024'), '05/03/2024')
 assert.equal(formDate('12/2024'), '12/2024')
-assert.equal(await findClaimFormMap(new Uint8Array([1, 2, 3])), null, 'an unknown or changed form gets no positions')
+{
+  const sha256 = await fileHash(new Uint8Array([1, 2, 3]))
+  assert.equal(mapForFile(sha256, null), null, 'an unknown or changed form gets no positions')
+  const saved = { version: 1, sha256, status: 'approved', unit: 1, size: 9, items: [{ page: 0, key: 'policy_no', kind: 'text', rows: [[1, 2, 30]] }], saved_at: '', approved_by: null }
+  assert.equal(mapForFile(sha256, saved)?.items.length, 1)
+  assert.equal(mapForFile(sha256, { ...saved, status: 'draft' }), null, 'not before it is approved')
+  assert.equal(mapForFile('other', saved), null, 'a replaced file loses the approval')
+  for (const bad of [{ items: [{ page: 0, key: 'x', kind: 'text', rows: [] }] }, { items: [{ page: 0, key: 'x', kind: 'tick', x: '1', y: 2 }] }, { size: 0 }, { version: 2 }]) {
+    assert.equal(readSavedMap({ ...saved, ...bad }), null)
+  }
+  const sample = sampleFormValues()
+  for (const k of CLAIM_FORM_KEYS) assert.ok(sample[k.key], `${k.key} has no sample`)
+  assert.equal(new Set(CLAIM_FORM_KEYS.map((k) => k.key)).size, CLAIM_FORM_KEYS.length)
+  assert.deepEqual(cleanPlaces('{"places":{"1":"policy_no","2":"policy_no","3":"police_yes","4":"ampm","9":"mobile","5":"nonsense"}}', '[1:line 90] [2:tick] [3:tick] [4:ampm] [5:10 boxes]'),
+    { 1: 'policy_no', 3: 'police_yes', 4: 'ampm' })
+  assert.deepEqual(cleanPlaces('sorry', '[1:tick]'), {})
+}
 {
   const values = (over: object) => claimFormValues({
     application_no: 'CI-1', reg_no: 'RJ14AB1234', insurer_display_name: 'ACKO',
@@ -39,6 +56,7 @@ assert.equal(await findClaimFormMap(new Uint8Array([1, 2, 3])), null, 'an unknow
     accident_data: buildEmptyAccidentData({ accident_time: '00:05', driver_name: 'Suresh', customer_mobile: '9876543210', ...over }),
   })
   const v = values({})
+  for (const k of CLAIM_FORM_KEYS) assert.ok(k.key in v, `${k.key} is not a known detail`)
   for (const map of Object.values(CLAIM_FORM_MAPS)) {
     for (const item of map.items) assert.ok(item.key in v, `${map.insurer}: ${item.key} has no value`)
   }

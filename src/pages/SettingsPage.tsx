@@ -11,6 +11,8 @@ import { whatsappLocal10 } from '../lib/whatsappLink'
 import { badEmails, splitEmails } from '../lib/bodyshopSteps'
 import Icon from '../components/Icon'
 import { HelpdeskContactsSettingsSection } from '../components/settings/HelpdeskContactsSettingsSection'
+import { ClaimFormSetup, ClaimFormStatusLine } from '../components/settings/ClaimFormSetup'
+import { claimFormStatuses, type ClaimFormStatus } from '../lib/api/claimFormSetup'
 import { DmsSaCodeBranchSettingsSection } from '../components/settings/DmsSaCodeBranchSettingsSection'
 import {
   createBodyshopSurveyor,
@@ -433,6 +435,8 @@ export default function SettingsPage() {
   const [editingModelValue, setEditingModelValue] = useState('')
   const [savingModel, setSavingModel] = useState(false)
   const [deletingModelId, setDeletingModelId] = useState<number | null>(null)
+  const [claimFormStatus, setClaimFormStatus] = useState<Record<number, ClaimFormStatus>>({})
+  const [setupClaimForm, setSetupClaimForm] = useState<{ id: number; name: string; fresh?: boolean } | null>(null)
   const [insuranceCompanies, setInsuranceCompanies] = useState<InsuranceCompanyOption[]>([])
   const [loadingInsuranceCompanies, setLoadingInsuranceCompanies] = useState(false)
   const [newInsuranceName, setNewInsuranceName] = useState('')
@@ -2006,6 +2010,18 @@ export default function SettingsPage() {
     setMessage(`${verb} "${row.display_name}".`)
   }
 
+  const loadClaimFormStatus = useCallback(async () => {
+    try {
+      setClaimFormStatus(await claimFormStatuses())
+    } catch {
+      setClaimFormStatus({}) // the badge is only information: the list works without it
+    }
+  }, [])
+
+  useEffect(() => {
+    if (selectedSectionId === 'insurance-companies') void loadClaimFormStatus()
+  }, [selectedSectionId, loadClaimFormStatus])
+
   async function handleUploadInsuranceClaimForm(row: InsuranceCompanyOption, file: File) {
     setError(null)
     setMessage(null)
@@ -2018,6 +2034,9 @@ export default function SettingsPage() {
     }
     await loadInsuranceCompaniesList()
     setMessage(`Claim form PDF saved for "${row.display_name}".`)
+    setClaimFormStatus((old) => ({ ...old, [row.id]: 'blank' }))
+    void loadClaimFormStatus()
+    setSetupClaimForm({ id: row.id, name: row.display_name, fresh: true })
   }
 
   async function handleOpenInsuranceClaimForm(row: InsuranceCompanyOption, mode: 'view' | 'download') {
@@ -2555,6 +2574,7 @@ export default function SettingsPage() {
                               >
                                 <Icon name="trash" size={13} />
                               </button>
+                              <ClaimFormStatusLine status={claimFormStatus[row.id]} onOpen={() => setSetupClaimForm({ id: row.id, name: row.display_name })} />
                             </div>
                           ) : (
                             <label className="inline-flex cursor-pointer items-center gap-1 rounded border border-dashed border-gray-300 bg-gray-50 px-2.5 py-1 text-[11px] font-semibold text-gray-700 hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700">
@@ -2631,6 +2651,16 @@ export default function SettingsPage() {
             )}
           </div>
         </section>
+        )}
+
+        {setupClaimForm && (
+          <ClaimFormSetup
+            companyId={setupClaimForm.id}
+            insurer={setupClaimForm.name}
+            readAtOnce={setupClaimForm.fresh === true}
+            onClose={() => setSetupClaimForm(null)}
+            onSaved={() => void loadClaimFormStatus()}
+          />
         )}
 
         {selectedSectionId === 'branch-management' && (

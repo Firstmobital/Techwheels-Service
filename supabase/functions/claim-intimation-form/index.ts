@@ -11,7 +11,7 @@
  * verify_jwt = false in supabase/config.toml because Customer App uses custom session tokens.
  */
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
-import { decodeBase64 } from 'jsr:@std/encoding@1/base64'
+import { decodeBase64, encodeBase64 } from 'jsr:@std/encoding@1/base64'
 import { corsHeaders } from '../_shared/cors.ts'
 import {
   asObject,
@@ -36,8 +36,9 @@ import {
 import {
   fillInsurerClaimFormPdf,
   inspectPdfTemplate,
-  type ClaimFormFieldMap,
+  testPrintClaimForm,
 } from '../_shared/claimIntimationPdf.ts'
+import { CLAIM_FORM_KEYS, fileHash, mapForFile, readFormLayout, readSavedMap, sampleFormValues, type SavedClaimFormMap } from '../_shared/claimFormSetup.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
@@ -61,6 +62,7 @@ type Actor =
       canView: boolean
       canModify: boolean
       isAdmin: boolean
+      canSettings: boolean
     }
   | {
       kind: 'customer'
@@ -116,17 +118,21 @@ async function resolveActor(
     global: { headers: { Authorization: `Bearer ${jwt}` } },
   })
 
-  const [viewRes, modRes, adminRes] = await Promise.all([
+  const [viewRes, modRes, adminRes, settingsRes] = await Promise.all([
     userClient.rpc('user_can_view_claim_intimation'),
     userClient.rpc('user_can_modify_claim_intimation'),
     userClient.rpc('is_admin'),
+    userClient.rpc('has_module_view', { p_module: 'settings' }),
   ])
 
   const isAdmin = adminRes.data === true
   const canView = isAdmin || viewRes.data === true
   const canModify = isAdmin || modRes.data === true
 
-  if (!canView) {
+  const canSettings = isAdmin || settingsRes.data === true
+  const forSettings = canSettings && cleanText(body.action).startsWith('form_setup_')
+
+  if (!canView && !forSettings) {
     return jsonResponse({ ok: false, error: 'You do not have permission to access Claim Intimation.' }, 403)
   }
 
@@ -137,11 +143,12 @@ async function resolveActor(
     canView,
     canModify,
     isAdmin,
+    canSettings,
   }
 }
 
 async function loadInsurers(sb: SupabaseClient): Promise<{
-  companies: Array<InsurerMatchCandidate & { claim_form_field_map?: ClaimFormFieldMap | null }>
+  companies: Array<InsurerMatchCandidate & { claim_form_field_map?: unknown }>
   aliases: InsurerAliasRow[]
 }> {
   const [{ data: companies }, { data: aliases }] = await Promise.all([
@@ -154,7 +161,7 @@ async function loadInsurers(sb: SupabaseClient): Promise<{
     sb.from('settings_insurance_company_aliases').select('company_id, alias_key, alias_key_compact'),
   ])
   return {
-    companies: (companies ?? []) as Array<InsurerMatchCandidate & { claim_form_field_map?: ClaimFormFieldMap | null }>,
+    companies: (companies ?? []) as Array<InsurerMatchCandidate & { claim_form_field_map?: unknown }>,
     aliases: (aliases ?? []) as InsurerAliasRow[],
   }
 }
@@ -537,7 +544,7 @@ async function handleGeneratePdf(sb: SupabaseClient, actor: Actor, body: Record<
   let insurerName = cleanText(row.insurer_display_name) || cleanText(rcData.vehicle_insurance_company_name)
   let templatePath: string | null = null
   let templateName: string | null = null
-  let fieldMap: ClaimFormFieldMap | null = null
+  let savedMap: unknown = null
 
   const { companies, aliases } = await loadInsurers(sb)
   const matchedCompany = insurerId
@@ -549,7 +556,7 @@ async function handleGeneratePdf(sb: SupabaseClient, actor: Actor, body: Record<
     insurerName = matchedCompany.display_name
     templatePath = matchedCompany.claim_form_pdf_path ?? null
     templateName = matchedCompany.claim_form_pdf_name ?? null
-    fieldMap = matchedCompany.claim_form_field_map ?? null
+    savedMap = matchedCompany.claim_form_field_map ?? null
   }
 
   let templateBytes: Uint8Array | null = null
@@ -583,7 +590,7 @@ async function handleGeneratePdf(sb: SupabaseClient, actor: Actor, body: Record<
       accident_data: accidentData,
     },
     templateBytes,
-    fieldMap,
+    savedMap,
   })
 
   const safeInsurerSlug = (insurerName || 'motor').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32)
@@ -744,6 +751,89 @@ async function handleInspectTemplates(sb: SupabaseClient, actor: Actor): Promise
     })
   }
   return jsonResponse({ ok: true, templates: report })
+}
+
+/** Settings, Insurance companies: teach the system where the details go on a blank claim form. */
+async function handleFormSetup(sb: SupabaseClient, actor: Actor, action: string, body: Record<string, unknown>): Promise<Response> {
+  if (actor.kind !== 'staff' || !actor.canSettings) return jsonResponse({ ok: false, error: 'You need access to Settings for this.' }, 403)
+
+  const load = async (path: string) => {
+    const { data, error } = await sb.storage.from(TEMPLATES_BUCKET).download(path)
+    if (error || !data) throw new Error('The blank claim form could not be opened. Please try again.')
+    return new Uint8Array(await data.arrayBuffer())
+  }
+  const COLUMNS = 'id, display_name, claim_form_pdf_path, claim_form_field_map'
+
+  if (action === 'form_setup_status') {
+    const { data, error } = await sb.from('settings_insurance_companies').select(COLUMNS).not('claim_form_pdf_path', 'is', null)
+    if (error) throw error
+    const forms = await Promise.all((data ?? []).map(async (c) => {
+      try {
+        const bytes = await load(c.claim_form_pdf_path)
+        const sha = await fileHash(bytes)
+        if (mapForFile(sha, c.claim_form_field_map)) return { id: c.id, status: 'ready' }
+        const inspected = await inspectPdfTemplate(bytes)
+        if (inspected.acroFields.filter((f) => f.mappedKey).length >= 4) return { id: c.id, status: 'ready' }
+        return { id: c.id, status: readSavedMap(c.claim_form_field_map)?.sha256 === sha ? 'draft' : 'blank' }
+      } catch {
+        return { id: c.id, status: 'error' }
+      }
+    }))
+    return jsonResponse({ ok: true, forms })
+  }
+
+  if (action === 'form_setup_read') {
+    const layout = String(body.layout ?? '')
+    if (!layout.trim() || layout.length > 60_000) return jsonResponse({ ok: false, error: 'This form is too long for the AI. Please place the details by hand.' }, 400)
+    const { data: cfg } = await sb.from('wa_agent_config').select('openai_api_key').eq('id', 1).maybeSingle()
+    const key = String(cfg?.openai_api_key ?? '').trim()
+    if (!key) return jsonResponse({ ok: false, error: 'The AI key is missing. Please place the details by hand.' }, 503)
+    return jsonResponse({ ok: true, places: await readFormLayout(key, layout) })
+  }
+
+  const { data: company, error } = await sb.from('settings_insurance_companies').select(COLUMNS).eq('id', Number(body.company_id)).maybeSingle()
+  if (error) throw error
+  if (!company?.claim_form_pdf_path) return jsonResponse({ ok: false, error: 'Upload the blank claim form first.' }, 404)
+  const bytes = await load(company.claim_form_pdf_path)
+  const sha256 = await fileHash(bytes)
+
+  if (action === 'form_setup_open') {
+    const saved = readSavedMap(company.claim_form_field_map)
+    const own = saved?.sha256 === sha256 ? saved : null
+    const map = own ?? mapForFile(sha256, null)
+    return jsonResponse({
+      ok: true, sha256, pdf_base64: encodeBase64(bytes), keys: CLAIM_FORM_KEYS, sample: sampleFormValues(),
+      status: own ? own.status : map ? 'approved' : 'none',
+      map: map ? { unit: map.unit, size: map.size, items: map.items } : null,
+    })
+  }
+
+  if (body.sha256 !== sha256) return jsonResponse({ ok: false, error: 'The PDF was replaced in the meantime. Please open it again.' }, 409)
+  const next: SavedClaimFormMap = {
+    version: 1, sha256, status: body.approve === true ? 'approved' : 'draft', unit: 1, size: Number(body.size) || 8.5,
+    items: body.items as SavedClaimFormMap['items'], saved_at: new Date().toISOString(), approved_by: body.approve === true ? actor.userId : null,
+  }
+  const { pageCount } = await inspectPdfTemplate(bytes)
+  const known = new Set(CLAIM_FORM_KEYS.map((k) => k.key))
+  // details of the built-in forms that are not offered in Settings may stay
+  for (const i of mapForFile(sha256, null)?.items ?? []) known.add(i.key)
+  if (!readSavedMap(next) || !next.items.length || next.items.some((i) => i.page >= pageCount || !known.has(i.key))) {
+    return jsonResponse({ ok: false, error: 'Nothing is placed on the form yet, or a place is not valid.' }, 400)
+  }
+
+  if (action === 'form_setup_test') {
+    const pdf = await testPrintClaimForm(bytes, mapForFile(sha256, { ...next, status: 'approved' })!)
+    return jsonResponse({ ok: true, pdf_base64: encodeBase64(pdf) })
+  }
+  if (action === 'form_setup_save') {
+    const { data: done, error: saveError } = await sb.from('settings_insurance_companies')
+      .update({ claim_form_field_map: next, updated_at: next.saved_at })
+      .eq('id', company.id).eq('claim_form_pdf_path', company.claim_form_pdf_path).select('id')
+    if (saveError) throw saveError
+    if (!done?.length) return jsonResponse({ ok: false, error: 'The PDF was replaced in the meantime. Please open it again.' }, 409)
+    return jsonResponse({ ok: true, status: next.status })
+  }
+  return jsonResponse({ ok: false, error: `Unknown action: ${action}` }, 400)
 }
 
 const MAX_AUDIO_BYTES = 10 * 1024 * 1024
@@ -917,6 +1007,12 @@ Deno.serve(async (req) => {
         return await handleDownloadPdf(sb, actor, body)
       case 'inspect_templates':
         return await handleInspectTemplates(sb, actor)
+      case 'form_setup_status':
+      case 'form_setup_open':
+      case 'form_setup_read':
+      case 'form_setup_test':
+      case 'form_setup_save':
+        return await handleFormSetup(sb, actor, action, body)
       default:
         return jsonResponse({ ok: false, error: `Unknown action: ${action || '(empty)'}` }, 400)
     }

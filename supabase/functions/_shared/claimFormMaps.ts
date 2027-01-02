@@ -600,9 +600,3 @@ export function claimFormValues(payload: ClaimIntimationFormPayload): Record<str
   for (const key of Object.keys(out)) if (!key.includes('email')) out[key] = out[key].toUpperCase()
   return out
 }
-
-export async function findClaimFormMap(templateBytes: Uint8Array): Promise<ClaimFormMap | null> {
-  const hash = await crypto.subtle.digest('SHA-256', templateBytes as unknown as ArrayBuffer)
-  const hex = Array.from(new Uint8Array(hash), (n) => n.toString(16).padStart(2, '0')).join('')
-  return CLAIM_FORM_MAPS[hex] ?? null
-}

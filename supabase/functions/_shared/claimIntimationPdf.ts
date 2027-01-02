@@ -30,21 +30,8 @@ import {
   resolveAcroFormFieldKey,
   type ClaimIntimationFormPayload,
 } from './claimIntimationSchema.ts'
-import { claimFormValues, findClaimFormMap, type ClaimFormMap } from './claimFormMaps.ts'
-
-export type CoordinateFieldSpec = {
-  key: string
-  page: number // 0-indexed
-  x: number
-  y: number
-  maxWidth?: number
-  fontSize?: number
-  maxLines?: number
-}
-
-export type ClaimFormFieldMap = {
-  fields: CoordinateFieldSpec[]
-}
+import { claimFormValues, type ClaimFormMap } from './claimFormMaps.ts'
+import { fileHash, mapForFile, sampleFormValues } from './claimFormSetup.ts'
 
 export type GeneratedClaimPdfResult = {
   bytes: Uint8Array
@@ -475,20 +462,30 @@ function drawClaimFormMap(doc: PDFDocument, map: ClaimFormMap, values: Record<st
   return filled
 }
 
+/** The blank form with invented details in all places, to check positions in Settings. */
+export async function testPrintClaimForm(templateBytes: Uint8Array, map: ClaimFormMap): Promise<Uint8Array> {
+  const doc = await openTemplate(templateBytes)
+  const font = await doc.embedFont(StandardFonts.HelveticaBold)
+  removeFormFields(doc)
+  drawClaimFormMap(doc, map, sampleFormValues(), font)
+  return doc.save()
+}
+
 /**
  * Generate the filled Motor Claim Form PDF for a given Claim Intimation application.
  */
 export async function fillInsurerClaimFormPdf(args: {
   payload: ClaimIntimationFormPayload
   templateBytes?: Uint8Array | null
-  fieldMap?: ClaimFormFieldMap | null
+  /** settings_insurance_companies.claim_form_field_map, see claimFormSetup.ts */
+  savedMap?: unknown
 }): Promise<GeneratedClaimPdfResult> {
-  const { payload, templateBytes, fieldMap } = args
+  const { payload, templateBytes, savedMap } = args
   const values = buildSemanticFieldValues(payload)
 
   // The insurer's own form with exact positions: only that form is printed, no page of ours. An error here is
   // reported to the user; it must not turn into a form in our own format.
-  const formMap = templateBytes ? await findClaimFormMap(templateBytes) : null
+  const formMap = templateBytes ? mapForFile(await fileHash(templateBytes), savedMap) : null
   if (templateBytes && formMap) {
     const doc = await openTemplate(templateBytes)
     const font = await doc.embedFont(StandardFonts.HelveticaBold)
@@ -503,14 +500,14 @@ export async function fillInsurerClaimFormPdf(args: {
     }
   }
 
-  // Case A: Template PDF provided -> attempt Tier 1 (AcroForm) or Tier 2 (Coordinate Map) or Tier 3 (Schedule + Official Template)
+  // Case A: Template PDF provided -> attempt its own fillable boxes, else print it blank with our sheet behind it
   if (templateBytes && templateBytes.byteLength > 100) {
     try {
       const templateDoc = await openTemplate(templateBytes)
       const font = await templateDoc.embedFont(StandardFonts.Helvetica)
       const bold = await templateDoc.embedFont(StandardFonts.HelveticaBold)
 
-      // Tier 1: Try native AcroForm filling
+      // Try native AcroForm filling
       const matchedAcroFields: string[] = []
       try {
         const form = templateDoc.getForm()
@@ -561,45 +558,10 @@ export async function fillInsurerClaimFormPdf(args: {
           }
         }
       } catch {
-        // Not an AcroForm PDF; continue to Tier 2 / Tier 3
+        // Not an AcroForm PDF; continue below
       }
 
-      // Tier 2: Coordinate overlay map configured on settings_insurance_companies.claim_form_field_map
-      if (fieldMap && Array.isArray(fieldMap.fields) && fieldMap.fields.length > 0) {
-        const pages = templateDoc.getPages()
-        let filled = 0
-        for (const spec of fieldMap.fields) {
-          const page: PDFPage | undefined = pages[spec.page]
-          if (!page) continue
-          const val = pdfPlain(values[spec.key] ?? '')
-          if (!val) continue
-          const size = spec.fontSize ?? 9
-          const maxWidth = spec.maxWidth ?? 220
-          const lines = wrapLines(val, bold, size, maxWidth, spec.maxLines ?? 2)
-          lines.forEach((ln, idx) => {
-            page.drawText(ln, {
-              x: spec.x,
-              y: spec.y - idx * (size + 2),
-              size,
-              font: bold,
-              color: FILL_INK,
-            })
-          })
-          filled++
-        }
-        if (filled > 0) {
-          const bytes = await templateDoc.save()
-          return {
-            bytes,
-            mode: 'overlay',
-            filledFieldCount: filled,
-            pageCount: templateDoc.getPageCount(),
-            matchedAcroFields: [],
-          }
-        }
-      }
-
-      // Tier 3: no positions for this exact file yet -> the insurer's own form, untouched, to be filled by hand; our
+      // No positions for this exact file yet -> the insurer's own form, untouched, to be filled by hand; our
       // sheet with the details comes last, without a place to sign, so that it cannot pass for the insurer's form
       const sheet = await buildSchedulePdf(payload, values, true)
       for (const p of await templateDoc.copyPages(sheet, sheet.getPageIndices())) templateDoc.addPage(p)
