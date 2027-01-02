@@ -1,5 +1,11 @@
 # Project Handbook Change Log
 
+## 2027-01-02 (EV Accident Job Card runs on our own Ollama server)
+
+- Owner's instruction: since 14:35 IST the production employee "EV Accident Job Card" uses Self-Hosted AI / Ollama, model `qwen3.6:35b-a3b`, thinking on, `start_context` 131072, `local_only`. Same id, instruction, permissions, login, trigger and history.
+- Way back: provider `Cursor`, model empty, provider account and `engine_config` `{}` as before; only after looking in the DMS for what was already made.
+- A job takes about 10 to 25 minutes instead of 5. PV Accident Job Card stays on Cursor until EV has made three real job cards.
+
 ## 2027-01-02 (EV Accident Job Card: another km reading in the DMS means HOLD)
 
 - Owner's decision: step 2 of the instruction of "EV Accident Job Card" now also has the sentence of the PV employee: "If Current KM is already filled and is not KM, HOLD with both values: one of them is wrong."
