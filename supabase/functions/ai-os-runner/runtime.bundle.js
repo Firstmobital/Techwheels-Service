@@ -4900,12 +4900,12 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
           r = await dms("invoice", { jc: job.jc, account: card.bill.account || null, contact: insurance ? null : card.bill.contact, gstin: insurance ? ins.gstin : null, payment: insurance ? "CREDIT" : card.bill.payment, total: card.total });
         } catch (err) {
           const sure = /no invoice was made|is not closed|another job card/i.test(err.message);
-          await store.txnFinish(txn.id, sure ? "failed" : "unknown", { error: clip2(err.message, 300) });
+          await store.txnFinish(txn.id, sure ? "cleared" : "unknown", { error: clip2(err.message, 300) });
           throw err;
         }
         number2 = r.invoices[0]?.Invoice_Number || null;
         const refused3 = !number2 && (r.messages || []).find((m) => /before generating the invoice/i.test(m));
-        await store.txnFinish(txn.id, number2 ? "done" : refused3 ? "failed" : "unknown", { invoice: number2, ...refused3 ? { error: clip2(squash6(refused3), 300) } : {} });
+        await store.txnFinish(txn.id, number2 ? "done" : refused3 ? "cleared" : "unknown", { invoice: number2, ...refused3 ? { error: clip2(squash6(refused3), 300) } : {} });
         if (refused3) staff(`The DMS refused the invoice: ${clip2(squash6(refused3), 300)} No invoice was made. The job card is closed, so the service manager has to open it again in the DMS (Status Open). Then press Try again: the script reads the prices and makes the invoice.`);
         if (!number2) staff(`The invoice was asked for, but the DMS did not show a number${r.messages?.length ? `: ${r.messages.join(" / ")}` : ""}. Please check the DMS.`);
         await note("invoice", `Invoice ${number2}, ${money(card.total)}`);

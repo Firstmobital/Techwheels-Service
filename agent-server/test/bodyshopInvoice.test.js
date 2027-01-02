@@ -81,7 +81,7 @@ function world({ job = {}, dms = {}, refusals = [], rules = RULES, ledger = {} }
       storage: { from: () => ({ upload: async (path, bytes) => { files.push([path, bytes.length]); return { error: null }; } }) },
     },
     credentialForAgent: async () => ({ username: "u", secret: "s", allowed_hosts: [HOST] }), leaseCredential: async () => ({ granted: true }), releaseCredential: async () => {},
-    txnActive: async (s, k) => ledgerRows[k] || null, txnStart: async (r) => { ledgerRows[r.kind] = { status: "started" }; return { id: 1 }; }, txnFinish: async (_i, status) => { ledgerRows.consolidated_invoice.status = status; },
+    txnActive: async (s, k) => ledgerRows[k] || null, txnStart: async (r) => { ledgerRows[r.kind] = { status: "started" }; return { id: 1 }; }, txnFinish: async (_i, status) => { assert.ok(["done", "unknown", "cleared"].includes(status), "the ledger knows no status " + status); ledgerRows.consolidated_invoice.status = status; },
   };
   const deps = { agent, cfg, store, task, clientFactory: () => client, wait: async () => {} };
   return { d, log, saved, notes, files, added, deps, state, rules: () => rules, run: () => runInvoiceScript(deps), tools: () => Object.fromEntries(bodyshopInvoiceTools({ agent, task }).map((t) => [t.name, t])) };
