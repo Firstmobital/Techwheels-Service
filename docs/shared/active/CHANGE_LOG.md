@@ -1,5 +1,15 @@
 # Project Handbook Change Log
 
+## 2027-01-02 (AI OS: job card numbers are proven in the DMS before they are saved, for every AI provider, DBL-0400)
+
+- Why: on 2 January an AI employee found the right service request of RJ60CB4821, but reported the job card of another, old one that the DMS had selected by itself. The number was saved on Reception and had to be removed.
+- The browser tools now also give facts read from the page's own data: the selected service request, whose job card list is shown, type, status, chassis and date of each row, and whether more pages exist. The full page stays available.
+- "New" and "New Job Card" are refused while pages of the list are not read, or when the page is at another car, at a request that is not Accident, or at one that already has a job card.
+- After a report OPENED or EXISTS the program itself searches the DMS and compares registration, chassis, type, visit and job card. A wrong report goes back to the AI with what the DMS shows; after the third time the task fails and nothing is saved.
+- DBL-0400 (not applied yet): Reception takes a number only with this proof. Apply it only after the check was seen working in the real EV and PV DMS.
+- Simulator: long unsorted lists, an old selected row, wrong kilometres, missing Gate In, another open request, an interruption; each run gives a verdict.
+- Impacted files: `browser-host/src/lists.js`, `siebel.js`, `pool.js`, `agent-server/src/pageFacts.js`, `jobCardProof.js`, `harness.js`, `tools/browser.js`, `scripts/aiOs/job-card-benchmark/`.
+
 ## 2027-01-01 (A payment confirmed in an insurer's reply is posted on the case, DBL-0399; replies on the outstanding list)
 
 - Owner's decision: when the insurer's reply says it has paid, the payment is posted on that case by itself, within a minute after the mail is read. Without a date in the mail, the date of the mail is used. It can be undone in the Payment Inbox like any other.

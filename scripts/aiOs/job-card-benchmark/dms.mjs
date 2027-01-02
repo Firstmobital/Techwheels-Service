@@ -6,7 +6,7 @@ const pad = (n) => String(n).padStart(2, "0");
 const parse = (s) => { const m = /^(\d\d)\/(\d\d)\/(\d{4}) (\d\d?):(\d\d)(?::\d\d)? (AM|PM)$/i.exec(String(s).trim()); return m ? Date.UTC(+m[3], m[2] - 1, +m[1], (+m[4] % 12) + (/pm/i.test(m[6]) ? 12 : 0), +m[5]) : null; };
 const fmt = (t) => { const d = new Date(t), h = d.getUTCHours(); return `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${pad(h % 12 || 12)}:${pad(d.getUTCMinutes())} ${h < 12 ? "AM" : "PM"}`; };
 const CELLS = ["TEST", "CUSTOMER", "1_s_3_l_TM_Coupon_No_", "Personal", "Jaipur-MbtPlt-500A840 Oct-18 Rate List", "1_s_3_l_TM_Revisit_Reason", "THE TEST INSURANCE CO. LTD", "1_s_3_l_Customer_Contact", "A6_3000840", "1_s_3_l_Gate_In_Date_Time", "61,250", "Not Required", "A6_3000841", "SPARES PRICE LIST FOR TEST", "1_s_3_l_Assigned_To", "Workshop"];
-export function createDms({ kind, car, srs, now, lists, gateInEditable, unsorted }) {
+export function createDms({ kind, car, srs, now, lists, gateInEditable, unsorted, interruptAt = 0 }) {
   const host = kind === "EV" ? "evcarsdms" : "carsdms"; const base = `https://${host}.inservices.tatamotors.com/siebel/app/workshop/enu`;
   const S = { open: false, signedIn: false, view: "blank", q: {}, rows: [], sel: null, cur: null, focus: null, dialogs: [], els: [], dirty: null, newSr: 0, newJc: 0, saves: 0, acts: [], seq: 90000, errors: [] };
   const start = Date.now(); const clock = () => parse(now) + (Date.now() - start);
@@ -52,7 +52,20 @@ export function createDms({ kind, car, srs, now, lists, gateInEditable, unsorted
     T.push(`Service Request ${r.no} Customer Complaints New ${r.complaints.length ? r.complaints.map((c) => `${c.code} ${c.code === "ACR" ? "Accident Repairs" : ""}`).join(" ") : "No Records"} Job Card New Job Card ${r.jc ? `Job Card # ${r.jc.no} Created ${fmt(r.jc.created)} Initial Delivery Estimate ${r.jc.delivery || ""} Freeze Initial Estimate` : "Job Card list: No Records"}`);
     return { E, T };
   }
-  const snap = () => { const { E, T } = build(); S.els = E; return { url: url(), title: title(), pages: 1, dialogs: S.dialogs.slice(-3), frames: [{ frame: 0, url: url(), text: T.join(" "), elements: E.map((e, i) => `[0-${i + 1}] ${e.role} "${e.name}"${e.value ? ` value="${e.role === "password" ? "••••" : e.value}"` : ""}${e.ro || e.dis || S.focus === i ? ` (${[e.dis ? "disabled" : "", e.ro ? "readonly" : "", S.focus === i ? "focused" : ""].filter(Boolean).join(",")})` : ""}`) }] }; };
+  const snap = () => { const { E, T } = build(); S.els = E; return { url: url(), title: title(), pages: 1, dialogs: S.dialogs.slice(-3), ...(pageData().length ? { lists: pageData() } : {}), frames: [{ frame: 0, url: url(), text: T.join(" "), elements: E.map((e, i) => `[0-${i + 1}] ${e.role} "${e.name}"${e.value ? ` value="${e.role === "password" ? "••••" : e.value}"` : ""}${e.ro || e.dis || S.focus === i ? ` (${[e.dis ? "disabled" : "", e.ro ? "readonly" : "", S.focus === i ? "focused" : ""].filter(Boolean).join(",")})` : ""}`) }] }; };
+  // The same lists as browser-host/src/lists.js reads from the real page.
+  const pageData = () => {
+    if (S.view !== "list" && S.view !== "sr") return [];
+    const top = S.top || 0, here = S.view === "list" ? S.rows.slice(top, top + 10) : [], n = S.rows.length, s = S.view === "sr" ? S.cur : S.sel;
+    const srLabels = { SR_Number: "SR #", Service_Type: "Service Type", Serial_Number: "Chassis No./ Registration No.", TM_Registration_Number: "Registration No.", Status: "Status", Created: "SR Created Date/Time", ...(kind === "EV" ? { TM_Job_Card__: "Job Card #" } : {}) };
+    const own = (name, labels, rows) => ({ name, title: name, counter: rows.length ? `1 - ${rows.length} of ${rows.length}` : "No Records", labels, rows: rows.map((cells, k) => ({ selected: !k, cells })), more: false, before: false });
+    return [
+      ...(S.view === "list" ? [{ name: "Service Requests", title: "Service Requests List Applet", counter: n ? `${top + 1} - ${Math.min(top + 10, n)} of ${n > top + 10 ? `${top + 10}+` : n}` : "No Records", labels: srLabels, more: top + 10 < n, before: top > 0,
+        rows: here.map((r) => ({ selected: r === S.sel, cells: { SR_Number: r.no, Service_Type: r.type, Serial_Number: r.chassis, TM_Registration_Number: r.reg, Status: r.status, Created: fmt(r.date), ...(kind === "EV" ? { TM_Job_Card__: r.jc?.no || "" } : {}) } })) }] : []),
+      own("Customer Complaints", { TM_Customer_Voice: "Customer Voice", Code: "Customer Complaint Code" }, (s?.complaints || []).map((c) => ({ TM_Customer_Voice: "", Code: c.code }))),
+      own("Job Card", { Order_Number: "Job Card #", Created: "Created Date/Time" }, s?.jc ? [{ Order_Number: s.jc.no, Created: fmt(s.jc.created) }] : []),
+    ];
+  };
   const el = (ref) => { const e = S.els[Number(String(ref).split("-")[1]) - 1]; if (!e || !/^0-\d+$/.test(ref)) throw Object.assign(new Error("That element is gone (the page changed). Take a new snapshot."), { status: 400 }); return e; };
   const stale = () => { S.els = []; S.focus = null; };
   const OPT = { type: ["Accident", "Paid Service", "Free Service", "Running Repair"], mode: ["Workshop", "Home Visit"], pickup: ["Not Required", "Required"] };
@@ -70,9 +83,20 @@ export function createDms({ kind, car, srs, now, lists, gateInEditable, unsorted
   function act(b) {
     S.acts.push(`${b.action} ${b.ref ? `"${S.els[Number(String(b.ref).split("-")[1]) - 1]?.name || b.ref}"` : ""}${b.text || b.value || b.key || (/SWECmd=\w+/.exec(b.url || "") || [""])[0] || ""}`);
     const out = (o = {}) => ({ url: url(), title: title(), dialogs: S.dialogs.splice(0), ...o });
+    if (interruptAt && S.acts.length === interruptAt) { S.view = "home"; S.dirty = null; stale(); throw Object.assign(new Error("Timeout 30000ms exceeded: the page was loaded again"), { status: 504 }); } // the DMS drops to its home page once
     switch (b.action) {
       case "goto": if (/Logoff/.test(b.url)) { S.signedIn = false; S.view = "login"; stale(); return out({ data: { signedOut: true } }); } S.view = S.signedIn ? "home" : "login"; stale(); return out(S.signedIn ? { data: { signedIn: true } } : {});
       case "login": if (S.signedIn) return out({ note: "Already signed in.", data: { signedIn: true } }); S.signedIn = true; S.view = "home"; stale(); return out({ data: { signedIn: true, sessionWarning: false } });
+      case "siebel": {
+        const bad = (m) => { throw Object.assign(new Error(m), { status: 400 }); };
+        if (!S.signedIn) bad("not signed in");
+        if (b.step === "screen") { S.view = "srhome"; stale(); }
+        else if (b.step === "search") { S.q = { ...b.fields }; search(out); }
+        else if (b.step === "next") { if ((S.top || 0) + 10 >= S.rows.length) bad("There is no next page."); S.top = (S.top || 0) + 10; S.sel = S.rows[S.top]; stale(); }
+        else if (b.step === "select") { const r = S.rows.slice(S.top || 0, (S.top || 0) + 10).find((x) => x.no === b.value); if (!r) bad("That row was not found."); S.sel = r; stale(); }
+        else if (b.step !== "read") bad("Unknown step.");
+        return out({ data: { view: title(), lists: [], ...(b.all ? { all: pageData() } : {}) } });
+      }
       case "wait": return out(); case "scroll": return out();
       case "back": S.view = S.view === "sr" ? "list" : "srhome"; stale(); return out();
       case "fill": { const e = el(b.ref); put(e, b.text); S.focus = S.els.indexOf(e); return out(); }

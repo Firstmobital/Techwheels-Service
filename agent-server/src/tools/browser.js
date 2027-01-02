@@ -23,6 +23,7 @@
 import { clip } from "../adapters/transcript.js";
 import { frameUntrusted } from "../untrusted.js";
 import { isSelfHosted, textLimit } from "../selfHostedPolicy.js";
+import { counter, factsText, isJobCardTask, jobCardBlock, ownerSr, SR_LIST } from "../pageFacts.js";
 import { createBrowserClient, browserConfig } from "../browser/client.js";
 import { browserSessionId, dmsLoginCredential } from "../dmsBrowser.js";
 import { managedDms, noteClick, noteEdit, noteTyped } from "../dmsLogin.js";
@@ -179,7 +180,7 @@ const shortList = (snap, known, made) => ({ ...snap, frames: (snap.frames || [])
   return { ...f, elements: all.filter((l, k) => k >= end || keep(k) || !/^\[\d+-\d+\] (?:gridcell(?! "SR-)|grid) /.test(l)) }; // one cell per row stays, to select the row
 }) });
 // The lists under the service request list belong to the selected row, which only the page title names.
-export const selectedSr = (snap) => /\b(SR-[\w/-]+)\s*$/.exec(String(snap?.title || ""))?.[1] || "";
+export const selectedSr = (snap) => ownerSr(snap?.title);
 const ownerNote = (snap) => {
   const sr = selectedSr(snap);
   if (!sr || !listRows(snap, "Service Requests").length) return snap;
@@ -192,10 +193,11 @@ const moreRows = (snap) => {
   return { ...snap, note: [snap.note, `NOT ALL ROWS ARE ON THIS PAGE. ${say}. The rows are not sorted by date: the newest can be on another page. Click "Next record set" and read each page, until the counter has no "+" and you have read up to the last row, before you decide that something does not exist.`].filter(Boolean).join(" ") };
 };
 
-export function formatSnapshot(snap, limit = clip) {
+// facts: what the program itself read from the page. They come first, so they are never cut off.
+export function formatSnapshot(snap, limit = clip, facts = "") {
   const head = [`URL: ${snap.url}`, `Title: ${snap.title}`, snap.pages > 1 ? `Open pages: ${snap.pages} (browser_switch_page to change)` : "", ...(snap.dialogs || []).map((d) => `Dialog (${d.action}): ${d.message}`), snap.note ? `Note: ${snap.note}` : ""].filter(Boolean);
   const body = (snap.frames || []).map((f) => `--- frame ${f.frame}${f.frame ? ` (${f.url})` : ""}\nElements:\n${f.elements.join("\n") || "(none)"}\nText:\n${f.text}`).join("\n");
-  return `${head.join("\n")}\n${frameUntrusted(limit(body, 26000), `the web page ${snap.url}`)}`;
+  return `${head.join("\n")}\n${frameUntrusted(`${facts ? `${facts}\n` : ""}${limit(body, 26000)}`, `the web page ${snap.url}`)}`;
 }
 
 export function browserTools({ agent, cfg, store, task = null, clientFactory = createBrowserClient }) {
@@ -274,7 +276,8 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
   const knownSrs = new Set(); let srMade = false; // SR numbers seen before the New click
   const forgetRows = () => { rowsRead = new Set(); lastRow = 0; moreToRead = false; };
   const noteRows = (snap) => {
-    const x = listRows(snap, "Service Requests")[0];
+    const own = (snap.lists || []).find((l) => l.name === SR_LIST); const c = counter(own);
+    const x = c ? { ...c, next: own.more } : isSelfHosted(agent) ? listRows(snap, "Service Requests")[0] : null;
     if (!x) return;
     if (!srMade) for (const l of (snap.frames || []).flatMap((f) => f.elements || [])) if (SR_LINK.test(l)) knownSrs.add(SR_LINK.exec(l)[1]);
     for (let k = x.from; k <= x.to; k++) rowsRead.add(k);
@@ -440,9 +443,9 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
         await client.open(id, { allowedHosts: policy.allowedHosts });
         const snap = await client.snapshot(id, { full: isSelfHosted(agent) });
         pageRead = snap;
-        if (isSelfHosted(agent)) noteRows(snap);
+        noteRows(snap);
         const recovered = await noteBusy(snap, "the page stayed busy for two snapshots");
-        return recovered || { content: formatSnapshot(isSelfHosted(agent) ? ownerNote(moreRows(plainFields(moreToRead && listRows(snap, "Service Requests").length ? shortList(snap, knownSrs, srMade) : snap))) : snap, textLimit(agent)) };
+        return recovered || { content: formatSnapshot(isSelfHosted(agent) ? ownerNote(moreRows(plainFields(moreToRead && listRows(snap, "Service Requests").length ? shortList(snap, knownSrs, srMade) : snap))) : snap, textLimit(agent), factsText(snap, task)) };
       }),
     },
     {
@@ -473,7 +476,13 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
             : `A ${kind} step for ${subject} is already recorded (${live.status}). It must never be repeated: check it in the application, and ask a person to clear the ledger entry only if it truly has to be redone.`;
           const unsure = await uncertainTxn(kind);
           if (unsure) return unsure;
-          if (kind === "service_request" && isSelfHosted(agent) && unreadRows()) return unreadRows();
+          if (kind === "service_request" && (isSelfHosted(agent) || isJobCardTask(task)) && unreadRows()) return unreadRows();
+          if (kind === "job_card" && isJobCardTask(task)) {
+            // Asked of the page as it is at this moment, not of the page the AI remembers.
+            const now = (await client.act(id, { action: "siebel", step: "read", all: true, allowedHosts: policy.allowedHosts }).catch(() => null))?.data;
+            const block = now?.all && jobCardBlock(now.all, now.view, task);
+            if (block) return `Nothing was clicked, and the button is not used up: ${block}. Take a browser_snapshot, select the Accident service request of this task's car and go on with your instructions.`;
+          }
           if (kind === "job_card" && isSelfHosted(agent)) return checkFirst(d.name);
         }
         return null;

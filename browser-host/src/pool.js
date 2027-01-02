@@ -7,6 +7,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { snapshotFrame, describeRef, describePoint, queryModeRef, hasOption, chooseOption, setToggle } from "./snapshot.js";
+import { pageLists } from "./lists.js";
 import { idle, siebelStep } from "./siebel.js";
 import { LOV_REMINDERS, LovError, lovPick } from "./lov.js";
 import { invoiceStep } from "./invoice.js";
@@ -288,6 +289,7 @@ export class BrowserPool {
     if (!page) throw new BrowserError("No page open", 404);
     await page.waitForLoadState("domcontentloaded", { timeout: 15_000 }).catch(() => {});
     const parts = [];
+    const lists = [];
     const busy = [];
     const frames = page.frames();
     for (let i = 0; i < frames.length && (full || i < 12); i++) {
@@ -297,6 +299,8 @@ export class BrowserPool {
         const r = await withTimeout(frames[i].evaluate(snapshotFrame, { frameIndex: i, full }), this.frameTimeoutMs);
         if (r === TIMED_OUT) { busy.push(i); continue; }
         if (r.elements.length || r.text) parts.push({ frame: i, url: frames[i].url(), ...r });
+        const l = siebelApp(frames[i].url()) ? await withTimeout(frames[i].evaluate(pageLists), this.frameTimeoutMs) : [];
+        if (l !== TIMED_OUT) lists.push(...l);
       } catch { /* cross-origin or detached frame */ }
     }
     s.last = Date.now();
@@ -305,7 +309,7 @@ export class BrowserPool {
     const busyNote = busy.length ? `The page is still busy (frame${busy.length > 1 ? "s" : ""} ${busy.join(", ")} did not respond within ${Math.round(this.frameTimeoutMs / 1000)}s). Wait, then snapshot again; if it stays busy, go back or open a narrower view (query by number instead of listing everything).` : "";
     const note = [s.notice, busyNote].filter(Boolean).join(" ") || undefined;
     s.notice = "";
-    return { url: page.url(), title: title === TIMED_OUT ? "" : title, pages: s.ctx.pages().length, dialogs: s.dialogs.slice(-3), frames: parts, ...(note ? { note } : {}), ...(busy.length ? { busyFrames: busy } : {}) };
+    return { url: page.url(), title: title === TIMED_OUT ? "" : title, pages: s.ctx.pages().length, dialogs: s.dialogs.slice(-3), frames: parts, ...(lists.length ? { lists } : {}), ...(note ? { note } : {}), ...(busy.length ? { busyFrames: busy } : {}) };
   }
 
   // actor: "agent" | "human". Agent actions are refused while a person controls the browser.

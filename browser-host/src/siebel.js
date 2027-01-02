@@ -4,6 +4,8 @@
 // presses are "Search:Go" and a list's own Query and Go, and it types only into a search form or a list that is proven
 // to be in search mode. Anything else is an error, so a changed page can never turn a search into a record edit.
 
+import { pageLists } from "./lists.js";
+
 const FIELD = /^[A-Za-z0-9_]{1,60}$/;
 const fail = (m) => { throw new Error(m); };
 const text = (v, name) => { const s = String(v ?? "").trim(); if (!s || s.length > 120) fail(`${name} is missing or too long.`); return s; };
@@ -24,6 +26,7 @@ export async function idle(page, max = 30_000) {
 
 // Some titles start with a space, and some screens name a button "Go" instead of "Service Requests:Go".
 const list = (page, title) => { const t = text(title, "list").replace(/["\\]/g, "\\$&"); return page.locator(`.siebui-applet[title="${t}"]:visible, .siebui-applet[title=" ${t}"]:visible`).first(); };
+const named = (page, name) => page.locator(`.siebui-applet:visible:has(button[aria-label^="${text(name, "name").replace(/["\\]/g, "\\$&")}:"]):has(tr.jqgrow, th[role=columnheader])`).first();
 const button = (box, name) => box.locator(`button[aria-label$=":${name}"]:visible:not([disabled]), button[aria-label="${name}"]:visible:not([disabled])`).first();
 
 const OPS = {
@@ -97,8 +100,22 @@ const OPS = {
     await cell.click({ timeout: 15_000 });
     await idle(page);
   },
-  async next(page, { list: title }) {
-    const next = list(page, title).locator("[id^=next_pager]:not(.ui-state-disabled)").first();
+  // Selects the one row of a named list (see lists.js) that holds this value, through a cell without a link in it.
+  async select(page, { name, value }) {
+    const rows = named(page, name).locator("tr.jqgrow:visible").filter({ has: page.locator(`td[title="${text(value, "value").replace(/["\\]/g, "\\$&")}"]`) });
+    if ((await rows.count()) !== 1) fail("That row was not found.");
+    const cells = rows.first().locator("td:visible");
+    let cell = null;
+    for (let i = 0; !cell && i < (await cells.count()); i++) {
+      const c = cells.nth(i);
+      if (/_l_/.test(await c.getAttribute("id") || "") && !(await c.locator("a, input").count())) cell = c;
+    }
+    if (!cell) fail("That row has no cell that can be used to select it.");
+    await cell.click({ timeout: 15_000 });
+    await idle(page);
+  },
+  async next(page, { list: title, name }) {
+    const next = (name ? named(page, name) : list(page, title)).locator("[id^=next_pager]:not(.ui-state-disabled)").first();
     if (!(await next.count())) fail("There is no next page.");
     await next.click({ timeout: 15_000 });
     await idle(page);
@@ -121,12 +138,13 @@ function readLists(want) {
   });
 }
 
-// One step, then what the lists show: { step, list, name, fields, index, column, read: [{ list, columns }] }
+// One step, then what the lists show: { step, list, name, value, fields, index, column, read: [{ list, columns }], all }.
+// all: true also returns every list of the page as lists.js reads it (for the job card checks).
 export async function siebelStep(page, body = {}) {
   const run = Object.hasOwn(OPS, String(body.step)) ? OPS[body.step] : fail("Unknown step.");
   const read = Array.isArray(body.read) ? body.read.slice(0, 6) : [];
   for (const r of read) if (!Array.isArray(r.columns) || !r.columns.length || r.columns.some((c) => !FIELD.test(String(c)))) fail("Unknown column.");
   await run(page, body);
   await idle(page);
-  return { view: await page.title().catch(() => ""), lists: await page.evaluate(readLists, read) };
+  return { view: await page.title().catch(() => ""), lists: await page.evaluate(readLists, read), ...(body.all === true ? { all: await page.evaluate(pageLists) } : {}) };
 }

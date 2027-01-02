@@ -748,7 +748,7 @@ test("a New Job Card click the DMS refused is told as refused to our own models,
     const store = { txnActive: async () => row, txnStart: async (e) => (row = { id: "t1", status: "started", ...e }), txnFinish: async (_id, status) => { row.status = status; } };
     const agent = { ...AGENT, provider, access: { browser: { ...AGENT.access.browser, approve_texts: [], txn_actions: { "Job Card:New Job Card": "job_card" } } } };
     const fc = fakeClient({ "0-1": { tag: "button", name: "Job Card:New Job Card" } });
-    const clientFactory = () => ({ ...fc.factory(), act: async () => { clicks += 1; return { url: "u", title: "t", dialogs }; } });
+    const clientFactory = () => ({ ...fc.factory(), act: async (_id, b) => { if (b.action === "click") clicks += 1; return { url: "u", title: "t", dialogs }; } });
     const tools = browserTools({ agent, cfg: CFG, store, task: { id: "k", input: { supervised: true, subject: "ev-jc:1" } }, clientFactory });
     const click = tools.find((t) => t.name === "browser_click");
     if (provider !== "Cursor") {
