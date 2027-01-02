@@ -325,7 +325,7 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
             if (line.length !== (none ? 0 : 1) + extras.length + (share ? 1 : 0) || !near(r.labour, labourTotal())) throw new Halt("unknown", `The labour did not come out right in the DMS: ${money(r.labour ?? 0)}.`, { step: "labour", messages: r.messages || [] });
             await note("labour", `Labour ${job.labour_code}: ${money(amount)}${share ? ` insurance and ${money(share)} paid by the customer` : ""} + GST = ${money(r.labour)}`);
           }
-          if (job.logins.parts && !partsChecked && job.kind !== "PV") {
+          if (job.logins.parts && !partsChecked) { // the DMS may refuse the invoice without fresh prices, and a closed card cannot get them
             await dms("check_parts", { jc: job.jc }, "parts");
             await reopen();
           }
@@ -372,7 +372,10 @@ export function createInvoiceRun({ agent, cfg, store, task, clientFactory = crea
           throw err;
         }
         number = r.invoices[0]?.Invoice_Number || null;
-        await store.txnFinish(txn.id, number ? "done" : "unknown", { invoice: number });
+        // The DMS said no and names what is missing: nothing was made, so it may be asked for again.
+        const refused = !number && (r.messages || []).find((m) => /before generating the invoice/i.test(m));
+        await store.txnFinish(txn.id, number ? "done" : refused ? "failed" : "unknown", { invoice: number, ...(refused ? { error: clip(squash(refused), 300) } : {}) });
+        if (refused) staff(`The DMS refused the invoice: ${clip(squash(refused), 300)} No invoice was made. The job card is closed, so the service manager has to open it again in the DMS (Status Open). Then press Try again: the script reads the prices and makes the invoice.`);
         if (!number) staff(`The invoice was asked for, but the DMS did not show a number${r.messages?.length ? `: ${r.messages.join(" / ")}` : ""}. Please check the DMS.`);
         await note("invoice", `Invoice ${number}, ${money(card.total)}`);
         await reopen();

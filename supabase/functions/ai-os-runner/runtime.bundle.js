@@ -4862,7 +4862,7 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
             if (line2.length !== (none ? 0 : 1) + extras.length + (share ? 1 : 0) || !near(r2.labour, labourTotal())) throw new Halt("unknown", `The labour did not come out right in the DMS: ${money(r2.labour ?? 0)}.`, { step: "labour", messages: r2.messages || [] });
             await note("labour", `Labour ${job.labour_code}: ${money(amount)}${share ? ` insurance and ${money(share)} paid by the customer` : ""} + GST = ${money(r2.labour)}`);
           }
-          if (job.logins.parts && !partsChecked && job.kind !== "PV") {
+          if (job.logins.parts && !partsChecked) {
             await dms("check_parts", { jc: job.jc }, "parts");
             await reopen();
           }
@@ -4904,7 +4904,9 @@ function createInvoiceRun({ agent, cfg, store, task, clientFactory = createBrows
           throw err;
         }
         number2 = r.invoices[0]?.Invoice_Number || null;
-        await store.txnFinish(txn.id, number2 ? "done" : "unknown", { invoice: number2 });
+        const refused3 = !number2 && (r.messages || []).find((m) => /before generating the invoice/i.test(m));
+        await store.txnFinish(txn.id, number2 ? "done" : refused3 ? "failed" : "unknown", { invoice: number2, ...refused3 ? { error: clip2(squash6(refused3), 300) } : {} });
+        if (refused3) staff(`The DMS refused the invoice: ${clip2(squash6(refused3), 300)} No invoice was made. The job card is closed, so the service manager has to open it again in the DMS (Status Open). Then press Try again: the script reads the prices and makes the invoice.`);
         if (!number2) staff(`The invoice was asked for, but the DMS did not show a number${r.messages?.length ? `: ${r.messages.join(" / ")}` : ""}. Please check the DMS.`);
         await note("invoice", `Invoice ${number2}, ${money(card.total)}`);
         await reopen();

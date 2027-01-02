@@ -324,3 +324,16 @@ test("a labour line that waits for an approval is settled when there is no labou
   assert.ok(w.log.includes("labour"));
   assert.equal(w.d.job_entry, true);
 });
+
+test("the DMS refuses the invoice: nothing was made, and it may be asked for again", async () => {
+  const w = world({});
+  const client = w.deps.clientFactory();
+  let no = true;
+  w.deps.clientFactory = () => ({ ...client, act: async (id, b) => (b.step === "invoice" && no ? { data: { invoices: [], messages: ['Please regenerate the prices by clicking on "Get Price All" button before generating the Invoice(SBL-EXL-00151)'] } } : client.act(id, b)) });
+  const r = await w.run();
+  assert.equal(r.status, "staff");
+  assert.match(r.message, /No invoice was made/);
+  no = false;
+  w.deps.store.txnActive = async () => null;
+  assert.equal((await w.run()).status, "done");
+});
