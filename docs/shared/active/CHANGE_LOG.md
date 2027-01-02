@@ -1,5 +1,14 @@
 # Project Handbook Change Log
 
+## 2027-01-02 (Bodyshop phone app: papers the customer sent are shown in "Receive the car" and "Other papers")
+
+- Fix: the phone app looked only at the "checked" flag of the card, so a paper sent from the customer app looked as if it was missing. It now shows "Received from the customer. Please check it." with View, Approve and Change, as the web does. A rejected paper shows the reason.
+- What changed: every paper that is there can be opened with View. Step 1 says that Aadhaar, PAN and the other papers are asked in step 2, and which of them are already received.
+- Fix: a new file over an unchecked one no longer keeps the old Drive link, and takes the paper off the rejected list.
+- A received paper still counts as "left" until somebody approves it. That rule is in the database and is unchanged.
+- Impacted files: `mobile/src/lib/bodyshopSteps/receivePapers.ts`, `mobile/src/lib/api/bodyshopSteps.ts`, `mobile/src/components/bodyshopTracker/receive/`, `mobile/src/app/bodyshop-receive/[id].tsx`.
+- Data/schema change: No.
+
 ## 2027-01-01 (AI OS agent host: a CLI missed at startup is found again)
 
 - What changed: the agent host looks every 5 minutes for the agent CLIs it did not find at startup. When one answers, the host row is published and that provider's accounts are checked again. CLIs already found are not touched.

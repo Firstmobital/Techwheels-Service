@@ -17,6 +17,7 @@ import {
   type PaymentType,
   type StepStatus,
 } from '../bodyshopSteps/appSteps'
+import { withoutRejected, type PaperFile } from '../bodyshopSteps/receivePapers'
 
 export type StepResult = { ok: boolean; error?: string; missing?: MissingItem[] }
 
@@ -55,7 +56,7 @@ export type ReceiveCard = {
 const CARD_COLUMNS =
   'id, reception_entry_id, job_card_no, reg_number, customer_name, customer_phone, sa_name, step, payment_type, customer_group, customer_type, ' +
   'promised_delivery_at, overall_status, doc_claim_form, doc_rc, doc_dl, doc_insurance, branch, ' +
-  'doc_rc_back, doc_dl_back, doc_aadhaar, doc_aadhaar_back, doc_pan, doc_kyc, doc_gst, doc_company_pan, doc_bank_detail, doc_tp_affidavit, doc_towing_bill'
+  'doc_rc_back, doc_dl_back, doc_aadhaar, doc_aadhaar_back, doc_pan, doc_kyc, doc_gst, doc_company_pan, doc_bank_detail, doc_tp_affidavit, doc_towing_bill, doc_rejected_keys'
 
 function err(e: { message?: string } | null | undefined, fallback = 'Request failed'): never {
   throw new Error(e?.message ?? fallback)
@@ -74,6 +75,34 @@ export async function loadReceiveCard(cardId: number): Promise<ReceiveCard> {
   if (error) err(error)
   if (!data) throw new Error('Repair card not found, or you cannot see it.')
   return data as unknown as ReceiveCard
+}
+
+/** The files of the car, also those the customer sent that nobody has checked yet. */
+export async function listPaperFiles(cardId: number): Promise<PaperFile[]> {
+  const { data, error } = await supabase.from('bodyshop_repair_card_documents')
+    .select('doc_key, storage_bucket, storage_path, drive_url, uploaded_by').eq('repair_card_id', cardId)
+  if (error) err(error)
+  return (data ?? []) as PaperFile[]
+}
+
+/** A link to look at a paper: our own storage first, else Drive (as the web does). */
+export async function paperUrl(f: PaperFile): Promise<string> {
+  if (f.storage_path) {
+    const { data } = await supabase.storage.from(f.storage_bucket || AUTODOC_BUCKET).createSignedUrl(f.storage_path, 3600)
+    if (data?.signedUrl) return data.signedUrl
+  }
+  if (f.drive_url?.trim()) return f.drive_url.trim()
+  throw new Error('The file could not be opened.')
+}
+
+/** The advisor has looked at the paper: it counts, and it is no longer on the rejected list. */
+export async function approvePaper(cardId: number, docKey: string): Promise<void> {
+  // read again: the list is written whole, and the customer app may have changed it meanwhile
+  const { data, error } = await supabase.from('bodyshop_repair_cards').select('doc_rejected_keys').eq('id', cardId).single()
+  if (error) err(error)
+  const { error: saveError } = await supabase.from('bodyshop_repair_cards')
+    .update({ [docKey]: true, doc_rejected_keys: withoutRejected(data.doc_rejected_keys, docKey) }).eq('id', cardId).select('id').single()
+  if (saveError) err(saveError)
 }
 
 export async function getStepChecklist(cardId: number, step?: number): Promise<ChecklistItem[]> {
@@ -142,10 +171,9 @@ export async function uploadReceiveDocument(
     localUri: photo.uri,
     fileName: photo.name || `${docKey}_${Date.now()}.${photo.mime.includes('pdf') ? 'pdf' : 'jpg'}`,
     contentType: photo.mime,
-    mode: (card as unknown as Record<string, unknown>)[docKey] ? 'replace' : 'upload',
+    mode: 'replace', // also over an unchecked file of the customer: its old Drive link must go
   })
-  const { error } = await supabase.from('bodyshop_repair_cards').update({ [docKey]: true }).eq('id', card.id)
-  if (error) err(error)
+  await approvePaper(card.id, docKey)
 }
 
 /**

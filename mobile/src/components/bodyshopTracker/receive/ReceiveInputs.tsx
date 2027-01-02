@@ -1,10 +1,12 @@
 /** Inputs of the "Receive the car" screen: one field, choice buttons, a list to pick from, the time and one paper. */
 import { useState, type ReactNode } from 'react'
-import { FlatList, Modal, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import { Alert, FlatList, Linking, Modal, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker'
 import DatePickerField from '../../common/DatePickerField'
 import { differText, INDIAN_STATES, showDate, wrongText, type PaperResult, type ReceiveDetails, type ReceiveDoc, type ReceiveField } from '../../../lib/bodyshopSteps/receiveCar'
+import { paperUrl } from '../../../lib/api/bodyshopSteps'
+import type { PaperStatus } from '../../../lib/bodyshopSteps/receivePapers'
 import { C, U } from '../ui'
 
 export function Label({ text, optional }: { text: string; optional?: boolean }) {
@@ -135,25 +137,30 @@ export function FieldInput({ field: f, value, left, seen, onChange, onLeave, bel
   )
 }
 
+function PaperLink({ text, label, disabled, onPress }: { text: string; label: string; disabled?: boolean; onPress: () => void }) {
+  return <TouchableOpacity onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} style={S.pickClose}><Text style={S.link}>{text}</Text></TouchableOpacity>
+}
+
 /** Reading a licence or PAN card photo: under way, failed, or what came out. */
 export type PaperState = 'reading' | { error: string } | PaperResult
 
-export function PaperRow({ doc, saved, busy, disabled, onPhoto, onFile, read, onRead, onUse }: {
-  doc: ReceiveDoc; saved: boolean; busy: boolean; disabled: boolean; onPhoto: () => void; onFile: () => void
+export function PaperRow({ doc, status, busy, disabled, onPhoto, onFile, onApprove, read, onRead, onUse }: {
+  doc: ReceiveDoc; status: PaperStatus; busy: boolean; disabled: boolean; onPhoto: () => void; onFile: () => void; onApprove: () => void
   read?: PaperState; onRead?: () => void; onUse: (patch: ReceiveDetails) => void
 }) {
   const [change, setChange] = useState(false)
   const go = (f: () => void) => { setChange(false); f() }
+  const { file, kind } = status
+  const there = (kind === 'checked' || kind === 'waiting') && !change
+  const view = () => {
+    if (file) void paperUrl(file).then((u) => Linking.openURL(u)).catch((e: unknown) => Alert.alert('Not opened', e instanceof Error ? e.message : 'Please try again.'))
+  }
   return (
     <View style={S.paperBox}>
     <View style={S.paper}>
       <Text style={S.paperName}>{doc.label}{doc.needed ? <Text style={{ color: C.late }}> *</Text> : null}</Text>
-      {busy ? <Text style={U.hint}>Saving…</Text> : saved && !change ? (
-        <View style={S.paperBtns}>
-          <Text style={S.saved}>✓ Saved</Text>
-          {onRead && read !== 'reading' ? <TouchableOpacity onPress={onRead} disabled={disabled} accessibilityRole="button" accessibilityLabel={`Fill in the details from ${doc.label}`} style={S.pickClose}><Text style={S.link}>Read</Text></TouchableOpacity> : null}
-          <TouchableOpacity onPress={() => setChange(true)} disabled={disabled} accessibilityRole="button" accessibilityLabel={`Change ${doc.label}`} style={S.pickClose}><Text style={S.link}>Change</Text></TouchableOpacity>
-        </View>
+      {busy ? <Text style={U.hint}>Saving…</Text> : there ? (
+        kind === 'checked' ? <Text style={S.saved}>{status.text}</Text> : null
       ) : (
         <View style={S.paperBtns}>
           <TouchableOpacity style={S.small} disabled={disabled} onPress={() => go(onPhoto)} accessibilityRole="button" accessibilityLabel={`Photo of ${doc.label}`}><Text style={S.smallText}>Photo</Text></TouchableOpacity>
@@ -161,6 +168,15 @@ export function PaperRow({ doc, saved, busy, disabled, onPhoto, onFile, read, on
         </View>
       )}
     </View>
+    {kind === 'waiting' ? <Text style={S.waiting}>{status.text}</Text> : kind === 'rejected' ? <Text style={S.wrong}>{status.text}</Text> : null}
+    {!busy && kind !== 'none' ? (
+      <View style={S.paperLinks}>
+        {file ? <PaperLink text="View" label={`View ${doc.label}`} onPress={view} /> : null}
+        {there && onRead && read !== 'reading' ? <PaperLink text="Read" label={`Fill in the details from ${doc.label}`} disabled={disabled} onPress={onRead} /> : null}
+        {there ? <PaperLink text="Change" label={`Change ${doc.label}`} disabled={disabled} onPress={() => setChange(true)} /> : null}
+        {there && kind === 'waiting' ? <TouchableOpacity style={[S.small, S.chipOn, disabled && { opacity: 0.6 }]} disabled={disabled} onPress={onApprove} accessibilityRole="button" accessibilityLabel={`Approve ${doc.label}`}><Text style={S.chipTextOn}>Approve</Text></TouchableOpacity> : null}
+      </View>
+    ) : null}
     {!onRead || !read ? null : read === 'reading' ? <Text style={U.hint}>Reading the photo…</Text> : 'error' in read ? <Text style={S.wrong}>{read.error}</Text> : (
       <View style={{ gap: 4 }}>
         {read.text ? <Text style={U.hint}>{read.text}</Text> : null}
@@ -192,6 +208,8 @@ export const S = StyleSheet.create({
   paper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 48 },
   paperName: { fontSize: 15, fontWeight: '600', color: C.ink, flexShrink: 1 },
   paperBtns: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  paperLinks: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 14, paddingBottom: 8 },
+  waiting: { fontSize: 13, color: C.warn, fontWeight: '600' },
   saved: { fontSize: 15, color: C.ok, fontWeight: '700' },
   small: { minHeight: 44, paddingHorizontal: 14, borderRadius: 10, borderWidth: 1, borderColor: '#C9CED6', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
   smallText: { fontSize: 15, fontWeight: '600', color: C.ink },

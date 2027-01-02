@@ -16,15 +16,16 @@ import { getClaimIntimation } from '../../lib/api/bodyshopClaimIntimation'
 import { listInsurers } from '../../lib/api/bodyshopInsurance'
 import { fetchCarDetails, getReceive, printReceiveForm, readPaper, saveReceive, voiceToText } from '../../lib/api/bodyshopReceive'
 import {
-  getStepTiming, loadReceiveCard, moveStepForward, saveJobCardNo, savePaymentTypeAndGroup, setPromisedDelivery, uploadReceiveDocument,
+  approvePaper, getStepTiming, listPaperFiles, loadReceiveCard, moveStepForward, saveJobCardNo, savePaymentTypeAndGroup, setPromisedDelivery, uploadReceiveDocument,
   type ReceiveCard, type StepTiming,
 } from '../../lib/api/bodyshopSteps'
 import { STEP_NAMES, formatWorkingMinutes, isJobCardNoOk, maskPhone, nextStep, type CustomerGroup, type PaymentType } from '../../lib/bodyshopSteps/appSteps'
 import {
   ACCIDENT_FIELDS, answerPatch, CAR_DOCS, cleanAnswer, CUSTOMER_FIELDS, DRIVER_FIELDS, FORM_FIELDS, isReadPaper, leftBeforePrint, leftOf, listShort, makeSaver,
-  ODOMETER_FIELDS, paperAnswers, RC_FIELDS, RECEIVE_PARTS, showDate, shownDocs, shownFields,
+  ODOMETER_FIELDS, OTHER_DOCS, paperAnswers, RC_FIELDS, RECEIVE_PARTS, showDate, shownDocs, shownFields,
   type ReceiveDetails, type ReceiveDoc, type ReceiveField, type ReceiveInfo, type ReceivePart, type SaverState,
 } from '../../lib/bodyshopSteps/receiveCar'
+import { paperStatus, type PaperFile } from '../../lib/bodyshopSteps/receivePapers'
 import { formatRegNumber } from '../../lib/bodyshopSteps/trackerApp'
 import { openOrSharePdf } from '../../lib/openOrSharePdf'
 import { chooseFile, takePhoto, type Paper } from '../../lib/pickPaper'
@@ -36,6 +37,7 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Please try 
 export default function ReceiveCarScreen() {
   const cardId = Number(useLocalSearchParams<{ id?: string }>().id)
   const [card, setCard] = useState<ReceiveCard | null>(null)
+  const [files, setFiles] = useState<PaperFile[]>([])
   const [info, setInfo] = useState<ReceiveInfo | null>(null)
   const [answers, setAnswers] = useState<ReceiveDetails>({})
   const [timing, setTiming] = useState<StepTiming | null>(null)
@@ -60,8 +62,9 @@ export default function ReceiveCarScreen() {
   const load = useCallback(async () => {
     if (!Number.isFinite(cardId) || cardId <= 0) { setError('Open this screen from a repair card.'); return }
     try {
-      const [k, r, t] = await Promise.all([loadReceiveCard(cardId), getReceive(cardId), getStepTiming(cardId).catch(() => null)])
+      const [k, f, r, t] = await Promise.all([loadReceiveCard(cardId), listPaperFiles(cardId), getReceive(cardId), getStepTiming(cardId).catch(() => null)])
       setCard(k)
+      setFiles(f)
       setInfo(r)
       setAnswers({ ...r.details, ...save.waiting() })
       setTiming(t)
@@ -190,11 +193,12 @@ export default function ReceiveCarScreen() {
         : <View><Text style={U.hint}>Speak in Hindi or English. It is written here in English.</Text><VoiceNoteRecorder disabled={off} onRecordingChange={setRecording} onRecorded={heard} /></View>} />
   ))
   const papers = (list: ReceiveDoc[]) => shownDocs(list, insurance, card.customer_group === 'firm', answers).map((d) => (
-    <PaperRow key={d.key} doc={d} saved={Boolean((card as unknown as Record<string, unknown>)[d.key])} busy={busy === d.key} disabled={off}
-      onPhoto={() => paper(d.key, takePhoto)} onFile={() => paper(d.key, chooseFile)}
+    <PaperRow key={d.key} doc={d} status={paperStatus(card, files, d.key)} busy={busy === d.key} disabled={off}
+      onPhoto={() => paper(d.key, takePhoto)} onFile={() => paper(d.key, chooseFile)} onApprove={() => void run(d.key, () => approvePaper(card.id, d.key), 'Not approved')}
       read={read[d.key]} onRead={canRead(d.key) ? () => void readPhoto(d.key) : undefined}
       onUse={(patch) => { fill(patch); setRead((x) => { const s = x[d.key]; return s && s !== 'reading' && 'differ' in s ? { ...x, [d.key]: { ...s, differ: {}, text: 'Changed to what the photo says.' } } : x }) }} />
   ))
+  const otherThere = shownDocs(OTHER_DOCS, insurance, card.customer_group === 'firm', answers).filter((d) => ['checked', 'waiting'].includes(paperStatus(card, files, d.key).kind))
   const tone = timing?.status === 'overdue' ? 'late' : timing?.status === 'due_soon' ? 'warn' : 'ok'
 
   return (
@@ -244,7 +248,11 @@ export default function ReceiveCarScreen() {
                 <Choices label="Customer" value={card.customer_group ?? ''} disabled={off} options={[{ value: 'individual', label: 'Individual' }, { value: 'firm', label: 'Firm' }]}
                   onPick={(v) => void run('group', () => savePaymentTypeAndGroup(card.id, card.payment_type, v as CustomerGroup))} />
               </View>
-              <View style={U.card}><Text style={U.cardTitle}>Papers</Text>{papers(CAR_DOCS)}</View>
+              <View style={U.card}>
+                <Text style={U.cardTitle}>Papers</Text>
+                {papers(CAR_DOCS)}
+                <Text style={U.hint}>Aadhaar, PAN and other papers are asked in Step 2, with the estimate.{otherThere.length ? ` Already received: ${otherThere.map((d) => d.label).join(', ')}.` : ''}</Text>
+              </View>
               <View style={U.card}>
                 <Text style={U.cardTitle}>Ask the customer</Text>
                 {fields(CUSTOMER_FIELDS)}
