@@ -288,7 +288,8 @@ const OPS = {
   },
 
   // One labour line with the whole amount; every other open line becomes "not required", or "Done" when its work was done.
-  async labour({ page }, { jc, code, amount, billing, finished = [], keep: others = [], customer = 0 }) {
+  async labour(s, { jc, code, amount, billing, finished = [], keep: others = [], customer = 0 }) {
+    const { page } = s;
     if (!/^[A-Z0-9]{4,12}$/i.test(String(code))) fail("The labour code is not valid.");
     if (!(Number(amount) >= 0) || Number(amount) > 1_000_000) fail("The labour amount is not valid.");
     if (!["INSURANCE", "PAID"].includes(billing)) fail("The billing type is not valid.");
@@ -315,17 +316,39 @@ const OPS = {
       }
       if (await left.count()) fail("The DMS did not keep a labour line as not required.");
       // A line that was added later waits for an answer even when it is cancelled. Nobody is charged for it: rejected.
+      const since = new Date().toISOString();
       const asked = page.locator("tr.jqgrow:visible").filter({ has: page.locator('td[id$="_l_TM_Additional_JC_Status"][title="Requested"]') });
-      for (let i = await asked.count(); i > 0 && (await asked.count()); i--) {
-        const row = await pinned(page, asked);
+      // The list is asked for again from the DMS: the screen keeps showing what was typed even if it was refused.
+      const again = async () => {
+        await undo(page);
+        await press(page, "Performed Jobs:Query");
+        await page.keyboard.press("Enter");
+        await page.waitForTimeout(800);
+        await idle(page, 60_000);
+        return asked.count();
+      };
+      const reject = async (row) => {
         await selectRow(page, row);
         await cellWrite(page, row, "TM_Additional_JC_Comment", "Line not required, no labour charged");
         await cellWrite(page, row, "TM_Additional_JC_Status", "Rejected");
         await save(page);
+      };
+      for (let i = 0; i < 5 && (await asked.count()); i++) {
+        await reject(await pinned(page, asked));
+        if (!(await again())) break;
+        // A cancelled line may not take the answer: it is opened for it and cancelled again.
+        const row = await pinned(page, asked);
+        await selectRow(page, row);
+        await cellWrite(page, row, "Status", "Done").catch(() => {});
+        await save(page);
+        await reject(row);
+        await cellWrite(page, row, "Status", "Cancelled-NotRequired").catch(() => {});
+        await save(page);
+        if (await again()) {
+          const said = [...new Set(s.dialogs.filter((d) => d.at >= since).map((d) => squash(d.message)))].join(" / ");
+          fail(`The labour line that waits for an approval could not be set to Rejected.${said ? ` The DMS says: ${said}` : ""}`);
+        }
       }
-      await tab(page, "More Info"); // read again what the DMS really kept
-      await tab(page, "Performed Jobs");
-      if (await asked.count()) fail("The DMS did not keep the rejected labour line.");
     } else {
     // Only a cancelled line is left: EV lets it be used again, PV keeps its status locked and needs a new line.
     const usable = async () => {
