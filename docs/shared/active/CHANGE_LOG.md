@@ -5,8 +5,10 @@
 - Why: on 2 January an AI employee found the right service request of RJ60CB4821, but reported the job card of another, old one that the DMS had selected by itself. The number was saved on Reception and had to be removed.
 - The browser tools now also give facts read from the page's own data: the selected service request, whose job card list is shown, type, status, chassis and date of each row, and whether more pages exist. The full page stays available.
 - "New" and "New Job Card" are refused while pages of the list are not read, or when the page is at another car, at a request that is not Accident, or at one that already has a job card.
-- After a report OPENED or EXISTS the program itself searches the DMS and compares registration, chassis, type, visit and job card. A wrong report goes back to the AI with what the DMS shows; after the third time the task fails and nothing is saved.
-- DBL-0400 (not applied yet): Reception takes a number only with this proof. Apply it only after the check was seen working in the real EV and PV DMS.
+- After a report OPENED or EXISTS the program itself searches the DMS and compares registration, chassis, type, visit and job card. A wrong report goes back to the AI with what the DMS shows; when the same wrong report comes a third time the task fails and nothing is saved. A changed report starts fresh.
+- Employees on our own servers are held to this at once. For Cursor and other providers it only watches and logs (`job_card.mismatch`, `job_card.unverified`, `job_card.would_block`) until `ai_os_settings.job_card_proof` is `enforce`, so their work does not change before the check is proven.
+- Order: browser host, then runners (each works with the old version of the other), then the check is seen working in the real EV and PV DMS, then DBL-0400.
+- DBL-0400 (not applied yet): Reception takes a number only with this proof, and the switch goes to `enforce`. Way back at once: set it to `observe`.
 - Simulator: long unsorted lists, an old selected row, wrong kilometres, missing Gate In, another open request, an interruption; each run gives a verdict.
 - Impacted files: `browser-host/src/lists.js`, `siebel.js`, `pool.js`, `agent-server/src/pageFacts.js`, `jobCardProof.js`, `harness.js`, `tools/browser.js`, `scripts/aiOs/job-card-benchmark/`.
 

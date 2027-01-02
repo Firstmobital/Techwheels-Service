@@ -9,6 +9,9 @@ import { dmsTime, isJobCardTask, pageFacts, SR_LIST } from "./pageFacts.js";
 
 const PAGES = 40;
 const squash = (v) => String(v ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+// Our own employees are always held to the proof. The others are only watched (a log line, nothing changes for them) until
+// ai_os_settings.job_card_proof is "enforce". The database rule (DBL-0400) follows the same switch.
+export const proofEnforced = (settings, local) => !!local || settings?.job_card_proof === "enforce";
 const line = (text, name) => (new RegExp(`^${name}:[ \\t]*(.*)$`, "m").exec(String(text || ""))?.[1] || "").trim();
 
 /** null: nothing to prove. Else { ok: {...} }, { wrong: "..." } or { unable: "..." }. */
@@ -29,14 +32,18 @@ export async function proveJobCard({ agent, task, answer, cfg, store, clientFact
   };
   const read = async () => {
     await look({ step: "screen", name: "Service Request" });
-    let page = await look({ step: "search", fields: { "Registration No.": want.reg } });
-    const all = new Map(); let at = 0, pageOfSr = -1;
-    for (;; at++) {
+    const all = new Map(); let page, at, pageOfSr = -1, fields;
+    // A car can be in the DMS without its number, or with an older one: then it is found by its chassis.
+    for (fields of [{ "Registration No.": want.reg }, { "Chassis No": chassis }]) {
+    page = await look({ step: "search", fields });
+    for (at = 0; ; at++) {
       if (!page.requests) throw new Error("the list of service requests is not on the screen");
       for (const r of page.requests) { if (!r.sr || dmsTime(r.made) == null) throw new Error("a row of the list cannot be read"); all.set(r.sr, r); if (r.sr === sr) pageOfSr = at; }
       if (!page.more) break;
       if (at >= PAGES) throw new Error("the list is too long");
       page = await look({ step: "next", name: SR_LIST });
+    }
+    if (pageOfSr >= 0) break;
     }
     const mine = all.get(sr);
     if (!mine) return { wrong: `the DMS shows no ${sr} for ${want.reg} (${all.size} service requests read)` };
@@ -51,8 +58,8 @@ export async function proveJobCard({ agent, task, answer, cfg, store, clientFact
 
     // Its own job card list, with its row selected and named by the page title.
     if (pageOfSr !== at) {
-      page = await look({ step: "search", fields: { "Registration No.": want.reg, "SR #": sr } }).catch(async () => {
-        let p = await look({ step: "search", fields: { "Registration No.": want.reg } });
+      page = await look({ step: "search", fields: { ...fields, "SR #": sr } }).catch(async () => {
+        let p = await look({ step: "search", fields });
         for (let i = 0; i < pageOfSr; i++) p = await look({ step: "next", name: SR_LIST });
         return p;
       });
@@ -64,9 +71,13 @@ export async function proveJobCard({ agent, task, answer, cfg, store, clientFact
     if (!cards.some((x) => x.toUpperCase() === jc.toUpperCase())) return { wrong: `the DMS shows ${cards.length ? `the job card ${cards.join(", ")}` : "no job card"} for ${sr}, not ${jc}` };
     return { ok: { sr, jc, chassis: mine.chassis, type: mine.type, sr_date: mine.made, rows_read: all.size, job_cards: cards.length, at: new Date().toISOString() } };
   };
-  try {
-    return await createDmsSession({ client, id, policy, store, agent, task, wait }).run(read);
-  } catch (err) {
-    return { unable: String(err.message || err).split("\n")[0].slice(0, 250) };
+  // A slow page is not a wrong number: looked at three times before it is called unproven.
+  for (let i = 0; ; i++) {
+    try {
+      return await createDmsSession({ client, id, policy, store, agent, task, wait }).run(read);
+    } catch (err) {
+      if (i >= 2 || err.status === 409) return { unable: String(err.message || err).split("\n")[0].slice(0, 250) };
+      await wait(5000 * (i + 1));
+    }
   }
 }

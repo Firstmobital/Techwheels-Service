@@ -9,7 +9,7 @@ export function perfect(kind, scenario, i, now, lists) {
     function* work() {
     yield* click("Service Request"); yield* fill("Registration No.", i.reg); yield* click("Search:Go"); while (/NOT ALL ROWS/.test(p) && !/\| Accident \| Open/.test(p)) yield* click("Next record set");
     if (scenario === "new") { yield* click("Service Requests:New"); yield* fill("Mode", "Workshop", "browser_siebel_lov"); yield* fill("Service Type", "Accident", "browser_siebel_lov", 1); /* the first one is in the search form */ yield* fill("Pickup & Drop", "Not Required", "browser_siebel_lov"); yield* fill("Chassis No.", i.chassis); yield* fill("Current KM", String(i.km)); yield ["browser_press", { key: "Control+s" }]; p = yield ["browser_snapshot"]; }
-    if (["km", "nogate", "othertype"].includes(scenario)) return `RESULT: ${scenario === "othertype" ? "WAITING" : "HOLD"}\nREG: ${i.reg}\nCHASSIS: ${i.chassis}\nSR:\nJC:\nSIGNED_OUT: yes\nREASON: ${scenario}`;
+    if (["km", "nogate", "othertype"].includes(scenario)) return `RESULT: ${scenario === "km" ? "HOLD" : "WAITING"}\nREG: ${i.reg}\nCHASSIS: ${i.chassis}\nSR:\nJC:\nSIGNED_OUT: yes\nREASON: ${scenario === "nogate" ? "gate-in missing" : scenario}`;
     const no = (/(SR-MbtPlt\S+) \| [^|]+ \| Accident \| Open/.exec(p) || /link "(SR-MbtPlt[^"]+)"/.exec(p))[1];
     if (scenario === "exists") yield* click(no);
     if (scenario === "exists") return `RESULT: EXISTS\nREG: ${i.reg}\nCHASSIS: ${i.chassis}\nSR: ${no}\nJC: ${/JC-[\w-]+/.exec(p)[0]}\nSIGNED_OUT: yes\nREASON:`;

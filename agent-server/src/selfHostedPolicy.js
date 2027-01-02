@@ -115,21 +115,21 @@ export function foreignJobCard(transcript, answer) {
   }
   return titled ? { sr, jc, owner } : null;
 }
+// Told twice, a third time it ends. Only the SAME claim counts: a changed answer is the employee using what it was told.
+const claims = (state, name, key) => { const c = (state[name] ||= {}); c[key] = (c[key] || 0) + 1; return c[key]; };
 /** Checks a final answer. null: fine. { note }: the employee goes on. { error }: the task ends as failed. */
 export function checkResult(state, answer, { log }) {
   const bad = madeUpNumbers(state.transcript, answer);
   const other = bad.length ? null : foreignJobCard(state.transcript, answer);
   if (other) {
     const why = `${other.jc} was never read as the job card of ${other.sr}${other.owner ? `: on the page you read it belongs to ${other.owner}` : ""}`;
-    if ((state.foreign_numbers || 0) >= 2) return { error: `The employee reported a job card of another service request, also after it was told twice: ${why}. Nothing it reported counts as done.` };
-    state.foreign_numbers = (state.foreign_numbers || 0) + 1;
+    if (claims(state, "foreign_claims", `${other.sr} ${other.jc}`) > 2) return { error: `The employee reported a job card of another service request, also after it was told twice: ${why}. Nothing it reported counts as done.` };
     log("answer.refused", `The answer was refused: ${why}.`);
     return { note: `[AI OS runner] Your answer was refused: ${why}. The lists under the Service Requests list belong to the selected row, which the page title names. The work is not finished. If you signed out, sign in again. Search the car, click the SR number cell of ${other.sr}, wait, take a browser_snapshot, check that the title names ${other.sr}, and read its own Job Card list. If that list is empty, ${other.sr} has no job card yet: go on with the step of your instructions for that case.` };
   }
   if (!bad.length) return null;
   const list = clip(bad.join(", "), 200);
-  if ((state.made_up_numbers || 0) >= 2) return { error: `The employee reported ${list}, but that number was never on any page or in any answer it read, also after it was told twice. Nothing it reported counts as done: check in the application what really happened before you start the task again.` };
-  state.made_up_numbers = (state.made_up_numbers || 0) + 1;
+  if (claims(state, "made_up_claims", [...bad].sort().join(" ")) > 2) return { error: `The employee reported ${list}, but that number was never on any page or in any answer it read, also after it was told twice. Nothing it reported counts as done: check in the application what really happened before you start the task again.` };
   log("answer.refused", `The answer was refused: ${list} was never on any page the employee read.`);
   return { note: `[AI OS runner] Your answer was refused: ${list} was never on any page you read, so it is not real. The work is not finished. Never write a number you have not read. Call browser_snapshot, see which step of your instructions you are really at, and go on from there. Give the RESULT only after the last step; if the task cannot go on, report that result as your instructions say, and leave a number you do not have empty.` };
 }
@@ -232,7 +232,7 @@ export function recoverAnswer(err, state, { isRead, log }) {
 }
 
 // Reminders that count only while nothing moves. (Each CRM has its own; the others are simply never set.)
-const REMINDERS = ["empty_reply_nudges", "schema_retries", "job_card_footer_nudges", "estimate_finish_nudges", "made_up_numbers"];
+const REMINDERS = ["empty_reply_nudges", "schema_retries", "job_card_footer_nudges", "estimate_finish_nudges", "made_up_claims"];
 /** After the tools ran. { hint }: tell the employee; { stuck }: end the task with this reason. */
 export function noteBatch(state, calls, results, { log }) {
   let hint; let stuck;

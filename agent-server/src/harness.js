@@ -21,7 +21,7 @@ import { LIVE_BOOKING_CLI_TURNS } from "./stepLimit.js";
 import { isProviderLimitError, providerLimitRetryMs } from "./providerLimit.js";
 import { answerProblem } from "./adapters/selfHosted.js";
 import { dmsLoginCredential } from "./dmsBrowser.js";
-import { proveJobCard } from "./jobCardProof.js";
+import { proofEnforced, proveJobCard } from "./jobCardProof.js";
 import { DmsWait, endedCleanly, managedDms, scriptedDms, withDmsLogin } from "./dmsLogin.js";
 import { deferMs, isEstimateInfraError } from "./estimateInfra.js";
 import { shapeInput } from "./toolInput.js";
@@ -973,27 +973,32 @@ async function runTaskNow(task, deps, agent) {
           }
           return await finish(task, agent, deps, { status: "failed", error: "The estimate ended without save_estimate_draft or estimate_needs_staff after several reminders." });
         }
-        const wrong = local && !schema ? checkResult(state, text, { log: policyLog }) : null;
-        if (wrong?.error) return await finish(task, agent, deps, { status: "failed", error: wrong.error });
-        if (wrong) { state.transcript.push(userEntry(wrong.note)); state.elapsed_ms = elapsed(); await persist(); continue; }
         // A reported job card number counts only when the program finds it in the DMS itself, whichever AI reports it.
-        const proof = schema ? null : await (deps.proveJobCard || proveJobCard)({ agent, task, answer: text, cfg: deps.cfg, store, ...(deps.wait ? { wait: deps.wait } : {}) });
+        // Until that is switched on for the other providers (proofEnforced), their runs are only watched.
+        const enforce = proofEnforced(settings, local);
+        const proof = schema ? null : await (deps.proveJobCard || proveJobCard)({ agent, task, answer: text, cfg: deps.cfg, store, ...(deps.wait ? { wait: deps.wait } : {}) }).catch((err) => ({ unable: clip(String(err.message || err), 250) }));
         if (proof?.ok) {
           state.verified = proof.ok;
           await policyLog("job_card.verified", `Checked in the DMS: ${proof.ok.jc} is the job card of ${proof.ok.sr}.`, proof.ok);
-        } else if (proof?.wrong) {
+        } else if (proof?.wrong && enforce) {
           await policyLog("job_card.refused", `The report was refused, the DMS says otherwise: ${proof.wrong}.`);
-          state.proof_refusals = (state.proof_refusals || 0) + 1;
-          if (state.proof_refusals > 2 || state.turns >= maxTurns) return await finish(task, agent, deps, { status: "failed", error: `The reported job card is not right in the DMS: ${proof.wrong}. Nothing was saved.` });
+          // Only the same wrong report, refused for the same reason, counts. A changed report, or a DMS that shows something new, starts fresh.
+          const key = `${(text.match(/^(SR|JC):.*$/gm) || []).join(" ")} ${proof.wrong}`;
+          const told = (state.proof_refusals ||= {}); told[key] = (told[key] || 0) + 1;
+          if (told[key] > 2 || state.turns >= maxTurns) return await finish(task, agent, deps, { status: "failed", error: `The reported job card is not right in the DMS: ${proof.wrong}. Nothing was saved.` });
           state.transcript.push(userEntry(`[AI OS runner] Your report was checked in the DMS and refused: ${proof.wrong}. Nothing was saved and the work is not finished. The page is now at the Service Request list. Take a browser_snapshot, go on with your instructions from the search of the car, never repeat a New button that was clicked, and then give the report again with what the DMS really shows.`));
           state.elapsed_ms = elapsed();
           await persist();
           continue;
-        } else if (proof?.unable) {
-          await policyLog("job_card.unverified", `The reported job card could not be checked in the DMS: ${proof.unable}.`);
-          // The database saves no number without this proof (ai_os_job_card_finish). A failed task is tried again by itself.
-          if (local) return await finish(task, agent, deps, { status: "failed", error: `The reported job card could not be checked in the DMS: ${proof.unable}. Nothing was saved.` });
+        } else if (proof) {
+          await policyLog(proof.wrong ? "job_card.mismatch" : "job_card.unverified", proof.wrong ? `Only watched, nothing was changed: the DMS says otherwise: ${proof.wrong}.` : `The reported job card could not be checked in the DMS: ${proof.unable}.`);
         }
+        // With the proof in hand, what the employee wrote needs no second opinion.
+        const wrong = local && !schema && !proof?.ok ? checkResult(state, text, { log: policyLog }) : null;
+        if (wrong?.error) return await finish(task, agent, deps, { status: "failed", error: wrong.error });
+        if (wrong) { state.transcript.push(userEntry(wrong.note)); state.elapsed_ms = elapsed(); await persist(); continue; }
+        // A failed task is tried again by itself; an unproven number is never saved.
+        if (proof?.unable && enforce) return await finish(task, agent, deps, { status: "failed", error: `The reported job card could not be checked in the DMS: ${proof.unable}. Nothing was saved.` });
         const output = text || "(no reply)";
         if (!autoReply) return await finish(task, agent, deps, { status: "completed", output, result: doneResult(), txnId: `task:${task.id}:${seq.n + 1}` });
         // Reply to an external channel: guardrail, then approval if required.

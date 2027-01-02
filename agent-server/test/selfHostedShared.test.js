@@ -7,7 +7,7 @@ import crypto from "node:crypto";
 import process from "node:process";
 
 const SHARED = {
-  "src/selfHostedPolicy.js": "2a3cbc5659a4e9ad",
+  "src/selfHostedPolicy.js": "5febda428efcd09e",
   "src/adapters/selfHosted.js": "6ea3dc01d73dbd9f",
   "test/selfHostedPolicy.test.js": "0c9162a1b6a5a631",
 };

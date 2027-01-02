@@ -83,7 +83,12 @@ export function createDms({ kind, car, srs, now, lists, gateInEditable, unsorted
   function act(b) {
     S.acts.push(`${b.action} ${b.ref ? `"${S.els[Number(String(b.ref).split("-")[1]) - 1]?.name || b.ref}"` : ""}${b.text || b.value || b.key || (/SWECmd=\w+/.exec(b.url || "") || [""])[0] || ""}`);
     const out = (o = {}) => ({ url: url(), title: title(), dialogs: S.dialogs.splice(0), ...o });
-    if (interruptAt && S.acts.length === interruptAt) { S.view = "home"; S.dirty = null; stale(); throw Object.assign(new Error("Timeout 30000ms exceeded: the page was loaded again"), { status: 504 }); } // the DMS drops to its home page once
+    if (interruptAt && S.acts.length === interruptAt) { 
+      // What was not saved is gone, as after a reload: typed values, a new row, an empty complaint line.
+      for (const x of [...srs, ...srs.flatMap((s) => [...s.complaints, ...(s.jc ? [s.jc] : [])])]) { for (const [k, v] of Object.entries(x.pend || {})) x[k] = v; delete x.pend; }
+      for (const s of srs) s.complaints = s.complaints.filter((c) => c.code);
+      for (const r of srs.filter((x) => x.isNew)) srs.splice(srs.indexOf(r), 1);
+      S.rows = S.rows.filter((r) => srs.includes(r)); S.view = "home"; S.dirty = null; stale(); throw Object.assign(new Error("Timeout 30000ms exceeded: the page was loaded again"), { status: 504 }); } // the DMS drops to its home page once
     switch (b.action) {
       case "goto": if (/Logoff/.test(b.url)) { S.signedIn = false; S.view = "login"; stale(); return out({ data: { signedOut: true } }); } S.view = S.signedIn ? "home" : "login"; stale(); return out(S.signedIn ? { data: { signedIn: true } } : {});
       case "login": if (S.signedIn) return out({ note: "Already signed in.", data: { signedIn: true } }); S.signedIn = true; S.view = "home"; stale(); return out({ data: { signedIn: true, sessionWarning: false } });

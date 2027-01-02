@@ -2,7 +2,7 @@
 import "./scopedTables.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { proveJobCard } from "../src/jobCardProof.js";
+import { proofEnforced, proveJobCard } from "../src/jobCardProof.js";
 import { factsText, jobCardBlock, pageFacts } from "../src/pageFacts.js";
 import { browserTools } from "../src/tools/browser.js";
 
@@ -28,7 +28,7 @@ function dms(rows, { size = 2, broken = false } = {}) {
     act: async (_i, b) => {
       calls.push(b.step || b.action);
       if (broken) throw new Error("The search form was not found.");
-      if (b.step === "search") { found = rows.filter((r) => r.reg === b.fields["Registration No."] && (!b.fields["SR #"] || r.sr === b.fields["SR #"])); top = 0; sel = found[0]; }
+      if (b.step === "search") { found = rows.filter((r) => (!b.fields["Registration No."] || r.reg === b.fields["Registration No."]) && (!b.fields["Chassis No"] || r.chassis === b.fields["Chassis No"]) && (!b.fields["SR #"] || r.sr === b.fields["SR #"])); top = 0; sel = found[0]; }
       if (b.step === "next") { top += size; sel = found[top]; }
       if (b.step === "select") sel = found.find((r) => r.sr === b.value);
       return { url: URL_, title: view(), data: { view: view(), lists: [], all: lists() } };
@@ -78,7 +78,7 @@ test("the page facts name the owner of the job card list and the pages not read"
   assert.equal(factsText({ frames: [] }, task), "");
   assert.equal(pageFacts([], "x").requests, null);
 });
-const tools = (d) => Object.fromEntries(browserTools({ agent, cfg: CFG, task, store: { txnActive: async () => null, bookingLedger: async () => [] }, clientFactory: () => d.client }).map((t) => [t.name, t]));
+const tools = (d, mode = "enforce", log = []) => Object.fromEntries(browserTools({ agent, cfg: CFG, task, store: { txnActive: async () => null, bookingLedger: async () => [], getSettings: async () => ({ job_card_proof: mode }), log: async (x) => { log.push(x.action); } }, clientFactory: () => d.client }).map((t) => [t.name, t]));
 test("New Job Card: refused for an old, foreign or finished service request, for Cursor too", async () => {
   const d = dms([OLD, NEW]); const t = tools(d); await d.client.act("", { step: "search", fields: { "Registration No.": task.input.reg } });
   assert.match(await t.browser_click.validate({ ref: "jc" }), /Nothing was clicked.*already has the job card JC-P-2425-007661/);
@@ -96,4 +96,18 @@ test("New service request: refused until every page was read, for Cursor too", a
   assert.match(await t.browser_click.validate({ ref: "sr" }), /Nothing was clicked: you have read only 2 rows/);
   await d.client.act("", { step: "next" }); await t.browser_snapshot.execute({});
   assert.equal(await t.browser_click.validate({ ref: "sr" }), null);
+});
+test("a car that the DMS knows only by its chassis is proven too, and a slow page is looked at again", async () => {
+  const mine = { ...NEW, jc: "JC-P-2627-000001", reg: "" };
+  assert.equal((await prove([{ ...OLD, chassis: "MAT00000000000009" }, mine])).ok?.jc, mine.jc);
+  const d = dms([{ ...mine, reg: task.input.reg }]); const act = d.client.act; let n = 0;
+  const client = { ...d.client, act: async (...a) => { if (n++ < 2) throw new Error("Timeout 30000ms exceeded"); return act(...a); } };
+  assert.ok((await proveJobCard({ agent, task, answer: report(), cfg: CFG, store: {}, wait: async () => {}, clientFactory: () => client })).ok);
+});
+test("observe: both buttons stay allowed for Cursor and a log line says what would be refused", async () => {
+  const log = []; const d = dms([OLD, NEW, { ...OLD, sr: "SR-O/3" }]); const t = tools(d, "observe", log); await d.client.act("", { step: "search", fields: { "Registration No.": task.input.reg } });
+  await t.browser_snapshot.execute({});
+  assert.equal(await t.browser_click.validate({ ref: "sr" }), null); assert.equal(await t.browser_click.validate({ ref: "jc" }), null);
+  assert.deepEqual(log, ["job_card.would_block", "job_card.would_block"]);
+  assert.deepEqual([proofEnforced({}, false), proofEnforced(null, false), proofEnforced({ job_card_proof: "enforce" }, false), proofEnforced({}, true)], [false, false, true, true]);
 });

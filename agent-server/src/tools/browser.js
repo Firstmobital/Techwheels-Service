@@ -24,6 +24,7 @@ import { clip } from "../adapters/transcript.js";
 import { frameUntrusted } from "../untrusted.js";
 import { isSelfHosted, textLimit } from "../selfHostedPolicy.js";
 import { counter, factsText, isJobCardTask, jobCardBlock, ownerSr, SR_LIST } from "../pageFacts.js";
+import { proofEnforced } from "../jobCardProof.js";
 import { createBrowserClient, browserConfig } from "../browser/client.js";
 import { browserSessionId, dmsLoginCredential } from "../dmsBrowser.js";
 import { managedDms, noteClick, noteEdit, noteTyped } from "../dmsLogin.js";
@@ -289,6 +290,13 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
     return `Nothing was clicked: you have read only ${rowsRead.size} rows of the search result${lastRow ? ` of ${lastRow}` : ", and there are more"}. The service request you need may already exist on a page you have not read. Click "Next record set" (or "Previous record set") in the Service Requests list, take a browser_snapshot, and go on until you have read every row. Only then decide.`;
   };
 
+  // For other providers than our own these two checks only watch and log until job_card_proof is "enforce" (jobCardProof.js).
+  const held = async (button, why) => {
+    const on = proofEnforced(await Promise.resolve(store.getSettings?.()).catch(() => null), false);
+    if (!on) await Promise.resolve(store.log?.({ actor_type: "runner", actor_agent: agent.id, action: "job_card.would_block", entity_type: "task", entity_id: task?.id, summary: clip(`Only watched, "${button}" was allowed: ${why}`, 480) })).catch(() => {});
+    return on;
+  };
+
   const describeForPolicy = async (ref) => {
     const d = await client.describe(id, String(ref));
     described.set(String(ref), d);
@@ -476,12 +484,12 @@ export function browserTools({ agent, cfg, store, task = null, clientFactory = c
             : `A ${kind} step for ${subject} is already recorded (${live.status}). It must never be repeated: check it in the application, and ask a person to clear the ledger entry only if it truly has to be redone.`;
           const unsure = await uncertainTxn(kind);
           if (unsure) return unsure;
-          if (kind === "service_request" && (isSelfHosted(agent) || isJobCardTask(task)) && unreadRows()) return unreadRows();
+          if (kind === "service_request" && unreadRows() && (isSelfHosted(agent) || (isJobCardTask(task) && await held(d.name, `only ${rowsRead.size} rows of the search result were read`)))) return unreadRows();
           if (kind === "job_card" && isJobCardTask(task)) {
             // Asked of the page as it is at this moment, not of the page the AI remembers.
             const now = (await client.act(id, { action: "siebel", step: "read", all: true, allowedHosts: policy.allowedHosts }).catch(() => null))?.data;
             const block = now?.all && jobCardBlock(now.all, now.view, task);
-            if (block) return `Nothing was clicked, and the button is not used up: ${block}. Take a browser_snapshot, select the Accident service request of this task's car and go on with your instructions.`;
+            if (block && (isSelfHosted(agent) || await held(d.name, block))) return `Nothing was clicked, and the button is not used up: ${block}. Take a browser_snapshot, select the Accident service request of this task's car and go on with your instructions.`;
           }
           if (kind === "job_card" && isSelfHosted(agent)) return checkFirst(d.name);
         }
