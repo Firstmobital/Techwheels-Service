@@ -9,11 +9,13 @@ The PV twin of `EV_ACCIDENT_JOB_CARD.md`: same trigger, safety, WAITING/HOLD re-
 | Saved login | `tata-ev-dms-workshop` | `tata-pv-dms-workshop` |
 | Job card number | `JC-MbtPlt-JP2-...` | `JC-MbtPlt-JP1-...` |
 | Labour / parts list, only if empty | 500A840 Oct-18 / TPEM | `Jaipur-MbtPlt-3000840 Oct-18 Rate List` / `SPARES PRICE LIST FOR PCBU` |
-| First look | at once | 30 minutes after the Reception entry (`first_check_minutes`) |
+| First look | at once | at once (`first_check_minutes` = 0, DBL-0401; 30 until 2 Jan 2027) |
 | New SR allowed | at once | 60 minutes after the entry (`new_sr_after_minutes`) |
 | Settings, activity | `ev_job_card` | `pv_job_card` |
 
-Why it waits: all 15 PV accident SRs of 22-28 Dec 2026 were made by the gate system ("Gate In SR"), up to 47 minutes after the
+No gate SR at the first look: it looks again after about 30 minutes and at 60 minutes, when it may make the SR.
+
+Why a new SR waits: all 15 PV accident SRs of 22-28 Dec 2026 were made by the gate system ("Gate In SR"), up to 47 minutes after the
 Reception entry. The employee continues that SR; it makes one only when the gate has not.
 
 Also stops for a person (HOLD): the gate SR has another KM than Reception, the accident SR is already Closed (the car may have come
