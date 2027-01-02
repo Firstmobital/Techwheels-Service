@@ -1,12 +1,11 @@
 -- DBL-0400: a job card number reaches Reception only when the AI OS program itself found it in the DMS (PV and EV, every AI provider).
 -- The runner writes its proof to result.verified { jc, sr, ... } (agent-server/src/jobCardProof.js); words in a report are not proof.
 -- Without the proof nothing is saved and the car is tried again by itself (5, 20, 60, 180 minutes), which finds an existing job card.
--- ORDER: apply this only after the runners with jobCardProof.js are live and their check was seen working in the real EV and PV DMS.
--- Before that no task has result.verified, and no job card number would be saved.
+-- Installed in 'observe': nothing changes for Cursor and the other providers. Set 'enforce' after the check agreed with a real Cursor job card.
 -- One switch for the runners and this function: ai_os_settings.job_card_proof. 'observe' = only watched, as before; takes effect at once.
 SET LOCAL lock_timeout = '10s';
 
-ALTER TABLE public.ai_os_settings ADD COLUMN IF NOT EXISTS job_card_proof text NOT NULL DEFAULT 'enforce' CHECK (job_card_proof IN ('observe', 'enforce'));
+ALTER TABLE public.ai_os_settings ADD COLUMN IF NOT EXISTS job_card_proof text NOT NULL DEFAULT 'observe' CHECK (job_card_proof IN ('observe', 'enforce'));
 COMMENT ON COLUMN public.ai_os_settings.job_card_proof IS 'enforce: a job card number is saved only with the proof of the AI OS program (DBL-0400). observe: the check only logs.';
 
 CREATE FUNCTION pg_temp.patch(p_fn regproc, p_old text, p_new text) RETURNS void LANGUAGE plpgsql AS $$
